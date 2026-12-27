@@ -258,6 +258,30 @@ export async function getMyActivity(type) {
 }
 
 /**
+ * 我收到的帮助：谁帮点 / Fork 了我的哪些仓库
+ */
+export async function getMyReceived(type) {
+  const empty = { stars: [], forks: [], error: '' }
+  try {
+    const res = await axios({
+      method: 'get',
+      url: api_server + '/api/card/received?type=' + encodeURIComponent(type),
+    })
+    return {
+      stars: Array.isArray(res.data?.stars) ? res.data.stars : [],
+      forks: Array.isArray(res.data?.forks) ? res.data.forks : [],
+      error: '',
+    }
+  } catch (error) {
+    console.log('getMyReceived failed', error)
+    return {
+      ...empty,
+      error: apiErrorMessage(error, '收到的帮助加载失败，请稍后重试。'),
+    }
+  }
+}
+
+/**
  * 分享链接落地：读取单个仓库与当前用户的帮点状态
  */
 export async function getSharedCard(type, cardId) {

@@ -145,3 +145,17 @@ export interface UserActivity {
   stars: ActivityItem[]
   forks: ActivityItem[]
 }
+
+export interface ReceivedActivityItem {
+  cardId: bigint
+  type: AuthType
+  title: string
+  context: string
+  actor: CardOwner
+  createdAt: Date
+}
+
+export interface ReceivedActivity {
+  stars: ReceivedActivityItem[]
+  forks: ReceivedActivityItem[]
+}

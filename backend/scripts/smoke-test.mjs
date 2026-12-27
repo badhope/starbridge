@@ -576,6 +576,32 @@ async function main() {
   assert.deepEqual(res.json, { stars: [], forks: [] })
   ok('还没帮过任何人时互助记录返回空列表')
 
+  res = await api('GET', '/api/card/received?type=GitHub')
+  assert.equal(res.status, 401)
+  ok('未登录无法读取收到的帮助')
+
+  res = await api('GET', '/api/card/received?type=GitHub', { cookie: dave })
+  assert.equal(res.status, 403)
+  assert.equal(res.json.code, 'TYPE_MISMATCH')
+  ok('收到的帮助拒绝跨账号类型读取')
+
+  res = await api('GET', '/api/card/received?type=GitHub', { cookie: alice })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.stars.length, 3)
+  assert.equal(res.json.forks.length, 1)
+  assert.equal(res.json.stars.every((item) => item.cardId === cardId), true)
+  assert.equal(res.json.stars.some((item) => item.actor.name === 'bob'), true)
+  assert.equal(res.json.forks[0].actor.name, 'bob')
+  assert.equal('userId' in res.json.stars[0], false)
+  assert.equal('userId' in res.json.stars[0].actor, false)
+  assert.ok(res.json.stars[0].createdAt)
+  ok('收到的帮助返回谁帮点/Fork 了我的哪个仓库与时间，且不泄漏 userId')
+
+  res = await api('GET', '/api/card/received?type=GitHub', { cookie: bob })
+  assert.equal(res.status, 200)
+  assert.deepEqual(res.json, { stars: [], forks: [] })
+  ok('还没收到帮助时返回空列表')
+
   res = await api('GET', '/api/card/@me?type=GitHub&start=0', { cookie: dave })
   assert.equal(res.status, 403)
   ok('Gitee 会话访问 GitHub 我的仓库被拒绝')

@@ -243,6 +243,12 @@ StarBridge（星桥）是一个基于 **EachStar** 改造而来的开源项目�
 - **广场新增「最新发布」排序**：`GET /api/card/grouped` 的 `sort` 增加 `newest`，作者按组内最新 `created_at` 排序、组内仓库按 `created_at` 倒序；桌面与手机端排序切换同步增加「最新发布」，原有 `active / stars / forks` 不变。
 - **语言与主题一键筛选**：桌面与手机端卡片的语言标签改为可点击筛选按钮，项目详情里的主题标签也可点击，点击后直接按该语言 / 主题搜索并回到广场结果；卡片组件新增 `filter` 事件由视图统一接到现有搜索逻辑。
 - **验证**：后端 typecheck / 严格未使用检查与前端构建通过；冒烟新增「不能发布他人名下仓库」与 `sort=newest` 排序断言；本地 `vite preview` + Playwright 验证最新发布排序请求、语言标签筛选、详情主题筛选与 360/390px 无横向溢出。
+### 20. 「我的仓库」补齐收到帮助明细（2026-12-27）
+
+- **新增 `GET /api/card/received?type=GitHub`**：返回当前登录用户收到的 Star / Fork 记录（最近各 50 条），包含项目标题、简介、帮点 / Fork 的伙伴公开昵称、头像与时间；只返回当前仍存在的仓库，不泄漏 `userId`；未登录 401，跨账号类型 403。
+- **我的仓库总览可点开**：「收到帮点」「收到 Fork」两张统计卡改成按钮，点「明细」打开「收到的帮助」弹窗并直接定位到 Star 或 Fork 页签；弹窗复用互助记录组件，按模式显示收到的帮助 / 我帮过的项目，展示伙伴头像（失败回退首字母）、项目链接、来源与时间。
+- **帮助 FAQ 与更新公告同步**；`help` 说明如何查看谁帮过你和哪个项目。
+- **验证**：后端 typecheck / 严格未使用检查、前端构建通过；冒烟新增收到帮助鉴权、数据内容、不泄漏 userId 与空列表断言；本地 Playwright 验证收到帮点 / Fork 两个页签内容、头像与空态、手机端无横向溢出。
 ## 下载客户端（Android / Windows / PWA）
 
 所有安装包发布在 [GitHub Releases](https://github.com/badhope/starbridge/releases/latest)：
@@ -387,6 +393,7 @@ npm run preview        # 本地预览构建产物（带 /api 代理）
 | GET | `/api/card/return-favorites?type=GitHub` | 回 Star 提醒：谁帮过我、帮点次数、我已回次数、对方可回 Star 的仓库；`pending` 为还差回 Star 且有仓库可回的人数；`unseen` / `unseenData` 为未读新帮点；`quota` 为今日 Star 配额 |
 | POST | `/api/card/return-favorites/seen?type=GitHub` | 标记回赞提醒已读，之后新帮点才会再次弹窗 |
 | GET | `/api/card/activity?type=GitHub` | 我的互助记录：我帮点过的 Star 与我 Fork 过的仓库（最近 50 条） |
+| GET | `/api/card/received?type=GitHub` | 我收到的帮助：谁帮点 / Fork 了我的哪个仓库与时间（最近各 50 条，不泄漏 userId） |
 | GET | `/api/card/detail?type=GitHub&cardId=1` | 项目详情：完整项目信息、最近帮点 / Fork 伙伴（各最多 8 位）、同作者其他项目（最多 12 个）与当前登录者操作状态 |
 | POST | `/api/card` | 发布 / 修改卡片（`cardId` 存在即修改），只需要 `title` 与选填 `context`，需要登录 |
 | GET | `/s/:id?type=GitHub` | 项目分享预览页：输出项目级 OG / Twitter 元信息并跳转站内 `/#/?card=id`；失效链接返回品牌 404 页 |

@@ -10,6 +10,8 @@ import type {
   CardOwner,
   GroupedCardsPage,
   RepoMeta,
+  ReceivedActivity,
+  ReceivedActivityItem,
   ReturnFavoriteItem,
   ReturnFavoritesPage,
   StarQuota,
@@ -76,6 +78,15 @@ interface ActivityRow {
   owner_avatar: string | null
   star_count: number
   fork_count: number
+  created_at: Date
+}
+
+interface ReceivedActivityRow {
+  card_id: string
+  title: string
+  context: string
+  actor_name: string | null
+  actor_avatar: string | null
   created_at: Date
 }
 
@@ -178,6 +189,23 @@ function toActivityItem(row: ActivityRow, type: AuthType): ActivityItem {
     },
     starCount: Number(row.star_count ?? 0),
     forkCount: Number(row.fork_count ?? 0),
+    createdAt: row.created_at,
+  }
+}
+
+function toReceivedActivityItem(
+  row: ReceivedActivityRow,
+  type: AuthType,
+): ReceivedActivityItem {
+  return {
+    cardId: BigInt(row.card_id),
+    type,
+    title: row.title,
+    context: row.context ?? '',
+    actor: {
+      name: (row.actor_name || '').trim() || '匿名伙伴',
+      avatar: (row.actor_avatar || '').trim(),
+    },
     createdAt: row.created_at,
   }
 }
@@ -938,6 +966,43 @@ export class RepositoryPostgres {
       ),
       forks: (forkResult.rows as ActivityRow[]).map((row) =>
         toActivityItem(row, type),
+      ),
+    }
+  }
+
+  /**
+   * 我收到的帮助：谁帮点 / Fork 了我的哪些仓库，按最近时间倒序，只返回当前仍存在的仓库。
+   */
+  async getReceivedActivity(
+    type: AuthType,
+    userId: bigint,
+  ): Promise<ReceivedActivity> {
+    const buildReceivedQuery = (table: 'user_star' | 'user_fork') => `
+      SELECT acted.card_id,
+        c.title,
+        c.context,
+        COALESCE(actors.name, '') AS actor_name,
+        COALESCE(actors.avatar, '') AS actor_avatar,
+        acted.created_at
+      FROM ${table} acted
+      JOIN cards c ON c.type = acted.type AND c.id = acted.card_id
+      LEFT JOIN users actors ON actors.type = acted.type AND actors.id = acted.user_id
+      WHERE acted.type = $1
+        AND acted.author_id = $2
+        AND c.user_id = $2
+      ORDER BY acted.created_at DESC, acted.id DESC
+      LIMIT 50
+    `
+    const [starResult, forkResult] = await Promise.all([
+      this.pool.query(buildReceivedQuery('user_star'), [type, userId.toString()]),
+      this.pool.query(buildReceivedQuery('user_fork'), [type, userId.toString()]),
+    ])
+    return {
+      stars: (starResult.rows as ReceivedActivityRow[]).map((row) =>
+        toReceivedActivityItem(row, type),
+      ),
+      forks: (forkResult.rows as ReceivedActivityRow[]).map((row) =>
+        toReceivedActivityItem(row, type),
       ),
     }
   }

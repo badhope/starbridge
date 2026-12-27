@@ -10,13 +10,13 @@
     <template #header>
       <div class="dialog-head">
         <div>
-          <span class="dialog-kicker">互助手记</span>
-          <h2 class="dialog-title">我的互助记录</h2>
+          <span class="dialog-kicker">{{ isReceived ? '收到的帮助' : '互助手记' }}</span>
+          <h2 class="dialog-title">{{ isReceived ? '收到的帮助' : '我的互助记录' }}</h2>
         </div>
         <button
           class="dialog-close"
           type="button"
-          aria-label="关闭我的互助记录"
+          :aria-label="isReceived ? '关闭收到的帮助' : '关闭我的互助记录'"
           @click="visible = false"
         >
           <AppIcon name="x" :size="17" />
@@ -25,7 +25,7 @@
     </template>
 
     <div class="activity-body">
-      <div class="activity-tabs" role="tablist" aria-label="互助记录类型">
+      <div class="activity-tabs" role="tablist" :aria-label="isReceived ? '收到的帮助类型' : '互助记录类型'">
         <button
           class="activity-tab"
           :class="{ active: activeTab === 'stars' }"
@@ -35,7 +35,7 @@
           @click="activeTab = 'stars'"
         >
           <AppIcon name="star-filled" :size="14" />
-          我帮过的 Star
+          {{ isReceived ? '收到的 Star' : '我帮过的 Star' }}
           <span class="activity-count">{{ stars.length }}</span>
         </button>
         <button
@@ -47,16 +47,22 @@
           @click="activeTab = 'forks'"
         >
           <AppIcon name="fork" :size="14" />
-          我 Fork 的仓库
+          {{ isReceived ? '收到的 Fork' : '我 Fork 的仓库' }}
           <span class="activity-count">{{ forks.length }}</span>
         </button>
       </div>
 
       <p class="activity-lead">
-        这里记录你在星桥真实完成的 Star 与 Fork；帮过你的人，会出现在「回赞提醒」里等你回 Star。
+        {{
+          isReceived
+            ? '这里记录别人在星桥真实帮你点过的 Star 与做过的 Fork；还没回 Star 的伙伴，会出现在「回赞提醒」里。'
+            : '这里记录你在星桥真实完成的 Star 与 Fork；帮过你的人，会出现在「回赞提醒」里等你回 Star。'
+        }}
       </p>
 
-      <p v-if="loading" class="activity-state">正在翻阅你的互助记录…</p>
+      <p v-if="loading" class="activity-state">
+        {{ isReceived ? '正在整理收到的帮助…' : '正在翻阅你的互助记录…' }}
+      </p>
       <div v-else-if="error" class="activity-state is-error">
         <p>{{ error }}</p>
         <button class="sb-btn sb-btn-ghost sb-btn-sm" type="button" @click="load">
@@ -70,9 +76,13 @@
         </span>
         <h3>{{ emptyTitle }}</h3>
         <p>{{ emptyDesc }}</p>
-        <button class="sb-btn sb-btn-primary sb-btn-sm" type="button" @click="goBrowse">
-          去项目广场看看
-          <AppIcon name="arrow-up-right" :size="14" />
+        <button
+          class="sb-btn sb-btn-primary sb-btn-sm"
+          type="button"
+          @click="isReceived ? (visible = false) : goBrowse()"
+        >
+          {{ isReceived ? '知道了' : '去项目广场看看' }}
+          <AppIcon v-if="!isReceived" name="arrow-up-right" :size="14" />
         </button>
       </div>
 
@@ -82,7 +92,16 @@
           :key="activeTab + '-' + item.cardId"
           class="activity-item"
         >
-          <span class="activity-mark" aria-hidden="true">{{ repoInitial(item.title) }}</span>
+          <span class="activity-mark" aria-hidden="true">
+            <img
+              v-if="isReceived && actorAvatar(item)"
+              :src="actorAvatar(item)"
+              alt=""
+              referrerpolicy="no-referrer"
+              @error="clearActorAvatar(item)"
+            />
+            <template v-else>{{ isReceived ? actorInitial(item) : repoInitial(item.title) }}</template>
+          </span>
           <div class="activity-main">
             <div class="activity-row">
               <a
@@ -95,13 +114,22 @@
                 <AppIcon name="arrow-up-right" :size="13" />
               </a>
               <time class="activity-time" :datetime="item.createdAt">
-                {{ getPastTimeString(item.createdAt) }}{{ activeTab === 'stars' ? ' 帮点' : ' Fork' }}
+                {{
+                  getPastTimeString(item.createdAt) +
+                  (isReceived
+                    ? activeTab === 'stars' ? ' 帮了你 Star' : ' Fork 了你的仓库'
+                    : activeTab === 'stars' ? ' 帮点' : ' Fork')
+                }}
               </time>
             </div>
             <p class="activity-context">
               {{ String(item.context || '').trim() || '作者还没有补充推荐语。' }}
             </p>
-            <div class="activity-meta">
+            <div v-if="isReceived" class="activity-meta">
+              <span>来自 {{ item.actor?.name || '匿名伙伴' }}</span>
+              <span>{{ activeTab === 'stars' ? '给你的项目点了一颗 Star' : '把你的仓库 Fork 到了 TA 的账号' }}</span>
+            </div>
+            <div v-else class="activity-meta">
               <span>来自 {{ item.owner?.name || '匿名作者' }}</span>
               <span>本站帮点 {{ Number(item.starCount) || 0 }} · Fork {{ Number(item.forkCount) || 0 }}</span>
             </div>
@@ -113,12 +141,19 @@
 </template>
 
 <script>
-import { getMyActivity } from '@/api/api'
+import { getMyActivity, getMyReceived } from '@/api/api'
 import { getUserType } from '@/api/login'
 import { getPastTimeString } from '@/utils/time'
+import { avatarUrl } from '@/lib/avatar.js'
 
 export default {
   name: 'ActivityDialog',
+  props: {
+    mode: {
+      type: String,
+      default: 'given',
+    },
+  },
   emits: ['browse'],
   data() {
     return {
@@ -132,15 +167,24 @@ export default {
     }
   },
   computed: {
+    isReceived() {
+      return this.mode === 'received'
+    },
     currentItems() {
       return this.activeTab === 'stars' ? this.stars : this.forks
     },
     emptyTitle() {
-      return this.activeTab === 'stars'
-        ? '还没有帮点过项目'
-        : '还没有 Fork 过仓库'
+      if (this.isReceived) {
+        return this.activeTab === 'stars' ? '还没有人帮点你的项目' : '还没有人 Fork 你的项目'
+      }
+      return this.activeTab === 'stars' ? '还没有帮点过项目' : '还没有 Fork 过仓库'
     },
     emptyDesc() {
+      if (this.isReceived) {
+        return this.activeTab === 'stars'
+          ? '把项目分享给朋友，对方登录后帮你点一颗 Star，这里就会出现 TA 的名字。'
+          : '有人 Fork 你的项目后会记在这里；也可以把项目分享给正在找代码参考的伙伴。'
+      }
       return this.activeTab === 'stars'
         ? '去项目广场挑一个喜欢的仓库，点亮第一颗星，对方也会收到提醒。'
         : '在项目广场点「Fork 仓库」，把想跟进的开源项目复制到自己的账号下。'
@@ -148,21 +192,32 @@ export default {
   },
   methods: {
     getPastTimeString,
-    open() {
+    open(tab = 'stars') {
       this.visible = true
-      this.activeTab = 'stars'
+      this.activeTab = tab === 'forks' ? 'forks' : 'stars'
       this.load()
     },
     async load() {
       const seq = ++this.requestSeq
       this.loading = true
       this.error = ''
-      const res = await getMyActivity(getUserType())
+      const res = this.isReceived
+        ? await getMyReceived(getUserType())
+        : await getMyActivity(getUserType())
       if (seq !== this.requestSeq) return
       this.stars = res.stars || []
       this.forks = res.forks || []
       this.error = res.error || ''
       this.loading = false
+    },
+    actorAvatar(item) {
+      return avatarUrl(item?.actor?.avatar)
+    },
+    actorInitial(item) {
+      return String(item?.actor?.name || 'S').trim().charAt(0).toUpperCase() || 'S'
+    },
+    clearActorAvatar(item) {
+      if (item && item.actor) item.actor.avatar = ''
     },
     repoName(title) {
       return String(title || '')
@@ -331,12 +386,20 @@ export default {
   width: 36px;
   height: 36px;
   flex-shrink: 0;
+  overflow: hidden;
   border-radius: 11px;
   background: linear-gradient(155deg, #e8edf3 0%, #fbf7ee 100%);
   color: var(--sb-primary);
   font-family: var(--sb-mono);
   font-size: 14px;
   font-weight: 700;
+}
+
+.activity-mark img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .activity-main {

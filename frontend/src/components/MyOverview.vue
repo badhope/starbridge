@@ -8,23 +8,35 @@
       </small>
     </div>
 
-    <div class="ov-stat">
+    <button
+      class="ov-stat ov-action"
+      type="button"
+      aria-label="查看收到的帮点记录"
+      @click="openReceived('stars')"
+    >
       <span class="ov-label">
         <AppIcon name="star-filled" :size="12" />
         收到帮点
+        <span class="ov-link">明细 <AppIcon name="chevron-right" :size="13" /></span>
       </span>
       <strong class="ov-value">{{ count(summary.receivedStars) }}</strong>
       <small class="ov-sub">本站伙伴帮你点的 Star</small>
-    </div>
+    </button>
 
-    <div class="ov-stat">
+    <button
+      class="ov-stat ov-action"
+      type="button"
+      aria-label="查看收到的 Fork 记录"
+      @click="openReceived('forks')"
+    >
       <span class="ov-label">
         <AppIcon name="fork" :size="12" />
         收到 Fork
+        <span class="ov-link">明细 <AppIcon name="chevron-right" :size="13" /></span>
       </span>
       <strong class="ov-value">{{ count(summary.receivedForks) }}</strong>
       <small class="ov-sub">本站伙伴帮你 Fork 的次数</small>
-    </div>
+    </button>
 
     <button
       class="ov-stat ov-action"
@@ -46,6 +58,7 @@
     </button>
 
     <ActivityDialog ref="activity" @browse="$emit('browse')" />
+    <ActivityDialog ref="received" mode="received" @browse="$emit('browse')" />
   </section>
 </template>
 
@@ -74,6 +87,9 @@ export default {
     },
     openHistory() {
       this.$refs.activity?.open()
+    },
+    openReceived(tab) {
+      this.$refs.received?.open(tab)
     },
   },
 }

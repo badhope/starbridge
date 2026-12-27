@@ -11,6 +11,7 @@ export const getCardMiddleware = () => {
   router.get('/detail', controller.getCardDetail)
   router.get('/@me', controller.getSelfCards)
   router.get('/activity', controller.getActivity)
+  router.get('/received', controller.getReceivedActivity)
   router.get('/return-favorites', controller.getReturnFavorites)
   router.post(
     '/return-favorites/seen',
