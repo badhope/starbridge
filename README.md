@@ -156,10 +156,10 @@ StarBridge（星桥）是一个基于 **EachStar** 改造而来的开源项目�
 - **免费发布**：发布仓库只需要 GitHub / Gitee 仓库地址与选填简介，发布后立即展示在发现页；发现页返回全部卡片，并按帮点时间刷新排序。
 - **帮点 Star**：点击「帮点 Star」后调用 GitHub / Gitee API 点亮 Star，写入 `user_star`，并返回最新 `starCount`；同一用户对同一仓库只记一次，卡片显示「已获帮点 N」。
 - **回 Star 提醒**：谁帮过你，就会出现在侧栏 / 移动端「回 Star 提醒」里，显示对方待回 Star 的仓库；累计计数按 1:1 对等，对方帮过 N 次就提示回 N 次，回够后标记已回、不再提醒。别人新帮你点 Star 后，登录页面每 20 秒检查一次（切回页面也会立即刷新），弹出站内「回赞提醒」并带「去回 Star」按钮；服务端记录已读时间，离线期间收到的新帮点会在下次打开时补提醒，同一批提醒不会重复弹。
-- **只提醒不自动操作**：回 Star 提醒只负责展示，**不会后台自动 Star**；只有用户本人点击「一键回 Star」才会调用 `/api/card/quickstar`，用其 OAuth 授权去 Star 对方。
+- **只提醒不自动操作**：回 Star 提醒只负责展示，**不会后台自动 Star**；只有用户本人点击「一键回 Star」才会调用 `/api/card/star`，用其 OAuth 授权去 Star 对方。
 - **使用公约与 Star 风控护栏**：新增站内「使用公约与免责声明」弹窗（页脚「社区公约」、帮助弹窗、登录提示均可打开，正文见 [`docs/COMMUNITY_POLICY.md`](docs/COMMUNITY_POLICY.md)），明确反对刷量/买卖 Star、说明第三方平台免责，并倡议点完 Star 后去对方仓库提 issue 或小 PR。后端对站内 Star 增加默认护栏：每账号每个自然日（北京时间 0 点重置）最多 15 个、每分钟最多 5 次、两次至少间隔 3 秒（`STAR_DAILY_LIMIT` / `STAR_PER_MINUTE_LIMIT` / `STAR_MIN_INTERVAL_MS` 可调），超限返回 429 `STAR_DAILY_LIMIT` / `STAR_TOO_FAST` 与 `Retry-After`；回赞提醒卡显示今日已帮点 `used/limit`，每项仓库名可直达仓库，并提示「点完 Star 后顺手提个小 PR」。
 - **子夜星图视觉升级（2026-12-26）**：把原先偏平、偏灰的暖纸底整体换成「深靛夜空 × 暖纸星笺 × 琥珀星光」——深色夜空底 + 呼吸星点、桌面首页巨型星图轨道与桥形连线、深色玻璃导航/搜索/新手引导、琥珀金主按钮与激活态、暖纸项目卡多色项目徽记与悬浮阴影、星夜发布卡与深空余晖页脚；手机端同步暗色导航、星点光晕页头、暖纸卡片与金色 CTA；登录弹窗、帮助、公约、搜索、分享落地与 360/390px 小屏全部适配，`prefers-reduced-motion` 下关闭星点/轨道/漂浮动画，关键文字对比度均达 AA 以上。第二轮细节优化补充：星空底层缓慢漂移；桌面与手机导航底部出现青金滚动进度线（支持 `animation-timeline: scroll()` 的浏览器）；手机页头加入星轨与十字星 SVG；项目卡纸面顶部增加细高光；侧栏「更新公告」补入最近 3 条动态并默认只展示最新 4 条，可展开全部 14 条，避免侧栏过长。
-- **无货币化验收**：全仓搜索前端、后端与新建数据库脚本，已无星币、云币、悬赏、`starPrice/starNum/expireTime` 业务耦合；旧的 `/api/card`、`/@me`、`/return-favorites`、`/quickstar` 路径保持兼容。
+- **无货币化验收**：全仓搜索前端、后端与新建数据库脚本，已无星币、云币、悬赏、`starPrice/starNum/expireTime` 业务耦合。旧版按时间排序的 `GET /api/card`、`/api/user/@me` 等无消费者接口已删除，Star 接口统一为 `POST /api/card/star`，不再保留旧路径兼容层。
 
 ### 10. 仓库元数据自动获取与 Fork
 
@@ -173,7 +173,7 @@ StarBridge（星桥）是一个基于 **EachStar** 改造而来的开源项目�
 - **我的仓库总览与互助记录**：`GET /api/card/@me` 增加 `summary`（已发布仓库、收到帮点、收到 Fork、平台 Star/Fork、我帮过的 Star/Fork）；新增 `GET /api/card/activity` 返回当前用户帮点过和 Fork 过的项目。桌面与手机端「我的仓库」顶部展示四项总览，点「我帮过的项目 → 查看记录」可在我帮过的 Star / Fork 之间切换查看；总览只统计当前仍存在的仓库与真实完成的站内操作，Fork 也会刷新卡片活跃时间。
 - **站内项目详情**：点卡片上的项目标题打开站内详情弹窗（`GET /api/card/detail` 扩展返回 `starHelpers`、`forkHelpers`、`ownerCards`、`ownerCardCount`），展示完整推荐语与仓库简介、主语言、平台 / 本站 Star 与 Fork、主题标签、项目主页、归档状态、最近帮点 / Fork 的伙伴（仅公开昵称、头像、操作时间，最多各 8 位，不暴露 userId），以及同作者的其他项目。同作者项目可在弹窗内直接切换；访客显示登录按钮，登录用户可直接帮点 Star / Fork / 查看仓库 / 分享，自己的项目保留置灰按钮与分享引导。卡片标题改为打开站内详情，「查看仓库」仍直达 GitHub / Gitee。
 - **移动端首屏优化**：手机端把项目列表放在首位，大登录卡片移到列表之后，并在列表上方保留轻量登录引导条；新手引导在手机端默认折叠为一条可展开的指引，尚未收到回赞时不显示空提醒卡片。手机 390px / 360px 访问时第一个项目卡片在首屏内可见。
-- **兼容升级**：后端启动时执行幂等 `ensureSchema()`，自动为 `cards` 增加 `repo_meta` / `repo_meta_at`，并创建 `user_fork` 表与索引；`backend/createTables.sql` 已同步，不需要手工停机迁移。
+- **数据库增量结构**：后端启动时执行幂等 `ensureSchema()`，自动为 `cards` 增加 `repo_meta` / `repo_meta_at`，并创建 `user_fork` 表与索引；`backend/createTables.sql` 已同步，不需要手工停机迁移。
 - **验证边界**：线上已验证 GitHub 元数据抓取、按作者分组、自有项目置灰态、访客态 Star / Fork 按钮与手机端 360 / 390px 布局；Fork 真实上游写入与登录态按钮交互通过接口实现与本地 mock 验证，未使用第二账号对真实第三方仓库做端到端 Fork。
 
 ### 11. 星图手记品牌与体验完善（0.0.1）
@@ -223,6 +223,12 @@ StarBridge（星桥）是一个基于 **EachStar** 改造而来的开源项目�
 
 - 后续界面细化：分享弹窗去掉重复的复制入口并统一暖金按钮；搜索空状态图标改暖金；广场里同作者的多仓库默认只展开第一个，3 个及以上时提供「展开其余 N 个仓库 / 收起」开关（搜索时自动全部展开，「我的仓库」保持平铺管理）。
 
+### 17. 全仓代码体检与旧兼容清理（2026-12-27）
+
+- **删除无消费者的旧接口**：移除旧版按时间排序的 `GET /api/card`、只返回用户信息且前端已不再使用结果的 `GET /api/user/@me`，以及对应的控制器、路由、仓储方法与启动中间件；`POST /api/card/quickstar` 统一更名为 `POST /api/card/star`，不保留旧路径别名。
+- **前端 API 与死代码收口**：`getCard` 只保留「我的仓库」用途并更名为 `getMyCards`；移除 `fetchUserInfo` 与旧余额 Cookie 清理、`getOtherType`、`editConfirm`、`stripScript` / `validateEmail` / `validatePass` / `validateVCode`；删除无引用的 `lib/url.js`、`utils/math.js`、`utils/random.js`；分享工具的站内辅助函数不再对外导出。
+- **代码质量**：后端通过 `tsc --noEmit`、`--noUnusedLocals --noUnusedParameters` 与生产构建；前端生产构建通过；冒烟测试同步迁移到 `/api/card/grouped`、`/api/card/return-favorites` 鉴权与 `/api/card/star`，文档与部署检查示例同步刷新。
+- **保留的必要机制**：`ensureSchema()` 的幂等补列与建表（服务已上线数据库的增量结构）、`/s/:id` → `/#/?card=id` 分享落地、Gitee 可选接入与 GPL-3.0 上游署名均不属于旧兼容，予以保留。
 ## 下载客户端（Android / Windows / PWA）
 
 所有安装包发布在 [GitHub Releases](https://github.com/badhope/starbridge/releases/latest)：
@@ -353,7 +359,7 @@ npm run preview        # 本地预览构建产物（带 /api 代理）
 
 仓库内置 GitHub Actions（`.github/workflows/ci.yml`）：在带 PostgreSQL 16 服务的 Ubuntu runner 上安装并构建前后端，启动后端执行完整冒烟测试。
 
-`backend/scripts/smoke-test.mjs` 覆盖 80 项检查：数据库已移除货币字段、Cookie 签名与伪造防护、账号类型越权、免费发布、改卡 / 删卡归属校验与历史互助保留、帮点 Star、多人帮点、重复帮点与并发重复约束、按作者分组列表（不泄漏 userId、`isOwner` / `starred` 状态）、按作者分组搜索与排序、仓库元数据与 Fork、我的互助总览与互助记录、项目详情（帮点伙伴与同作者其他项目且不泄漏 userId）、CORS 白名单、分享预览页 `/s/:id` 的 OG 元信息与 404 处理、`robots.txt`、`sitemap.xml`、项目公开页 `/p/:owner/:repo` 的标题 / OG / JSON-LD / 同作者项目 / 404、动态 SVG 徽章、头像代理域名/协议白名单、写接口限流 429，以及按次数 1:1 对等的回 Star 提醒（含对方暂无可回仓库、新发布仓库后立刻可回等边界）。**真实 GitHub / Gitee 一键 Star 需要配置你自己的 OAuth App 并用真实账号登录测试**；冒烟测试里对「外部 Star 失败」路径做了验证（返回 502 且不写 `user_star`）。
+`backend/scripts/smoke-test.mjs` 覆盖以下检查：数据库已移除货币字段、Cookie 签名与伪造防护、账号类型越权、免费发布、改卡 / 删卡归属校验与历史互助保留、帮点 Star、多人帮点、重复帮点与并发重复约束、按作者分组列表（不泄漏 userId、`isOwner` / `starred` 状态）、按作者分组搜索与排序、仓库元数据与 Fork、我的互助总览与互助记录、项目详情（帮点伙伴与同作者其他项目且不泄漏 userId）、CORS 白名单、分享预览页 `/s/:id` 的 OG 元信息与 404 处理、`robots.txt`、`sitemap.xml`、项目公开页 `/p/:owner/:repo` 的标题 / OG / JSON-LD / 同作者项目 / 404、动态 SVG 徽章、头像代理域名/协议白名单、写接口限流 429，以及按次数 1:1 对等的回 Star 提醒（含对方暂无可回仓库、新发布仓库后立刻可回等边界）。**真实 GitHub / Gitee 一键 Star 需要配置你自己的 OAuth App 并用真实账号登录测试**；冒烟测试里对「外部 Star 失败」路径做了验证（返回 502 且不写 `user_star`）。
 
 ## 接口一览
 
@@ -362,7 +368,6 @@ npm run preview        # 本地预览构建产物（带 /api 代理）
 | GET | `/oauth/github/login` | 跳转 GitHub 授权（`/oauth/gitee/login` 同理） |
 | GET | `/oauth/github/callback` | OAuth 回调，写签名会话并跳回前端 |
 | GET | `/oauth/:type/logout` | 退出登录，清空会话 Cookie |
-| GET | `/api/card?type=GitHub&start=0` | 全部仓库卡片列表（10 条/页），含 `starCount` 与作者公开信息，登录后附带 `starred` |
 | GET | `/api/card/grouped?type=GitHub&page=1` | 发现页按作者分组的仓库列表（4 位作者/页，同一作者的全部仓库放在同一组不跨页），含作者 `name/avatar`、`isOwner` 与卡片 `starred` |
 | GET | `/api/card/@me?type=GitHub&start=0` | 我的卡片与互助总览 `summary` |
 | GET | `/api/card/return-favorites?type=GitHub` | 回 Star 提醒：谁帮过我、帮点次数、我已回次数、对方可回 Star 的仓库；`pending` 为还差回 Star 且有仓库可回的人数；`unseen` / `unseenData` 为未读新帮点；`quota` 为今日 Star 配额 |
@@ -377,15 +382,14 @@ npm run preview        # 本地预览构建产物（带 /api 代理）
 | GET | `/sitemap.xml` | 动态站点地图：首页与所有已发布项目的 `/p/:owner/:repo` 公开页 |
 | GET | `/api/avatar?src=<url>` | 头像代理：只允许官方头像域名的 HTTPS 图片，带回退与内存缓存 |
 | DELETE | `/api/card?type=GitHub&cardId=1` | 删除卡片，保留历史 `user_star` 互助记录 |
-| POST | `/api/card/quickstar` | 用当前用户 OAuth 授权帮对方 Star，并记录一次互助 |
-| GET | `/api/user/@me?type=GitHub` | 当前用户信息（不再含余额） |
+| POST | `/api/card/star` | 用当前用户 OAuth 授权帮对方 Star，并记录一次互助 |
 | GET | `/api/health` | 健康检查（含数据库探测） |
 
 写接口（发布/编辑、删除、帮点 Star、Fork）带进程内限流，超限返回 HTTP 429 `{ "code": "RATE_LIMITED" }` 与 `Retry-After`；Star 还有服务端风控护栏：每日 15 次、每分钟 5 次、两次间隔至少 3 秒，超限分别返回 `STAR_DAILY_LIMIT` / `STAR_TOO_FAST` / `RATE_LIMITED` 与 `Retry-After`。公开页与徽章为 600 次/分钟，`/s/:id` 为 180 次/分钟。
 
 纯互 Star 规则：发布仓库免费；每个用户对同一卡片只能帮点一次，但同一卡片可以被任意多人帮点；卡片上的 `starCount` 是帮点人数；回 Star 提醒按 1:1 对等计数，对方帮过我 N 次，我帮回去 N 次才标记为已回。
 
-回 Star 提醒（`/api/card/return-favorites`）只展示提醒，**不会后台自动 Star**：当别人帮过你的仓库、而对方还有你未帮点过的仓库时，会在侧栏 / 移动端显示「一键回 Star」；只有你本人点击才会调用 `/api/card/quickstar`，用你的 OAuth 授权去 Star 对方。若对方暂时没有未帮点过的仓库，会归类为「暂无可回 Star 的仓库」，不占用可操作待回人数。
+回 Star 提醒（`/api/card/return-favorites`）只展示提醒，**不会后台自动 Star**：当别人帮过你的仓库、而对方还有你未帮点过的仓库时，会在侧栏 / 移动端显示「一键回 Star」；只有你本人点击才会调用 `/api/card/star`，用你的 OAuth 授权去 Star 对方。若对方暂时没有未帮点过的仓库，会归类为「暂无可回 Star 的仓库」，不占用可操作待回人数。
 
 ## 目录结构
 
@@ -394,7 +398,7 @@ npm run preview        # 本地预览构建产物（带 /api 代理）
 ├── backend/                 后端（Koa 3 + TypeScript）
 │   ├── src/
 │   │   ├── auth/session.ts  签名会话 / OAuth state Cookie
-│   │   ├── controller/      OAuth、卡片、用户、分享预览、公开项目页 / 徽章与头像代理控制器
+│   │   ├── controller/      OAuth、卡片、分享预览、公开项目页 / 徽章与头像代理控制器
 │   │   ├── middleware/      鉴权、写接口限流中间件
 │   │   ├── routers/         路由（含 /s/:id、/p/:owner/:repo、/badge/:id.svg、robots/sitemap 与 /api/avatar）
 │   │   ├── stores/          PostgreSQL 仓储（单例连接池 + 事务）

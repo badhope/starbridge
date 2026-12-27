@@ -403,7 +403,7 @@ export class RepositoryPostgres {
   }
 
   /**
-   * 发布互助仓库：免费发布，不再涉及任何货币或悬赏。
+   * 发布互助仓库：免费发布。
    */
   async createCard(
     userId: bigint,
@@ -651,39 +651,6 @@ export class RepositoryPostgres {
          WHERE id = $1 AND type = $2`,
         [cardId.toString(), type],
       )
-    }
-  }
-
-  async getCardsByTimeSort(
-    type: AuthType,
-    offset: number,
-  ): Promise<CardsPage> {
-    const safeOffset = Math.max(0, Math.floor(offset) || 0)
-    const [listResult, countResult] = await Promise.all([
-      this.pool.query(
-        `SELECT cards.*,
-           COALESCE(owners.name, '') AS owner_name,
-           COALESCE(owners.avatar, '') AS owner_avatar,
-           (SELECT COUNT(*)::int FROM user_star us
-            WHERE us.type = cards.type AND us.card_id = cards.id) AS star_count,
-           (SELECT COUNT(*)::int FROM user_fork uf
-            WHERE uf.type = cards.type AND uf.card_id = cards.id) AS fork_count
-         FROM cards
-         LEFT JOIN users owners
-           ON owners.type = cards.type AND owners.id = cards.user_id
-         WHERE cards.type = $1
-         ORDER BY cards.updated_at DESC, cards.id DESC
-         LIMIT $2 OFFSET $3`,
-        [type, PAGE_SIZE, safeOffset],
-      ),
-      this.pool.query(
-        'SELECT COUNT(*)::int AS count FROM cards WHERE type = $1',
-        [type],
-      ),
-    ])
-    return {
-      count: countResult.rows[0].count as number,
-      data: (listResult.rows as CardRow[]).map(toCard),
     }
   }
 

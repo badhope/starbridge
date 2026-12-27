@@ -44,7 +44,7 @@
 curl -sS https://starbridge.badhope.top/api/health
 curl -sSI https://starbridge.badhope.top/s/7 | head -8
 curl -sSI https://starbridge.badhope.top/index.html | grep -i cache-control
-curl -sS 'https://starbridge.badhope.top/api/card?type=GitHub&start=0' | head -c 300
+curl -sS 'https://starbridge.badhope.top/api/card/grouped?type=GitHub&page=1' | head -c 300
 
 # 香港入口（root）
 nginx -t && systemctl is-active nginx certbot.timer

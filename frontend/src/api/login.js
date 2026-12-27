@@ -38,15 +38,6 @@ export function getUserType() {
   return type;
 }
 
-// 获取github和gitee相反字符串
-export function getOtherType(type) {
-  if (type.toLowerCase() == "github") {
-    return "Gitee";
-  } else {
-    return "GitHub";
-  }
-}
-
 /**
  * 用户信息相关
  */

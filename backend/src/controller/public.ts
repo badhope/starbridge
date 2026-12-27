@@ -187,14 +187,6 @@ function renderProjectPage(options: ProjectPageOptions): string {
   const topics = Array.isArray(card.repo?.topics)
     ? card.repo?.topics.filter((topic) => typeof topic === 'string' && topic.trim()).slice(0, 8) || []
     : []
-  const modifiedAt = card.repo?.pushedAt
-    ? new Date(card.repo.pushedAt)
-    : card.updatedAt
-  const modified =
-    modifiedAt instanceof Date && !Number.isNaN(modifiedAt.getTime())
-      ? modifiedAt.toISOString()
-      : new Date().toISOString()
-
   const chips = [
     card.repo?.language
       ? `<span class="chip">${escapeHtml(card.repo.language)}</span>`

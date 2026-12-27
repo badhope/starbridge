@@ -7,7 +7,6 @@ const controller = new CardController()
 
 export const getCardMiddleware = () => {
   const router = new Router({ prefix: '/api/card' })
-  router.get('/', controller.getCardsByTimeSort)
   router.get('/grouped', controller.getCardsGrouped)
   router.get('/detail', controller.getCardDetail)
   router.get('/@me', controller.getSelfCards)
@@ -40,7 +39,7 @@ export const getCardMiddleware = () => {
   })
   router.post('/', publishLimit, controller.createOrUpdateCard)
   router.delete('/', deleteLimit, controller.deleteCard)
-  router.post('/quickstar', starLimit, controller.starCard)
+  router.post('/star', starLimit, controller.starCard)
   router.post('/fork', forkLimit, controller.forkCard)
   return router.routes()
 }

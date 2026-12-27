@@ -254,8 +254,8 @@ import MyOverview from '@/components/MyOverview.vue'
 import ProjectDetailDialog from '@/components/ProjectDetailDialog.vue'
 import ReturnNotifier from '@/components/ReturnNotifier.vue'
 import PolicyDialog from '@/components/PolicyDialog.vue'
-import { getGroupedCard, getCard, fetchUserInfo } from '@/api/api'
-import { getUserType, isLogin } from '@/api/login'
+import { getGroupedCard, getMyCards } from '@/api/api'
+import { getUserType } from '@/api/login'
 import { sharedLandingMixin } from '@/lib/shared_landing.js'
 
 export default {
@@ -280,12 +280,6 @@ export default {
     }
   },
   mounted() {
-    if (isLogin()) {
-      fetchUserInfo(this.type).then(() => {
-        bus.emit('afterUpdated')
-      })
-    }
-
     this.updateCard({})
 
     bus.on('updateCard', this.updateCard)
@@ -347,7 +341,7 @@ export default {
       }
       const seq = ++this.cardRequestSeq
       if (this.myrepo) {
-        const nowData = await getCard(this.type, (this.page - 1) * 10, true)
+        const nowData = await getMyCards(this.type, (this.page - 1) * 10)
         if (seq !== this.cardRequestSeq) return
         this.cardCount = nowData.count
         this.pageCount = Math.ceil(nowData.count / 10)
@@ -390,9 +384,7 @@ export default {
         await this.updateCard({ type, myrepo: false })
       }
 
-      fetchUserInfo(type).then(() => {
-        bus.emit('afterUpdated')
-      })
+      bus.emit('afterUpdated')
     },
     async handleRepo(myrepo) {
       if (this.myrepo === myrepo) return

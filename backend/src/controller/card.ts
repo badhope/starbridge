@@ -237,25 +237,6 @@ async function getViewerState(
 }
 
 export class CardController {
-  async getCardsByTimeSort(ctx: Context) {
-    const type = parseAuthType(ctx.query.type)
-    const data = await repository.getCardsByTimeSort(type, parseOffset(ctx.query.start))
-
-    const viewer = await getViewerState(ctx, type)
-    await hydrateCardsMeta(data.data, viewer.token)
-
-    ctx.body = {
-      count: data.count,
-      data: data.data.map((card) =>
-        toPublicCard(
-          card,
-          viewer.starredIds.has(card.id.toString()),
-          viewer.forkedIds.has(card.id.toString()),
-        ),
-      ),
-    }
-  }
-
   /**
    * 项目广场：按发布者分组返回仓库，便于看清同一作者的项目和帮点关系。
    * 不返回 userId；同一作者的全部仓库在同一组里，按作者组分页。

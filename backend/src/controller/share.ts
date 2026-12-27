@@ -1,5 +1,5 @@
 import type { Context } from 'koa'
-import type { AuthType, Card } from '../types'
+import type { Card } from '../types'
 import { repository } from '../stores'
 import {
   escapeHtml,

@@ -1,7 +1,6 @@
 import axios from 'axios'
 import api_server from '@/config.js'
-import { setCookie } from '@/lib/cookie.js'
-import { setUserType, isLogin } from '@/api/login.js'
+import { isLogin } from '@/api/login.js'
 
 function apiErrorMessage(error, fallback) {
   return error?.response?.data?.message || fallback
@@ -22,7 +21,7 @@ export async function starCard(type, id) {
   try {
     const res = await axios({
       method: 'post',
-      url: api_server + '/api/card/quickstar',
+      url: api_server + '/api/card/star',
       data: data,
     })
     return { ok: true, card: res.data }
@@ -209,29 +208,29 @@ export async function getGroupedCard(type, page = 1, filters = {}) {
 }
 
 /**
- * 获取卡片列表（「我的仓库」平铺列表）
+ * 我的仓库：平铺列表 + 互助总览
  */
-export async function getCard(type, start, myrepo) {
-  const config = {
-    method: 'get',
-    url: api_server + '/api/card?type=' + type + '&start=' + start,
-  }
-  if (myrepo) {
-    config.url = api_server + '/api/card/@me?type=' + type + '&start=' + start
-  }
-
-  let cardData = { count: 0, data: [], summary: null, error: '' }
+export async function getMyCards(type, start = 0) {
   try {
-    const res = await axios(config)
-    cardData = { ...res.data, error: '' }
+    const res = await axios({
+      method: 'get',
+      url:
+        api_server +
+        '/api/card/@me?type=' +
+        encodeURIComponent(type) +
+        '&start=' +
+        encodeURIComponent(String(start)),
+    })
+    return { ...res.data, error: '' }
   } catch (error) {
     console.log(error)
-    cardData.error = apiErrorMessage(
-      error,
-      '仓库列表加载失败，请稍后重试。'
-    )
+    return {
+      count: 0,
+      data: [],
+      summary: null,
+      error: apiErrorMessage(error, '仓库列表加载失败，请稍后重试。'),
+    }
   }
-  return cardData
 }
 
 /**
@@ -277,28 +276,7 @@ export async function getSharedCard(type, cardId) {
     console.log('getSharedCard failed', error)
     return {
       card: null,
-      error: apiErrorMessage(
-        error,
-        '这个分享链接暂时打不开，请稍后再试。'
-      ),
-    }
-  }
-}
-
-/**
- * 切换当前浏览的账号类型，并清掉旧版本遗留的余额 cookie
- */
-export async function fetchUserInfo(type) {
-  setUserType(type)
-  setCookie(type.toLowerCase() + 'Price', '')
-  if (isLogin(type)) {
-    try {
-      await axios({
-        method: 'get',
-        url: api_server + '/api/user/@me?type=' + type,
-      })
-    } catch (error) {
-      console.log('fetchUserInfo failed', error)
+      error: apiErrorMessage(error, '这个分享链接暂时打不开，请稍后再试。'),
     }
   }
 }
@@ -312,8 +290,6 @@ export async function userLogout(type) {
       method: 'get',
       url: api_server + '/oauth/' + type.toLowerCase() + '/logout',
     })
-    setCookie('githubPrice', '')
-    setCookie('giteePrice', '')
     location.reload()
   }
 }

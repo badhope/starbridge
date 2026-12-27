@@ -8,11 +8,11 @@ function getSiteOrigin() {
   return window.location.origin
 }
 
-export function getSiteShareUrl() {
+function getSiteShareUrl() {
   return getSiteOrigin() + '/'
 }
 
-export function getProjectPath(card) {
+function getProjectPath(card) {
   const fullName = getRepoFullName(card?.title)
   const [owner, repo] = fullName.split('/')
   if (!owner || !repo) return ''
@@ -28,9 +28,8 @@ export function getRepoFullName(title) {
   return matched ? matched[1] : raw.replace(/^https?:\/\//i, '')
 }
 
-export function getCardShareUrl(card) {
-  const origin =
-    typeof window === 'undefined' ? 'https://starbridge.badhope.top' : window.location.origin
+function getCardShareUrl(card) {
+  const origin = getSiteOrigin()
   const id = card?.id
   if (id === undefined || id === null || id === '') return `${origin}/`
   const type = card?.type && card.type !== 'GitHub' ? '?type=' + encodeURIComponent(card.type) : ''

@@ -72,8 +72,6 @@ function parseHttpProxy(raw: string | undefined): GitHubProxyConfig | undefined 
   }
 }
 
-
-
 const localOrigin = nodeEnv === 'production' ? '/' : 'http://localhost:5173'
 
 const serviceConfig = {

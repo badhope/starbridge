@@ -42,6 +42,10 @@ async function starCountOf(cardId) {
   return res.rows[0].c
 }
 
+function groupedCards(json) {
+  return (json?.data || []).flatMap((group) => group.cards || [])
+}
+
 async function tableColumns(table) {
   const res = await pool.query(
     `SELECT column_name FROM information_schema.columns
@@ -146,11 +150,6 @@ async function main() {
   assert.equal(res.json.status, 'ok')
   ok('健康检查')
 
-  res = await api('GET', '/api/card?type=GitHub&start=0')
-  assert.equal(res.status, 200)
-  assert.deepEqual(res.json, { count: 0, data: [] })
-  ok('空列表')
-
   res = await api('GET', '/api/card/grouped?type=GitHub')
   assert.equal(res.status, 200)
   assert.deepEqual(res.json, {
@@ -163,7 +162,7 @@ async function main() {
   })
   ok('按作者分组的空列表')
 
-  res = await api('GET', '/api/card?type=Invalid')
+  res = await api('GET', '/api/card/grouped?type=Invalid')
   assert.equal(res.status, 400)
   assert.equal(res.json.code, 'INVALID_TYPE')
   ok('type 参数校验')
@@ -174,19 +173,19 @@ async function main() {
   ok('统一 JSON 404')
 
   // ---------- 鉴权与防伪造 ----------
-  res = await api('GET', '/api/user/@me')
+  res = await api('GET', '/api/card/return-favorites')
   assert.equal(res.status, 401)
   assert.equal(res.json.code, 'UNAUTHENTICATED')
   ok('未登录访问 @me 返回 401')
 
-  res = await api('GET', '/api/user/@me', {
+  res = await api('GET', '/api/card/return-favorites', {
     cookie: 'githubId=1001; githubName=alice; githubAvatar=x',
   })
   assert.equal(res.status, 401)
   ok('明文 githubId Cookie 无法冒充登录')
 
   const rawSession = JSON.stringify({ t: 'GitHub', id: '1001', n: 'alice', a: '' })
-  res = await api('GET', '/api/user/@me', {
+  res = await api('GET', '/api/card/return-favorites', {
     cookie: `sb_session=${encodeURIComponent(rawSession)}`,
   })
   assert.equal(res.status, 401)
@@ -200,27 +199,25 @@ async function main() {
     `sb_session=${forgedSession}`,
   )
   assert.notEqual(tamperedCookie, alice)
-  res = await api('GET', '/api/user/@me', {
+  res = await api('GET', '/api/card/return-favorites', {
     cookie: tamperedCookie,
   })
   assert.equal(res.status, 401)
   ok('用 alice 的合法签名搭配 bob 的会话内容会被拒绝')
 
-  res = await api('GET', '/api/user/@me', { cookie: alice })
+  res = await api('GET', '/api/card/return-favorites', { cookie: alice })
   assert.equal(res.status, 200)
-  assert.equal(res.json.name, 'alice')
-  assert.equal(res.json.id, '1001')
-  assert.equal('price' in res.json, false)
-  ok('签名 Cookie 登录态有效，响应中不再有 price 字段')
+  assert.equal(Array.isArray(res.json.data), true)
+  ok('签名 Cookie 登录态有效')
 
-  res = await api('GET', '/api/user/@me?type=Gitee', { cookie: alice })
+  res = await api('GET', '/api/card/return-favorites?type=Gitee', { cookie: alice })
   assert.equal(res.status, 403)
   assert.equal(res.json.code, 'TYPE_MISMATCH')
   ok('账号类型不一致被拒绝')
 
-  res = await api('GET', '/api/user/@me?type=Gitee', { cookie: dave })
+  res = await api('GET', '/api/card/return-favorites?type=Gitee', { cookie: dave })
   assert.equal(res.status, 200)
-  assert.equal(res.json.name, 'dave')
+  assert.equal(Array.isArray(res.json.data), true)
   ok('Gitee 账号会话正常')
 
   // ---------- 免费发布卡片 ----------
@@ -278,10 +275,10 @@ async function main() {
   const bobCardId = res.json.id
   ok('任何登录用户都可免费发布第二个仓库', `cardId=${bobCardId}`)
 
-  res = await api('GET', '/api/card?type=GitHub&start=0', { cookie: bob })
+  res = await api('GET', '/api/card/grouped?type=GitHub&page=1', { cookie: bob })
   assert.equal(res.status, 200)
   assert.equal(res.json.count, 2)
-  const aliceCardForBob = res.json.data.find((item) => item.id === cardId)
+  const aliceCardForBob = groupedCards(res.json).find((item) => item.id === cardId)
   assert.equal(aliceCardForBob.starred, false)
   assert.equal(aliceCardForBob.starCount, 0)
   assert.equal('userId' in aliceCardForBob, false)
@@ -380,7 +377,7 @@ async function main() {
   assert.equal(res.json.code, 'NOT_CARD_OWNER')
   ok('bob 不能删除 alice 的卡片')
 
-  res = await api('POST', '/api/card/quickstar', {
+  res = await api('POST', '/api/card/star', {
     cookie: alice,
     body: { type: 'GitHub', cardId },
   })
@@ -397,7 +394,7 @@ async function main() {
   ok('不能 Fork 自己发布的仓库')
 
   // 假 token 请求 GitHub 失败，且失败前不能改动数据库
-  res = await api('POST', '/api/card/quickstar', {
+  res = await api('POST', '/api/card/star', {
     cookie: bob,
     body: { type: 'GitHub', cardId },
   })
@@ -424,14 +421,14 @@ async function main() {
   )
   ok('仓库层同样拒绝给自己点 Star')
 
-  res = await api('GET', '/api/card?type=GitHub&start=0', { cookie: bob })
-  const bobView = res.json.data.find((item) => item.id === cardId)
+  res = await api('GET', '/api/card/grouped?type=GitHub&page=1', { cookie: bob })
+  const bobView = groupedCards(res.json).find((item) => item.id === cardId)
   assert.equal(bobView.starred, true)
   assert.equal(bobView.starCount, 1)
   ok('bob 的列表显示 starred=true、starCount=1')
 
-  res = await api('GET', '/api/card?type=GitHub&start=0', { cookie: carol })
-  const carolView = res.json.data.find((item) => item.id === cardId)
+  res = await api('GET', '/api/card/grouped?type=GitHub&page=1', { cookie: carol })
+  const carolView = groupedCards(res.json).find((item) => item.id === cardId)
   assert.equal(carolView.starred, false)
   assert.equal(carolView.starCount, 1)
   ok('其他用户看到同一个 starCount，但 starred=false')
@@ -612,14 +609,14 @@ async function main() {
   ok('删除不存在的卡片返回 404')
 
   // ---------- CORS ----------
-  res = await api('GET', '/api/card?type=GitHub&start=0', {
+  res = await api('GET', '/api/card/grouped?type=GitHub&page=1', {
     headers: { Origin: 'http://localhost:5173' },
   })
   assert.equal(res.headers.get('access-control-allow-origin'), 'http://localhost:5173')
   assert.equal(res.headers.get('access-control-allow-credentials'), 'true')
   ok('允许配置的前端地址跨域并携带凭证')
 
-  res = await api('GET', '/api/card?type=GitHub&start=0', {
+  res = await api('GET', '/api/card/grouped?type=GitHub&page=1', {
     headers: { Origin: 'https://evil.example' },
   })
   assert.equal(res.headers.get('access-control-allow-origin'), null)
@@ -913,13 +910,13 @@ async function main() {
   ok('头像代理只接受官方域名的 HTTPS 地址')
 
   for (let i = 0; i < 5; i += 1) {
-    res = await api('POST', '/api/card/quickstar', {
+    res = await api('POST', '/api/card/star', {
       headers: { 'X-Forwarded-For': '203.0.113.77' },
       body: { type: 'GitHub', cardId: '2' },
     })
     assert.equal(res.status, 401)
   }
-  res = await api('POST', '/api/card/quickstar', {
+  res = await api('POST', '/api/card/star', {
     headers: { 'X-Forwarded-For': '203.0.113.77' },
     body: { type: 'GitHub', cardId: '2' },
   })

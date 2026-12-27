@@ -10,7 +10,6 @@ import { getCardMiddleware } from './routers/card'
 import { getOAuthMiddleware } from './routers/oauth'
 import { getPublicMiddleware } from './routers/public'
 import { getShareMiddleware } from './routers/share'
-import { getUserApiMiddleware } from './routers/user'
 import { repository } from './stores'
 
 declare global {
@@ -104,7 +103,6 @@ app.use(getShareMiddleware())
 app.use(getPublicMiddleware())
 app.use(getAvatarMiddleware())
 app.use(getCardMiddleware())
-app.use(getUserApiMiddleware())
 
 // 未匹配到任何路由时统一返回 JSON 404
 app.use(async (ctx) => {
