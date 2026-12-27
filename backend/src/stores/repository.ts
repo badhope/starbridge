@@ -214,7 +214,7 @@ const PAGE_SIZE = 10
 // 发现页按作者分组的“每页作者数”；一个作者的全部仓库始终放在同一页同一组里。
 const GROUP_PAGE_SIZE = 4
 
-export type GroupedSort = 'active' | 'stars' | 'forks'
+export type GroupedSort = 'active' | 'stars' | 'forks' | 'newest'
 
 export interface GroupedCardsOptions {
   query?: string
@@ -704,7 +704,9 @@ export class RepositoryPostgres {
     const offset = (safePage - 1) * GROUP_PAGE_SIZE
     const query = String(options.query || '').trim().slice(0, 60)
     const sort: GroupedSort =
-      options.sort === 'stars' || options.sort === 'forks'
+      options.sort === 'stars' ||
+      options.sort === 'forks' ||
+      options.sort === 'newest'
         ? options.sort
         : 'active'
     const baseWithGrouped = `WITH base AS (${GROUPED_BASE_SELECT})`
@@ -718,6 +720,7 @@ export class RepositoryPostgres {
          FROM base
          GROUP BY user_id
          ORDER BY
+           CASE WHEN $3 = 'newest' THEN EXTRACT(EPOCH FROM MAX(created_at)) ELSE 0 END DESC,
            CASE WHEN $3 = 'stars' THEN SUM(star_count) ELSE 0 END DESC,
            CASE WHEN $3 = 'forks' THEN SUM(fork_count) ELSE 0 END DESC,
            MAX(updated_at) DESC,
@@ -744,6 +747,7 @@ export class RepositoryPostgres {
          FROM base
          WHERE user_id = ANY($3::bigint[])
          ORDER BY
+           CASE WHEN $4 = 'newest' THEN EXTRACT(EPOCH FROM created_at) ELSE 0 END DESC,
            CASE WHEN $4 = 'stars' THEN star_count ELSE 0 END DESC,
            CASE WHEN $4 = 'forks' THEN fork_count ELSE 0 END DESC,
            updated_at DESC,

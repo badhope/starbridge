@@ -11,7 +11,7 @@ import {
 } from '../errors'
 import serviceConfig from '../config'
 import { hydrateCardsMeta, refreshCardMeta } from '../services/repo_meta'
-import { requestGithub } from '../services/platform_http'
+import { requestGithub, safeErrorSummary } from '../services/platform_http'
 import { repository } from '../stores'
 import { isAuthType, type AuthType, type Card } from '../types'
 
@@ -112,6 +112,38 @@ function parseContext(raw: unknown): string {
     throw badRequest('INVALID_CONTEXT', '卡片描述不能超过 500 字')
   }
   return text
+}
+
+/**
+ * 发布归属校验：只能发布自己名下的仓库；组织仓库需要当前账号具备推送权限。
+ * 仓库作者与登录账号同名时直接通过，不同名时向 GitHub 查询 permissions（Gitee 仅校验作者名）。
+ */
+async function verifyRepoOwnership(
+  auth: { type: AuthType; user: { id: bigint; name: string } },
+  fullName: string,
+  token: string | undefined,
+): Promise<boolean> {
+  const owner = fullName.split('/')[0] || ''
+  if (owner.toLowerCase() === String(auth.user.name || '').trim().toLowerCase()) {
+    return true
+  }
+  if (auth.type !== 'GitHub' || !token) return false
+  try {
+    const res = await requestGithub((client) =>
+      client.get(`https://api.github.com/repos/${fullName}`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/vnd.github+json',
+        },
+        timeout: 8_000,
+      }),
+    )
+    const permissions = (res.data as { permissions?: Record<string, unknown> })?.permissions
+    return Boolean(permissions?.admin || permissions?.maintain || permissions?.push)
+  } catch (err) {
+    console.warn('[publish] ownership check failed:', safeErrorSummary(err))
+    return false
+  }
 }
 
 function toPublicCard(card: Card, starred: boolean, forked = false) {
@@ -248,7 +280,9 @@ export class CardController {
     const query = rawQuery.trim().slice(0, 60)
     const rawSort = typeof ctx.query.sort === 'string' ? ctx.query.sort : 'active'
     const sort =
-      rawSort === 'stars' || rawSort === 'forks' ? rawSort : 'active'
+      rawSort === 'stars' || rawSort === 'forks' || rawSort === 'newest'
+        ? rawSort
+        : 'active'
     const data = await repository.getGroupedCards(type, page, { query, sort })
 
     const viewer = await getViewerState(ctx, type)
@@ -390,6 +424,20 @@ export class CardController {
       await refreshCardMeta(updatedCard, getAccessToken(ctx) || undefined)
       ctx.body = toPublicCard(updatedCard, false, false)
       return
+    }
+
+    const canPublish = await verifyRepoOwnership(
+      auth,
+      repo.fullName,
+      getAccessToken(ctx) || undefined,
+    )
+    if (!canPublish) {
+      throw forbidden(
+        'REPO_NOT_OWNED',
+        auth.type === 'GitHub'
+          ? '只能发布自己名下的公开仓库；组织仓库需要当前 GitHub 账号具备推送权限。'
+          : '只能发布自己名下的公开仓库。',
+      )
     }
 
     const createdCard = await repository.createCard(

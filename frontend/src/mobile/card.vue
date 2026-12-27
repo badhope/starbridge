@@ -155,10 +155,16 @@
             </p>
 
             <div class="m-card-meta">
-              <span v-if="item.repo?.language" class="meta-chip lang">
+              <button
+                v-if="item.repo?.language"
+                class="meta-chip lang meta-filter"
+                type="button"
+                :title="`筛选 ${item.repo.language} 相关项目`"
+                @click.stop="$emit('filter', item.repo.language)"
+              >
                 <span class="lang-dot"></span>
                 {{ item.repo.language }}
-              </span>
+              </button>
               <span v-if="item.repo" class="meta-chip stat">
                 <span class="platform-dot" :class="type.toLowerCase()"></span>
                 {{ item.type || type }}
@@ -263,7 +269,7 @@ export default {
       default: '',
     },
   },
-  emits: ['retry', 'clear-search', 'open-detail'],
+  emits: ['retry', 'clear-search', 'open-detail', 'filter'],
   data() {
     return {
       page: 1,
@@ -749,6 +755,18 @@ export default {
 .meta-sep {
   color: var(--sb-faint);
   margin: 0 1px;
+}
+
+.meta-filter {
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+}
+
+.meta-filter:hover {
+  border-color: var(--sb-brass-line);
+  background: var(--sb-surface-strong);
+  color: var(--sb-ink);
 }
 
 .meta-chip.stat {

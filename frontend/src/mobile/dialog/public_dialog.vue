@@ -34,7 +34,7 @@
             size="large"
           />
           <span class="field-hint">
-            请填写公开仓库链接，例如 https://{{ type.toLowerCase() }}.com/owner/repo
+            填写自己名下（或有推送权限的组织仓库）的公开仓库链接，例如 https://{{ type.toLowerCase() }}.com/owner/repo
           </span>
         </label>
 

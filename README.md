@@ -169,7 +169,7 @@ StarBridge（星桥）是一个基于 **EachStar** 改造而来的开源项目�
 - **Fork 能力**：新增 `POST /api/card/fork`，后端用登录用户的 OAuth token 调用 GitHub / Gitee 的 Fork API，成功后写入 `user_fork`（唯一约束 `type + user_id + card_id`），返回最新 `forkCount` / `forked`。不能 Fork 自己的项目，重复 Fork 返回 409；当前 Fork 只做站内记录与计数，不接入 1:1 回 Star 提醒。分享落地卡片同步支持 Fork，并在简介中优先展示仓库官方描述。
 - **状态实时同步**：分享落地页与项目广场共用 `cardStarChanged` / `cardForkChanged` 事件，用户在分享页帮点 Star 或 Fork 后，关闭分享页回到广场时对应卡片立即变为「已帮点」「已 Fork」，不再出现状态滞后。若遇到跨标签页等场景导致的重复操作，前端会识别 `ALREADY_STARRED` / `ALREADY_FORKED`（HTTP 409），自动补拉详情同步计数并显示蓝色提示，不再弹出红色报错。
 - **帮助与引导**：桌面端顶部新增「帮助」入口、移动端顶部新增问号按钮，账户菜单内也有「帮助与引导」；首次访问会在页面顶部看到四步新手引导条（可收起并记住状态，随时可从「帮助」重新打开）。帮助弹窗包含四步玩法、三条核心规则（1:1 回 Star、不能自帮点、免费发布）与常见问题（登录、项目详情、Star 与 Fork 区别、回赞规则、分享链接、README 徽章、互助记录、搜索、收费等），桌面与 360 / 390px 手机端均验证无横向溢出。
-- **项目广场搜索与排序**：`GET /api/card/grouped` 新增 `q` 与 `sort` 参数。搜索匹配仓库名、作者推荐语、作者名、仓库官方简介、主语言和 topics，结果仍按作者分组且同一作者不跨页拆散；排序支持 `active`（最近活跃，默认）、`stars`（本站帮点最多）、`forks`（本站 Fork 最多）。桌面与手机端在项目广场顶部展示搜索框和排序切换，搜索无结果时显示明确空状态并可一键清空搜索。
+- **项目广场搜索与排序**：`GET /api/card/grouped` 新增 `q` 与 `sort` 参数。搜索匹配仓库名、作者推荐语、作者名、仓库官方简介、主语言和 topics，结果仍按作者分组且同一作者不跨页拆散；排序支持 `active`（最近活跃，默认）、`newest`（最新发布）、`stars`（本站帮点最多）、`forks`（本站 Fork 最多）；卡片/详情里的语言与主题标签可点击直接按它搜索。桌面与手机端在项目广场顶部展示搜索框和排序切换，搜索无结果时显示明确空状态并可一键清空搜索。
 - **我的仓库总览与互助记录**：`GET /api/card/@me` 增加 `summary`（已发布仓库、收到帮点、收到 Fork、平台 Star/Fork、我帮过的 Star/Fork）；新增 `GET /api/card/activity` 返回当前用户帮点过和 Fork 过的项目。桌面与手机端「我的仓库」顶部展示四项总览，点「我帮过的项目 → 查看记录」可在我帮过的 Star / Fork 之间切换查看；总览只统计当前仍存在的仓库与真实完成的站内操作，Fork 也会刷新卡片活跃时间。
 - **站内项目详情**：点卡片上的项目标题打开站内详情弹窗（`GET /api/card/detail` 扩展返回 `starHelpers`、`forkHelpers`、`ownerCards`、`ownerCardCount`），展示完整推荐语与仓库简介、主语言、平台 / 本站 Star 与 Fork、主题标签、项目主页、归档状态、最近帮点 / Fork 的伙伴（仅公开昵称、头像、操作时间，最多各 8 位，不暴露 userId），以及同作者的其他项目。同作者项目可在弹窗内直接切换；访客显示登录按钮，登录用户可直接帮点 Star / Fork / 查看仓库 / 分享，自己的项目保留置灰按钮与分享引导。卡片标题改为打开站内详情，「查看仓库」仍直达 GitHub / Gitee。
 - **移动端首屏优化**：手机端把项目列表放在首位，大登录卡片移到列表之后，并在列表上方保留轻量登录引导条；新手引导在手机端默认折叠为一条可展开的指引，尚未收到回赞时不显示空提醒卡片。手机 390px / 360px 访问时第一个项目卡片在首屏内可见。
@@ -237,6 +237,12 @@ StarBridge（星桥）是一个基于 **EachStar** 改造而来的开源项目�
 - **分组折叠与时间显示**：折叠分组 key 改为「作者名 + 首个仓库 id」，同名作者互不串折叠；相对时间遇到无效/未来时间返回「刚刚」或空串，不再出现 `NaN天前`。
 - **其他硬化**：退出登录网络失败不再产生未处理异常并提示重试；前端 Cookie 工具补编码与 HTTPS `Secure`，移动端识别补充 iPadOS 桌面 UA；公开页 `siteBase` 校验 Host 格式，OAuth `state` 使用常量时间比较，会话 id 限制为 PostgreSQL `bigint` 范围；编辑/删除按钮按卡片自身平台类型调用接口；移除未使用的 `coins` / `minus` 图标。
 - **验证**：本地 `vite preview` + Playwright 验证每日上限提示正确、`我的仓库` 汇总加载且不请求 `/api/user/@me`、同名作者折叠互不影响、手机 UA 正确进入 `#/mobile`、未读回赞在标记进行中更新会补发第二次已读；后端 typecheck / 严格未使用检查与前端构建通过，CI 冒烟通过。
+### 19. 模块完整度补充：发布归属、最新发布排序与一键筛选（2026-12-27）
+
+- **发布归属校验**：新增仓库发布时校验归属——仓库作者必须与当前登录账号一致；GitHub 组织仓库会再用当前用户令牌检查 `permissions.admin / maintain / push`，有推送权限的维护者也可发布；不通过返回 403 `REPO_NOT_OWNED`。编辑仍沿用「仓库地址发布后不可修改」，不额外触发校验。发布弹窗、帮助 FAQ 与使用公约说明同步更新。
+- **广场新增「最新发布」排序**：`GET /api/card/grouped` 的 `sort` 增加 `newest`，作者按组内最新 `created_at` 排序、组内仓库按 `created_at` 倒序；桌面与手机端排序切换同步增加「最新发布」，原有 `active / stars / forks` 不变。
+- **语言与主题一键筛选**：桌面与手机端卡片的语言标签改为可点击筛选按钮，项目详情里的主题标签也可点击，点击后直接按该语言 / 主题搜索并回到广场结果；卡片组件新增 `filter` 事件由视图统一接到现有搜索逻辑。
+- **验证**：后端 typecheck / 严格未使用检查与前端构建通过；冒烟新增「不能发布他人名下仓库」与 `sort=newest` 排序断言；本地 `vite preview` + Playwright 验证最新发布排序请求、语言标签筛选、详情主题筛选与 360/390px 无横向溢出。
 ## 下载客户端（Android / Windows / PWA）
 
 所有安装包发布在 [GitHub Releases](https://github.com/badhope/starbridge/releases/latest)：
@@ -376,7 +382,7 @@ npm run preview        # 本地预览构建产物（带 /api 代理）
 | GET | `/oauth/github/login` | 跳转 GitHub 授权（`/oauth/gitee/login` 同理） |
 | GET | `/oauth/github/callback` | OAuth 回调，写签名会话并跳回前端 |
 | GET | `/oauth/:type/logout` | 退出登录，清空会话 Cookie |
-| GET | `/api/card/grouped?type=GitHub&page=1` | 发现页按作者分组的仓库列表（4 位作者/页，同一作者的全部仓库放在同一组不跨页），含作者 `name/avatar`、`isOwner` 与卡片 `starred` |
+| GET | `/api/card/grouped?type=GitHub&page=1&sort=active` | 发现页按作者分组的仓库列表（4 位作者/页，同一作者的全部仓库放在同一组不跨页），含作者 `name/avatar`、`isOwner` 与卡片 `starred`；`sort` 支持 `active`（最近活跃）、`newest`（最新发布）、`stars`（帮点最多）、`forks`（Fork 最多） |
 | GET | `/api/card/@me?type=GitHub&start=0` | 我的卡片与互助总览 `summary` |
 | GET | `/api/card/return-favorites?type=GitHub` | 回 Star 提醒：谁帮过我、帮点次数、我已回次数、对方可回 Star 的仓库；`pending` 为还差回 Star 且有仓库可回的人数；`unseen` / `unseenData` 为未读新帮点；`quota` 为今日 Star 配额 |
 | POST | `/api/card/return-favorites/seen?type=GitHub` | 标记回赞提醒已读，之后新帮点才会再次弹窗 |

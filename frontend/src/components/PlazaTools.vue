@@ -62,6 +62,7 @@ export default {
       timer: null,
       sortOptions: [
         { value: 'active', label: '最近活跃' },
+        { value: 'newest', label: '最新发布' },
         { value: 'stars', label: '帮点最多' },
         { value: 'forks', label: 'Fork 最多' },
       ],

@@ -122,7 +122,16 @@
 
           <div v-if="topics.length || homepageUrl" class="detail-extras">
             <div v-if="topics.length" class="detail-topics" aria-label="仓库主题">
-              <span v-for="topic in topics" :key="topic" class="detail-topic">#{{ topic }}</span>
+              <button
+                v-for="topic in topics"
+                :key="topic"
+                class="detail-topic"
+                type="button"
+                :title="`搜索 #${topic}`"
+                @click="searchTopic(topic)"
+              >
+                #{{ topic }}
+              </button>
             </div>
             <a
               v-if="homepageUrl"
@@ -543,6 +552,12 @@ export default {
     },
     loginNow() {
       goLogin(this.card?.type || this.lastType || getUserType())
+    },
+    searchTopic(topic) {
+      const q = String(topic || '').trim()
+      if (!q) return
+      this.visible = false
+      bus.emit('updateCard', { q, page: 1 })
     },
     triggerStar() {
       this.starCooldown = true
@@ -991,12 +1006,19 @@ export default {
 
 .detail-topic {
   padding: 2px 7px;
+  border: 0;
   border-radius: 6px;
   background: rgba(29, 79, 134, 0.09);
   color: var(--sb-primary);
   font-family: var(--sb-mono);
   font-size: 11.5px;
   line-height: 1.5;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.detail-topic:hover {
+  background: rgba(29, 79, 134, 0.16);
 }
 
 .detail-homepage {

@@ -145,6 +145,7 @@
             @retry="updateCard({})"
             @clear-search="clearSearch"
             @open-detail="openDetail"
+            @filter="handleSearch"
           >
             <template #scope="scope">
               <template v-if="myrepo">

@@ -238,6 +238,18 @@ async function main() {
     body: {
       type: 'GitHub',
       title: 'https://github.com/octocat/Hello-World',
+      context: '想发布别人的仓库',
+    },
+  })
+  assert.equal(res.status, 403)
+  assert.equal(res.json.code, 'REPO_NOT_OWNED')
+  ok('不能发布他人名下的仓库')
+
+  res = await api('POST', '/api/card', {
+    cookie: alice,
+    body: {
+      type: 'GitHub',
+      title: 'https://github.com/alice/Hello-World',
       context: '一起点亮这个项目',
     },
   })
@@ -255,7 +267,7 @@ async function main() {
     cookie: alice,
     body: {
       type: 'GitHub',
-      title: 'https://github.com/octocat/Hello-World/',
+      title: 'https://github.com/alice/Hello-World/',
       context: '重复发布同一个仓库',
     },
   })
@@ -328,6 +340,13 @@ async function main() {
   assert.equal(res.json.ownerCount, 2)
   ok('按作者分组排序：sort=stars 正常返回')
 
+  res = await api('GET', '/api/card/grouped?type=GitHub&page=1&sort=newest', { cookie: bob })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.count, 2)
+  assert.equal(res.json.ownerCount, 2)
+  assert.equal(res.json.data[0].owner.name, 'bob')
+  ok('按作者分组排序：sort=newest 把最新发布排在最前')
+
   res = await api('GET', '/api/card/grouped?type=GitHub&page=1', { cookie: alice })
   assert.equal(res.status, 200)
   assert.equal(
@@ -358,7 +377,7 @@ async function main() {
     body: {
       cardId,
       type: 'GitHub',
-      title: 'https://github.com/octocat/Hello-World',
+      title: 'https://github.com/alice/Hello-World',
       context: 'hacked',
     },
   })
@@ -469,7 +488,7 @@ async function main() {
   })
   await pool.query(
     `INSERT INTO user_fork (type, user_id, card_id, card_title, author_id, created_at)
-     VALUES ('GitHub', 1002, $1, 'octocat/Hello-World', 1001, NOW())`,
+     VALUES ('GitHub', 1002, $1, 'alice/Hello-World', 1001, NOW())`,
     [String(cardId)],
   )
   res = await api('GET', '/api/card/grouped?type=GitHub&page=1', { cookie: bob })
@@ -576,7 +595,7 @@ async function main() {
   const unchangedRow = (
     await pool.query('SELECT title, context FROM cards WHERE id = $1', [cardId])
   ).rows[0]
-  assert.equal(unchangedRow.title, 'https://github.com/octocat/Hello-World')
+  assert.equal(unchangedRow.title, 'https://github.com/alice/Hello-World')
   assert.equal(unchangedRow.context, '一起点亮这个项目')
   ok('仓库地址发布后不可修改，已有帮点记录不受影响')
 
@@ -585,7 +604,7 @@ async function main() {
     body: {
       cardId,
       type: 'GitHub',
-      title: 'https://github.com/octocat/Hello-World',
+      title: 'https://github.com/alice/Hello-World',
       context: '更新后的描述',
     },
   })
