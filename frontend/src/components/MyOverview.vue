@@ -225,4 +225,10 @@ export default {
     white-space: normal;
   }
 }
+
+@media (max-width: 340px) {
+  .my-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 </style>

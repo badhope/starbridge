@@ -24,7 +24,7 @@
       </div>
     </template>
 
-    <div class="policy-body">
+    <div ref="policyBody" class="policy-body">
       <p class="policy-lead">
         星桥想做的，是让认真做东西的人彼此看见，不是把 Star 变成数字游戏。
       </p>
@@ -37,6 +37,7 @@
             点完 Star 后，若有余力，去对方仓库提个 issue、补段文档、修个小 bug，送一个
             PR——这比一颗星走得更远。
           </li>
+          <li>发布自己的公开仓库时，写清楚它解决什么问题、适合谁，让帮忙的人看得明白。</li>
         </ul>
       </section>
 
@@ -44,7 +45,8 @@
         <h3><span>02</span> 请不要做</h3>
         <ul>
           <li>不用脚本、群控、互赞群或重复账号批量刷 Star，不买卖 Star、互赞次数或榜单排名。</li>
-          <li>不发布非公开仓库、侵权内容或虚构项目，不绕过站内限额与平台规则。</li>
+          <li>不发布非公开仓库、侵权内容或虚构项目，不冒用他人身份发布不属于自己的仓库，不绕过站内限额与平台规则。</li>
+          <li>不把「回赞」当作强制交易；别人帮过你，你可以选择回赞，也可以只帮真正认可的项目。</li>
         </ul>
       </section>
 
@@ -107,6 +109,9 @@ export default {
   methods: {
     open() {
       this.visible = true
+      this.$nextTick(() => {
+        if (this.$refs.policyBody) this.$refs.policyBody.scrollTop = 0
+      })
     },
   },
 }

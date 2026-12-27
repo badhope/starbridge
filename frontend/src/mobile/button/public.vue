@@ -1,7 +1,7 @@
 <template>
-  <div v-if="isLogin" class="fab-wrap">
-    <button class="fab" type="button" @click="handleClick">
-      <AppIcon name="plus" :size="19" />
+  <div v-if="isLogin" class="publish-inline">
+    <button class="publish-btn" type="button" @click="handleClick">
+      <AppIcon name="plus" :size="18" :stroke-width="2.2" />
       <span>发布仓库</span>
     </button>
     <PublicDialog ref="PublicDialog" />
@@ -43,34 +43,38 @@ export default {
 </script>
 
 <style scoped>
-.fab-wrap {
-  position: fixed;
-  right: 16px;
-  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
-  z-index: 30;
+.publish-inline {
+  width: 100%;
 }
 
-.fab {
-  display: inline-flex;
+.publish-btn {
+  display: flex;
   align-items: center;
-  gap: 6px;
-  height: 50px;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 46px;
   padding: 0 18px;
   border: 0;
-  border-radius: 999px;
-  background: linear-gradient(180deg, #e3bd7c 0%, #c99b4e 100%);
-  color: #1a1d26;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #ffe5a8 0%, var(--sb-gold) 58%, #df9726 100%);
+  color: #1b1407;
+  font-family: inherit;
   font-size: 14.5px;
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: 0.01em;
-  box-shadow: 0 12px 26px -8px rgba(201, 155, 78, 0.7),
-    0 3px 8px rgba(16, 27, 49, 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  box-shadow: var(--sb-shadow-gold);
+  cursor: pointer;
   transition: transform 0.16s ease, filter 0.18s ease;
 }
 
-.fab:active {
+.publish-btn:active {
   filter: brightness(0.96);
-  transform: scale(0.97);
+  transform: translateY(1px);
+}
+
+.publish-btn .app-icon {
+  color: #3c2908;
+  filter: drop-shadow(0 1px 0 rgba(255, 247, 220, 0.45));
 }
 </style>

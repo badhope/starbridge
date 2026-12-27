@@ -14,6 +14,11 @@ const router = createRouter({
       name: 'mobile',
       component: () => import('@/views/mobile.vue'),
     },
+    {
+      // 未匹配的 hash 路径回到广场，保留分享参数；避免旧链接或手滑地址落在空白页
+      path: '/:pathMatch(.*)*',
+      redirect: (to) => ({ path: '/', query: to.query, hash: to.hash, replace: true }),
+    },
   ],
 })
 

@@ -67,7 +67,7 @@ export default {
   flex-direction: column;
   align-items: center;
   overflow: hidden;
-  padding: 26px 20px calc(106px + env(safe-area-inset-bottom, 0px));
+  padding: 26px 20px calc(34px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   background: radial-gradient(
       360px 180px at 78% 0%,

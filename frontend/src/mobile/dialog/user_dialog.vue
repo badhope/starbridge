@@ -47,6 +47,15 @@
         </div>
       </div>
 
+      <button class="drawer-publish" type="button" @click="openPublish">
+        <span class="drawer-publish-icon"><AppIcon name="plus" :size="18" :stroke-width="2.2" /></span>
+        <span class="drawer-publish-copy">
+          <strong>发布仓库</strong>
+          <small>免费发布，自动读取简介</small>
+        </span>
+        <AppIcon name="chevron-right" :size="16" />
+      </button>
+
       <nav class="drawer-nav" aria-label="仓库导航">
         <button
           class="drawer-link"
@@ -107,12 +116,14 @@
   </el-drawer>
 
   <ShareDialog ref="shareDialog" />
+  <PublicDialog ref="publishDialog" />
 </template>
 
 <script>
 import bus from '@/lib/bus.js'
 import BrandMark from '@/components/BrandMark.vue'
 import ShareDialog from '@/components/ShareDialog.vue'
+import PublicDialog from '@/mobile/dialog/public_dialog.vue'
 import { getUserType, getUser } from '@/api/login.js'
 import { userLogout } from '@/api/api'
 import { logoutConfirm } from '@/lib/confirm.js'
@@ -122,7 +133,7 @@ import { avatarUrl } from '@/lib/avatar.js'
 import { errorMessage } from '@/lib/msg.js'
 
 export default {
-  components: { BrandMark, ShareDialog },
+  components: { BrandMark, ShareDialog, PublicDialog },
   props: {
     active: {
       type: String,
@@ -179,6 +190,12 @@ export default {
       this.dialogVisible = false
       this.$refs.shareDialog.open(getSiteShareMeta())
     },
+    openPublish() {
+      this.dialogVisible = false
+      this.$nextTick(() => {
+        this.$refs.publishDialog?.openPage()
+      })
+    },
   },
 }
 </script>
@@ -188,7 +205,7 @@ export default {
   display: flex;
   flex-direction: column;
   height: 100%;
-  padding: 18px 18px calc(20px + env(safe-area-inset-bottom, 0px));
+  padding: calc(18px + env(safe-area-inset-top, 0px)) 18px calc(20px + env(safe-area-inset-bottom, 0px));
   background: var(--sb-surface);
 }
 
@@ -323,6 +340,60 @@ export default {
   color: #7a5a24;
   font-size: 12px;
   line-height: 1.48;
+}
+
+.drawer-publish {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 54px;
+  margin-bottom: 14px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 15px;
+  background: linear-gradient(135deg, #ffe5a8 0%, var(--sb-gold) 58%, #df9726 100%);
+  color: #1b1407;
+  font-family: inherit;
+  text-align: left;
+  box-shadow: var(--sb-shadow-gold);
+  cursor: pointer;
+  transition: transform 0.16s ease, filter 0.18s ease;
+}
+
+.drawer-publish:active {
+  filter: brightness(0.96);
+  transform: translateY(1px);
+}
+
+.drawer-publish-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: rgba(27, 20, 7, 0.1);
+  color: #3c2908;
+}
+
+.drawer-publish-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.drawer-publish-copy strong {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.drawer-publish-copy small {
+  color: rgba(27, 20, 7, 0.72);
+  font-size: 11.5px;
+  line-height: 1.4;
 }
 
 .drawer-nav {

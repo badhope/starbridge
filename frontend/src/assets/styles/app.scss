@@ -580,7 +580,7 @@ img {
 
 .sb-dialog.is-fullscreen .el-dialog__header {
   flex-shrink: 0;
-  padding: 16px 18px 0;
+  padding: calc(16px + env(safe-area-inset-top, 0px)) 18px 0;
 }
 
 .sb-dialog.is-fullscreen .el-dialog__body {
@@ -1086,5 +1086,14 @@ img {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+
+/* 手机端表单控件保持 16px，避免 iOS Safari 聚焦时自动放大页面 */
+@media (max-width: 720px) {
+  .el-dialog .el-input__inner,
+  .el-dialog .el-textarea__inner {
+    font-size: 16px;
   }
 }

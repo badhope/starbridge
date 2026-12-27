@@ -246,7 +246,8 @@ export default {
   font-weight: 700;
   line-height: 1.45;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
+  overflow-wrap: anywhere;
 }
 
 .return-toast-copy p {
@@ -321,28 +322,53 @@ export default {
     bottom: calc(14px + env(safe-area-inset-bottom, 0px));
     left: 12px;
     width: auto;
-    gap: 10px;
-    padding: 13px 12px 13px 13px;
+    grid-template-columns: 36px minmax(0, 1fr);
+    grid-template-areas:
+      'avatar copy'
+      'actions actions';
+    align-items: start;
+    gap: 9px 10px;
+    padding: 12px 13px 11px;
     border-radius: 16px;
   }
 
   .return-toast-avatar {
+    grid-area: avatar;
     width: 36px;
     height: 36px;
   }
 
+  .return-toast-copy {
+    grid-area: copy;
+  }
+
   .return-toast-copy strong {
     font-size: 13.5px;
+    -webkit-line-clamp: 3;
   }
 
   .return-toast-copy p {
     font-size: 12px;
   }
 
+  .return-toast-actions {
+    grid-area: actions;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    align-self: auto;
+    gap: 10px;
+  }
+
   .return-toast-go {
     height: 34px;
-    padding: 0 11px;
-    font-size: 12px;
+    padding: 0 14px;
+    font-size: 12.5px;
+  }
+
+  .return-toast-close {
+    width: 30px;
+    height: 30px;
   }
 }
 

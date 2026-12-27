@@ -12,6 +12,8 @@
         aria-label="搜索项目、作者、语言或关键词"
         placeholder="搜索项目、作者、语言或关键词"
         @input="onInput"
+        @compositionstart="onCompositionStart"
+        @compositionend="onCompositionEnd"
         @keyup.enter="onEnter"
       />
       <button
@@ -60,6 +62,7 @@ export default {
     return {
       keyword: this.query,
       timer: null,
+      composing: false,
       sortOptions: [
         { value: 'active', label: '最近活跃' },
         { value: 'newest', label: '最新发布' },
@@ -79,14 +82,27 @@ export default {
     if (this.timer) clearTimeout(this.timer)
   },
   methods: {
+    onCompositionStart() {
+      this.composing = true
+      if (this.timer) {
+        clearTimeout(this.timer)
+        this.timer = null
+      }
+    },
+    onCompositionEnd() {
+      this.composing = false
+      this.onInput()
+    },
     onInput() {
+      if (this.composing) return
       if (this.timer) clearTimeout(this.timer)
       this.timer = setTimeout(() => {
         this.timer = null
         this.submit()
       }, 320)
     },
-    onEnter() {
+    onEnter(e) {
+      if (e?.isComposing || this.composing) return
       if (this.timer) {
         clearTimeout(this.timer)
         this.timer = null
@@ -359,6 +375,20 @@ export default {
   .sort-option {
     height: 37px;
     border-radius: 10px;
+  }
+  .search-input {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 380px) {
+  .sort-switch {
+    gap: 1px;
+    padding: 3px;
+  }
+  .sort-option {
+    padding: 0 4px;
+    font-size: 12.5px;
   }
 }
 </style>

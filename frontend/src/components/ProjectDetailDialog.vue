@@ -507,7 +507,10 @@ export default {
       this.forkCooldown = false
       this.ownerAvatarBroken = false
       this.brokenAvatars = {}
-      this.loadDetail(cardId, safeType)
+      this.$nextTick(() => {
+        this.$refs.detailBody?.scrollTo({ top: 0 })
+      })
+      this.loadDetail(cardId, safeType, { resetScroll: true })
     },
     async loadDetail(cardId, type, options = {}) {
       const seq = ++this.requestSeq
@@ -557,7 +560,7 @@ export default {
       const q = String(topic || '').trim()
       if (!q) return
       this.visible = false
-      bus.emit('updateCard', { q, page: 1 })
+      bus.emit('updateCard', { q, page: 1, myrepo: false })
     },
     triggerStar() {
       this.starCooldown = true
@@ -1005,14 +1008,17 @@ export default {
 }
 
 .detail-topic {
-  padding: 2px 7px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 3px 9px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 7px;
   background: rgba(29, 79, 134, 0.09);
   color: var(--sb-primary);
   font-family: var(--sb-mono);
-  font-size: 11.5px;
-  line-height: 1.5;
+  font-size: 12px;
+  line-height: 1.4;
   cursor: pointer;
   transition: background 0.16s ease, color 0.16s ease;
 }

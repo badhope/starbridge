@@ -50,7 +50,7 @@
       <p>
         {{
           myrepo
-            ? '点击右下角的「发布仓库」，让社区里的伙伴来帮点 Star。'
+            ? '到「我的仓库」点「发布仓库」，让社区里的伙伴来帮点 Star。'
             : query
               ? '换个关键词试试，或清空搜索查看全部项目。'
               : '项目广场还没有仓库，不如先发布第一个。'
@@ -743,6 +743,11 @@ export default {
   height: 27px;
   padding: 0 9px;
   font-size: 12px;
+}
+
+.m-card-meta .meta-filter {
+  height: 32px;
+  padding: 0 11px;
 }
 
 .lang-dot {

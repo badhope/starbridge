@@ -102,13 +102,13 @@ const PUBLIC_PAGE_STYLE = `
     a { color: #f3b54a; }
     .top, main, footer { position: relative; z-index: 1; }
     .top { max-width: 960px; margin: 0 auto; padding: 24px 20px 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-    .brand { display: inline-flex; align-items: center; gap: 10px; color: #fff8ea; text-decoration: none; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; color: #fff8ea; text-decoration: none; white-space: nowrap; }
     .mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; border: 1px solid rgba(243, 181, 74, .38);
       background: radial-gradient(circle at 50% 26%, #1d4f86 0%, #0a1f36 78%); color: #f3b54a; font: 700 17px Georgia, "Songti SC", serif; box-shadow: 0 0 22px rgba(243, 181, 74, .14); }
     .brand strong { font: 600 22px/1 Georgia, "Songti SC", "STSong", "Noto Serif SC", serif; letter-spacing: .01em; }
     .brand em { margin-left: 6px; color: #aebfd2; font: 500 12px/1 sans-serif; font-style: normal; letter-spacing: .12em; }
     .top nav { display: flex; gap: 14px; font-size: 13px; }
-    .top nav a { color: #d9e3ef; text-decoration: none; }
+    .top nav a { color: #d9e3ef; text-decoration: none; white-space: nowrap; }
     .top nav a:hover { color: #f3b54a; }
     main { max-width: 960px; margin: 0 auto; padding: 24px 20px 48px; }
     .card { overflow: hidden; border: 1px solid rgba(243, 181, 74, .22); border-radius: 26px;
@@ -118,6 +118,7 @@ const PUBLIC_PAGE_STYLE = `
       background: radial-gradient(520px 230px at 96% 0%, rgba(243, 181, 74, .15), transparent 72%), linear-gradient(180deg, rgba(255, 247, 230, .035) 0%, transparent 70%); }
     .eyebrow { margin-bottom: 15px; color: #f3b54a; font: 700 11.5px/1 Georgia, "SFMono-Regular", Consolas, monospace; letter-spacing: .16em; }
     .title-row { display: flex; align-items: center; gap: 15px; }
+    .title-row > div { min-width: 0; }
     .repo-mark { display: grid; place-items: center; width: 50px; height: 50px; flex-shrink: 0; border: 1px solid rgba(243, 181, 74, .3); border-radius: 15px;
       background: radial-gradient(circle at 50% 22%, #1d4f86 0%, #0e2743 78%); color: #fff0c5; font: 700 20px Georgia, serif; }
     h1 { margin: 0; color: #fff8ea; font: 600 30px/1.25 Georgia, "Songti SC", "STSong", "Noto Serif SC", serif; letter-spacing: .01em; overflow-wrap: anywhere; }
@@ -167,6 +168,18 @@ const PUBLIC_PAGE_STYLE = `
       .actions .btn { flex: 1 1 100%; }
       .badge-row { flex-direction: column; align-items: flex-start; gap: 8px; }
       footer { padding: 0 14px 22px; }
+    }
+    @media (max-width: 360px) {
+      .top { padding-left: 12px; padding-right: 12px; gap: 8px; }
+      .mark { width: 30px; height: 30px; border-radius: 9px; font-size: 15px; }
+      .brand { gap: 7px; }
+      .brand strong { font-size: 17px; }
+      .brand em { margin-left: 3px; font-size: 10.5px; letter-spacing: .05em; }
+      .top nav { gap: 8px; font-size: 11px; }
+      .hero { padding: 20px 14px 18px; }
+      .title-row { align-items: flex-start; gap: 10px; }
+      .repo-mark { width: 36px; height: 36px; border-radius: 11px; font-size: 15px; }
+      h1 { font-size: 20px; line-height: 1.3; }
     }
 `
 

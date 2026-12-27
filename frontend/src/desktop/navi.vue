@@ -26,6 +26,7 @@
 
       <div class="header-actions">
         <div
+          v-if="giteeEnabled"
           class="platform-switch"
           :class="{ 'is-loading': toggleCooldown }"
           role="group"

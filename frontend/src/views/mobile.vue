@@ -105,6 +105,7 @@
         :summary="mySummary"
         @browse="handleRepo(false)"
       />
+      <Public v-if="myrepo && isLoggedIn" class="m-publish-entry" />
 
       <section
         v-if="!myrepo && !isLoggedIn"
@@ -215,7 +216,6 @@
     </main>
 
     <Footer />
-    <Public />
     <HelpGuide ref="helpGuide" />
     <ProjectDetailDialog ref="projectDetail" variant="mobile" />
     <ReturnNotifier />
@@ -281,6 +281,7 @@ export default {
     bus.on('afterUpdated', this.syncLoginState)
   },
   beforeUnmount() {
+    this.cardRequestSeq += 1
     bus.off('updateCard', this.updateCard)
     bus.off('updateUser', this.updateUser)
     bus.off('cardStarChanged', this.handleCardStarChanged)
@@ -361,7 +362,7 @@ export default {
     handleSearch(query) {
       const next = String(query || '').trim().slice(0, 60)
       this.query = next
-      bus.emit('updateCard', { q: next, page: 1 })
+      bus.emit('updateCard', { q: next, page: 1, myrepo: false })
     },
     handleSortChange(sort) {
       this.sort = sort
@@ -369,7 +370,7 @@ export default {
     },
     clearSearch() {
       this.query = ''
-      bus.emit('updateCard', { q: '', page: 1 })
+      bus.emit('updateCard', { q: '', page: 1, myrepo: false })
     },
     async updateUser(type = getUserType()) {
       if (type != this.type) {
@@ -844,5 +845,10 @@ export default {
   .m-head-orbit {
     animation: none !important;
   }
+}
+
+.m-publish-entry {
+  display: block;
+  margin-bottom: 14px;
 }
 </style>

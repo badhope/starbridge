@@ -24,7 +24,7 @@
       </div>
     </template>
 
-    <div class="help-body">
+    <div ref="helpBody" class="help-body">
       <p class="help-lead">
         星桥不是刷量场，而是开源项目之间的互相点亮：你帮喜欢的项目点 Star 或 Fork，自己的项目也会被社区看见；谁帮过你，会留在回赞提醒里，等你有来有往地回一颗星。
       </p>
@@ -223,6 +223,9 @@ export default {
       this.logined = isLogin()
       this.type = getUserType()
       this.visible = true
+      this.$nextTick(() => {
+        if (this.$refs.helpBody) this.$refs.helpBody.scrollTop = 0
+      })
     },
     loginNow() {
       this.visible = false

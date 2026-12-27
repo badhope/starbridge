@@ -10,7 +10,7 @@
     <template #header>
       <div class="dialog-head">
         <div>
-          <span class="dialog-kicker">{{ isReceived ? '收到的帮助' : '互助手记' }}</span>
+          <span class="dialog-kicker">互助手记</span>
           <h2 class="dialog-title">{{ isReceived ? '收到的帮助' : '我的互助记录' }}</h2>
         </div>
         <button
@@ -32,7 +32,7 @@
           type="button"
           role="tab"
           :aria-selected="activeTab === 'stars'"
-          @click="activeTab = 'stars'"
+          @click="switchTab('stars')"
         >
           <AppIcon name="star-filled" :size="14" />
           {{ isReceived ? '收到的 Star' : '我帮过的 Star' }}
@@ -44,7 +44,7 @@
           type="button"
           role="tab"
           :aria-selected="activeTab === 'forks'"
-          @click="activeTab = 'forks'"
+          @click="switchTab('forks')"
         >
           <AppIcon name="fork" :size="14" />
           {{ isReceived ? '收到的 Fork' : '我 Fork 的仓库' }}
@@ -86,10 +86,10 @@
         </button>
       </div>
 
-      <ul v-else class="activity-list">
+      <ul v-else ref="activityList" class="activity-list">
         <li
-          v-for="item in currentItems"
-          :key="activeTab + '-' + item.cardId"
+          v-for="(item, index) in currentItems"
+          :key="activeTab + '-' + item.cardId + '-' + index"
           class="activity-item"
         >
           <span class="activity-mark" aria-hidden="true">
@@ -192,10 +192,19 @@ export default {
   },
   methods: {
     getPastTimeString,
+    switchTab(tab) {
+      this.activeTab = tab === 'forks' ? 'forks' : 'stars'
+      this.$nextTick(() => {
+        if (this.$refs.activityList) this.$refs.activityList.scrollTop = 0
+      })
+    },
     open(tab = 'stars') {
       this.visible = true
       this.activeTab = tab === 'forks' ? 'forks' : 'stars'
       this.load()
+      this.$nextTick(() => {
+        if (this.$refs.activityList) this.$refs.activityList.scrollTop = 0
+      })
     },
     async load() {
       const seq = ++this.requestSeq
@@ -481,6 +490,25 @@ export default {
   .activity-row {
     flex-direction: column;
     gap: 4px;
+  }
+}
+
+@media (max-width: 380px) {
+  .activity-tabs {
+    gap: 3px;
+    padding: 3px;
+  }
+  .activity-tab {
+    gap: 4px;
+    padding: 0 6px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .activity-count {
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    font-size: 11px;
   }
 }
 </style>

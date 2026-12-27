@@ -5,6 +5,7 @@
 
       <div class="m-actions">
         <div
+          v-if="giteeEnabled"
           class="platform-switch compact"
           :class="{ 'is-loading': toggleCooldown }"
           role="group"
