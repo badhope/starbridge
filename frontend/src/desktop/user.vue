@@ -65,6 +65,7 @@ import Login from '@/desktop/button/login.vue'
 import { userLogout } from '@/api/api.js'
 import { logoutConfirm } from '@/lib/confirm.js'
 import { avatarUrl } from '@/lib/avatar.js'
+import { errorMessage } from '@/lib/msg.js'
 
 export default {
   components: { Login },
@@ -102,9 +103,9 @@ export default {
       }
     },
     async logout() {
-      if (await logoutConfirm()) {
-        userLogout(getUserType())
-      }
+      if (!(await logoutConfirm())) return
+      const res = await userLogout(getUserType())
+      if (res && !res.ok) errorMessage(res.message)
     },
   },
 }

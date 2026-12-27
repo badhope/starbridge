@@ -23,9 +23,6 @@
     <template v-else-if="name === 'plus'">
       <path d="M12 5v14M5 12h14" />
     </template>
-    <template v-else-if="name === 'minus'">
-      <path d="M5 12h14" />
-    </template>
     <template v-else-if="name === 'star'">
       <path d="m12 3 2.7 5.5 6 .9-4.35 4.25 1.03 6-5.38-2.83-5.38 2.83 1.03-6L3.3 9.4l6-.9L12 3Z" />
     </template>
@@ -64,10 +61,6 @@
     <template v-else-if="name === 'logout'">
       <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
       <path d="m16 17 5-5-5-5M21 12H9" />
-    </template>
-    <template v-else-if="name === 'coins'">
-      <circle cx="12" cy="12" r="9" />
-      <path d="m12 7.4 1.42 2.88 3.18.46-2.3 2.24.54 3.17L12 14.65l-2.84 1.5.54-3.17-2.3-2.24 3.18-.46L12 7.4Z" />
     </template>
     <template v-else-if="name === 'check'">
       <path d="m20 6-11 11-5-5" />

@@ -104,7 +104,7 @@ export default {
   },
   methods: {
     openPage(data) {
-      this.type = getUserType()
+      this.type = data.type || getUserType()
       this.title = data.title
       this.context = data.context
       this.cardId = data.id

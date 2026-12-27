@@ -93,10 +93,7 @@ export default {
         bus.emit('afterUpdated')
         return
       }
-      if (
-        res.code === 'ALREADY_STARRED' ||
-        (res.message && res.message.includes('已经帮'))
-      ) {
+      if (res.code === 'ALREADY_STARRED') {
         this.card.starred = true
         if (!Number(this.card.starCount)) this.card.starCount = 1
         alreadyStarredMessage()

@@ -378,7 +378,7 @@ export default {
       this.query = ''
       bus.emit('updateCard', { q: '', page: 1 })
     },
-        async updateUser(type = getUserType()) {
+    async updateUser(type = getUserType()) {
       if (type != this.type) {
         this.type = type
         await this.updateCard({ type, myrepo: false })

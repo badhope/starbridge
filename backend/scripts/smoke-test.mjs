@@ -484,8 +484,15 @@ async function main() {
   assert.equal(metaCard.forkCount, 1)
   assert.equal(metaCard.forked, true)
   assert.equal('repoMetaAt' in metaCard, false)
+  assert.equal('repoMetaFailed' in metaCard, false)
   assert.equal('userId' in metaCard, false)
   ok('列表返回自动获取的仓库简介、语言、Star/Fork 数据与个人 Fork 状态')
+
+  await repository.saveRepoMeta(BigInt(cardId), 'GitHub', null)
+  const failedMetaCard = await repository.getCardById('GitHub', BigInt(cardId))
+  assert.equal(failedMetaCard.repo.description, '自动获取的仓库简介')
+  assert.equal(failedMetaCard.repoMetaFailed, true)
+  ok('元数据刷新失败时保留旧快照并标记 10 分钟后重试')
 
   res = await api('GET', '/api/card/grouped?type=GitHub&page=1', { cookie: carol })
   const carolMetaCard = res.json.data

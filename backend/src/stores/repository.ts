@@ -39,6 +39,7 @@ interface CardRow {
   fork_count?: number | string | null
   repo_meta?: unknown
   repo_meta_at?: Date | null
+  repo_meta_failed?: boolean | null
   owner_name?: string | null
   owner_avatar?: string | null
   created_at: Date
@@ -135,6 +136,7 @@ function toCard(row: CardRow): Card {
     forkCount: Number(row.fork_count ?? 0),
     repo: normalizeRepoMeta(row.repo_meta),
     repoMetaAt: row.repo_meta_at ? new Date(row.repo_meta_at) : null,
+    repoMetaFailed: Boolean(row.repo_meta_failed),
     ...(owner ? { owner } : {}),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -269,6 +271,7 @@ export class RepositoryPostgres {
     await this.pool.query(`
       ALTER TABLE cards ADD COLUMN IF NOT EXISTS repo_meta JSONB;
       ALTER TABLE cards ADD COLUMN IF NOT EXISTS repo_meta_at TIMESTAMPTZ;
+      ALTER TABLE cards ADD COLUMN IF NOT EXISTS repo_meta_failed BOOLEAN NOT NULL DEFAULT FALSE;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS return_reminder_seen_at TIMESTAMPTZ;
       CREATE TABLE IF NOT EXISTS user_fork (
         id BIGSERIAL PRIMARY KEY,
@@ -640,14 +643,14 @@ export class RepositoryPostgres {
     if (meta) {
       await this.pool.query(
         `UPDATE cards
-         SET repo_meta = $3::jsonb, repo_meta_at = NOW()
+         SET repo_meta = $3::jsonb, repo_meta_at = NOW(), repo_meta_failed = FALSE
          WHERE id = $1 AND type = $2`,
         [cardId.toString(), type, JSON.stringify(meta)],
       )
     } else {
       await this.pool.query(
         `UPDATE cards
-         SET repo_meta_at = NOW()
+         SET repo_meta_at = NOW(), repo_meta_failed = TRUE
          WHERE id = $1 AND type = $2`,
         [cardId.toString(), type],
       )

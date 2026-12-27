@@ -8,6 +8,8 @@ const SUCCESS_TTL_MS = 12 * 60 * 60 * 1000
 const FAILURE_RETRY_MS = 10 * 60 * 1000
 const MAX_HYDRATE_PER_REQUEST = 8
 const FETCH_CONCURRENCY = 3
+// 列表请求最多等待元数据刷新这么久；超时后请求先返回旧快照，刷新在后台继续
+const HYDRATE_WAIT_BUDGET_MS = 2500
 
 const inflight = new Map<string, Promise<RepoMeta | null>>()
 
@@ -119,7 +121,9 @@ function isFresh(card: Card, now: number): boolean {
   if (!Number.isFinite(attemptedAt)) return false
   const age = now - attemptedAt
   if (age < 0) return false
-  return age < (card.repo ? SUCCESS_TTL_MS : FAILURE_RETRY_MS)
+  // 以最近一次刷新是否成功判断 TTL：失败后即使保留着旧快照，也只需等 10 分钟就重试
+  const ttl = card.repoMetaFailed ? FAILURE_RETRY_MS : SUCCESS_TTL_MS
+  return age < ttl
 }
 
 /**
@@ -131,6 +135,7 @@ export async function refreshCardMeta(
 ): Promise<Card> {
   const meta = await fetchRepoMeta(card.type, card.title, token)
   card.repoMetaAt = new Date()
+  card.repoMetaFailed = !meta
   if (meta) card.repo = meta
   try {
     await repository.saveRepoMeta(card.id, card.type, meta)
@@ -167,8 +172,23 @@ export async function hydrateCardsMeta(
   const now = Date.now()
   const stale = cards.filter((card) => !isFresh(card, now)).slice(0, MAX_HYDRATE_PER_REQUEST)
   if (!stale.length) return cards
-  await mapWithLimit(stale, FETCH_CONCURRENCY, async (card) => {
+  const work = mapWithLimit(stale, FETCH_CONCURRENCY, async (card) => {
     await refreshCardMeta(card, token)
+  })
+  await new Promise<void>((resolve) => {
+    let settled = false
+    const finish = () => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      resolve()
+    }
+    const timer = setTimeout(finish, HYDRATE_WAIT_BUDGET_MS)
+    timer.unref?.()
+    work.then(finish, (err) => {
+      console.warn('[repo-meta] hydrate failed', err)
+      finish()
+    })
   })
   return cards
 }

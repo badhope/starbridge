@@ -285,11 +285,19 @@ export async function getSharedCard(type, cardId) {
  * 退出登录
  */
 export async function userLogout(type) {
-  if (isLogin(type)) {
+  if (!isLogin(type)) return { ok: true }
+  try {
     await axios({
       method: 'get',
       url: api_server + '/oauth/' + type.toLowerCase() + '/logout',
     })
     location.reload()
+    return { ok: true }
+  } catch (error) {
+    console.log('userLogout failed', error)
+    return {
+      ok: false,
+      message: apiErrorMessage(error, '退出登录失败，请检查网络后再试。'),
+    }
   }
 }

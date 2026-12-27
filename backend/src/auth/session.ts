@@ -103,7 +103,7 @@ export function getSession(ctx: Context): SessionPayload | undefined {
     if (
       (parsed.t === 'GitHub' || parsed.t === 'Gitee') &&
       typeof parsed.id === 'string' &&
-      /^\d+$/.test(parsed.id)
+      /^\d{1,19}$/.test(parsed.id) && BigInt(parsed.id) <= 9_223_372_036_854_775_807n
     ) {
       return {
         t: parsed.t,
@@ -141,7 +141,12 @@ export function verifyOAuthState(ctx: Context, state: string): boolean {
     signed: true,
     expires: new Date(0),
   })
-  return typeof saved === 'string' && saved.length > 0 && saved === state
+  if (typeof saved !== 'string' || saved.length === 0 || saved.length !== state.length) {
+    return false
+  }
+  const a = Buffer.from(saved)
+  const b = Buffer.from(state)
+  return a.length === b.length && crypto.timingSafeEqual(a, b)
 }
 
 /**

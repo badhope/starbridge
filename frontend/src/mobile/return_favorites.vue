@@ -94,7 +94,7 @@ import bus from '@/lib/bus.js'
 import { getReturnFavorites, starCard } from '@/api/api'
 import { getUserType, isLogin } from '@/api/login.js'
 import { getPastTimeString } from '@/utils/time'
-import { returnStarMessage, errorMessage } from '@/lib/msg'
+import { returnStarMessage, alreadyStarredMessage, errorMessage } from '@/lib/msg'
 import { avatarUrl } from '@/lib/avatar.js'
 
 export default {
@@ -110,6 +110,7 @@ export default {
       items: [],
       returningId: null,
       pollTimer: null,
+      requestSeq: 0,
     }
   },
   computed: {
@@ -172,6 +173,7 @@ export default {
       return '帮过你'
     },
     async fetchData(options = {}) {
+      const seq = ++this.requestSeq
       const silent = options && options.silent === true
       this.logined = isLogin()
       this.type = getUserType()
@@ -196,6 +198,7 @@ export default {
         this.error = ''
       }
       const res = await getReturnFavorites(this.type)
+      if (seq !== this.requestSeq) return
       this.loading = false
       if (res.error) {
         this.error = res.error
@@ -233,6 +236,9 @@ export default {
           starCount: res.card?.starCount,
           starred: true,
         })
+        bus.emit('afterUpdated')
+      } else if (res.code === 'ALREADY_STARRED') {
+        alreadyStarredMessage()
         bus.emit('afterUpdated')
       } else {
         errorMessage(res.message)

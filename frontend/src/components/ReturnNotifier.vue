@@ -118,15 +118,26 @@ export default {
       }
       if (key !== this.markedKey) {
         this.markedKey = key
-        this.markSeen(key)
+        this.markSeen()
       }
     },
-    async markSeen(key) {
+    async markSeen() {
       if (this.marking) return
       this.marking = true
-      const res = await markReturnFavoritesSeen(getUserType())
-      this.marking = false
-      if (!res.ok && this.markedKey === key) this.markedKey = ''
+      try {
+        // 如果上一次标记请求进行中又来了新的未读提醒，成功后继续把最新的已读位置补上
+        while (this.markedKey) {
+          const key = this.markedKey
+          const res = await markReturnFavoritesSeen(getUserType())
+          if (!res.ok) {
+            if (this.markedKey === key) this.markedKey = ''
+            break
+          }
+          if (this.markedKey === key) break
+        }
+      } finally {
+        this.marking = false
+      }
     },
     goReturn() {
       const el = document.querySelector('[data-return-favorites]')

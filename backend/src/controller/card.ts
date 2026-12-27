@@ -115,7 +115,7 @@ function parseContext(raw: unknown): string {
 }
 
 function toPublicCard(card: Card, starred: boolean, forked = false) {
-  const { userId: _userId, repoMetaAt: _repoMetaAt, ...rest } = card
+  const { userId: _userId, repoMetaAt: _repoMetaAt, repoMetaFailed: _repoMetaFailed, ...rest } = card
   return { ...rest, starred, forked }
 }
 

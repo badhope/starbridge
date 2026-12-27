@@ -91,10 +91,7 @@ export default {
         bus.emit('afterUpdated')
         return
       }
-      if (
-        res.code === 'ALREADY_FORKED' ||
-        (res.message && res.message.includes('已经 Fork'))
-      ) {
+      if (res.code === 'ALREADY_FORKED') {
         this.card.forked = true
         if (!Number(this.card.forkCount)) this.card.forkCount = 1
         alreadyForkedMessage()

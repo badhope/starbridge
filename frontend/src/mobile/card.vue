@@ -384,7 +384,9 @@ export default {
       }
     },
     groupKey(group) {
-      return group.owner ? group.owner.name : 'flat'
+      if (!group.owner) return 'flat'
+      const firstId = group.cards && group.cards[0] ? group.cards[0].id : ''
+      return `${group.owner.name}:${firstId}`
     },
     ownerInitial(name) {
       return (name || 'S').trim().charAt(0).toUpperCase()

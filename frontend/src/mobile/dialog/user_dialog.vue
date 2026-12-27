@@ -119,6 +119,7 @@ import { logoutConfirm } from '@/lib/confirm.js'
 import { siteConfig } from '@/config.js'
 import { getSiteShareMeta } from '@/lib/share.js'
 import { avatarUrl } from '@/lib/avatar.js'
+import { errorMessage } from '@/lib/msg.js'
 
 export default {
   components: { BrandMark, ShareDialog },
@@ -158,9 +159,9 @@ export default {
       this.userIcon = avatarUrl(getUser().avatar)
     },
     async logout() {
-      if (await logoutConfirm()) {
-        userLogout(getUserType())
-      }
+      if (!(await logoutConfirm())) return
+      const res = await userLogout(getUserType())
+      if (res && !res.ok) errorMessage(res.message)
     },
     handleRepo() {
       bus.emit('updateCard', { myrepo: false })

@@ -53,6 +53,8 @@ export interface Card {
   repo: RepoMeta | null
   /** 仅内部用来判断元数据是否需要刷新，不对外输出 */
   repoMetaAt?: Date | null
+  /** 最近一次元数据刷新是否失败（失败后保留旧快照，10 分钟后再试） */
+  repoMetaFailed?: boolean
   owner?: CardOwner
   createdAt: Date
   updatedAt: Date

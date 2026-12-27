@@ -173,7 +173,7 @@ StarBridge（星桥）是一个基于 **EachStar** 改造而来的开源项目�
 - **我的仓库总览与互助记录**：`GET /api/card/@me` 增加 `summary`（已发布仓库、收到帮点、收到 Fork、平台 Star/Fork、我帮过的 Star/Fork）；新增 `GET /api/card/activity` 返回当前用户帮点过和 Fork 过的项目。桌面与手机端「我的仓库」顶部展示四项总览，点「我帮过的项目 → 查看记录」可在我帮过的 Star / Fork 之间切换查看；总览只统计当前仍存在的仓库与真实完成的站内操作，Fork 也会刷新卡片活跃时间。
 - **站内项目详情**：点卡片上的项目标题打开站内详情弹窗（`GET /api/card/detail` 扩展返回 `starHelpers`、`forkHelpers`、`ownerCards`、`ownerCardCount`），展示完整推荐语与仓库简介、主语言、平台 / 本站 Star 与 Fork、主题标签、项目主页、归档状态、最近帮点 / Fork 的伙伴（仅公开昵称、头像、操作时间，最多各 8 位，不暴露 userId），以及同作者的其他项目。同作者项目可在弹窗内直接切换；访客显示登录按钮，登录用户可直接帮点 Star / Fork / 查看仓库 / 分享，自己的项目保留置灰按钮与分享引导。卡片标题改为打开站内详情，「查看仓库」仍直达 GitHub / Gitee。
 - **移动端首屏优化**：手机端把项目列表放在首位，大登录卡片移到列表之后，并在列表上方保留轻量登录引导条；新手引导在手机端默认折叠为一条可展开的指引，尚未收到回赞时不显示空提醒卡片。手机 390px / 360px 访问时第一个项目卡片在首屏内可见。
-- **数据库增量结构**：后端启动时执行幂等 `ensureSchema()`，自动为 `cards` 增加 `repo_meta` / `repo_meta_at`，并创建 `user_fork` 表与索引；`backend/createTables.sql` 已同步，不需要手工停机迁移。
+- **数据库增量结构**：后端启动时执行幂等 `ensureSchema()`，自动为 `cards` 增加 `repo_meta` / `repo_meta_at` / `repo_meta_failed`，并创建 `user_fork` 表与索引；`backend/createTables.sql` 已同步，不需要手工停机迁移。
 - **验证边界**：线上已验证 GitHub 元数据抓取、按作者分组、自有项目置灰态、访客态 Star / Fork 按钮与手机端 360 / 390px 布局；Fork 真实上游写入与登录态按钮交互通过接口实现与本地 mock 验证，未使用第二账号对真实第三方仓库做端到端 Fork。
 
 ### 11. 星图手记品牌与体验完善（0.0.1）
@@ -229,6 +229,14 @@ StarBridge（星桥）是一个基于 **EachStar** 改造而来的开源项目�
 - **前端 API 与死代码收口**：`getCard` 只保留「我的仓库」用途并更名为 `getMyCards`；移除 `fetchUserInfo` 与旧余额 Cookie 清理、`getOtherType`、`editConfirm`、`stripScript` / `validateEmail` / `validatePass` / `validateVCode`；删除无引用的 `lib/url.js`、`utils/math.js`、`utils/random.js`；分享工具的站内辅助函数不再对外导出。
 - **代码质量**：后端通过 `tsc --noEmit`、`--noUnusedLocals --noUnusedParameters` 与生产构建；前端生产构建通过；冒烟测试同步迁移到 `/api/card/grouped`、`/api/card/return-favorites` 鉴权与 `/api/card/star`，文档与部署检查示例同步刷新。
 - **保留的必要机制**：`ensureSchema()` 的幂等补列与建表（服务已上线数据库的增量结构）、`/s/:id` → `/#/?card=id` 分享落地、Gitee 可选接入与 GPL-3.0 上游署名均不属于旧兼容，予以保留。
+### 18. 深挖修复（2026-12-27）
+
+- **仓库元数据重试与列表可用性**：新增 `cards.repo_meta_failed`（`createTables.sql` 与 `ensureSchema()` 同步）；拉取失败时保留旧快照、记录失败标记，10 分钟后重试，不再把失败尝试当成 12 小时成功缓存；列表/详情的元数据补全最多等待 2.5 秒，超时先返回旧快照，后台继续刷新，避免 GitHub 抽风时拖住整页接口。
+- **Star / Fork 错误识别**：只按后端错误码 `ALREADY_STARRED` / `ALREADY_FORKED` 走「已帮点 / 已 Fork」分支，修复达到每日 Star 上限（`STAR_DAILY_LIMIT` 文案里也含「已经帮」）时被误标为已帮点的问题；回赞卡片遇到重复 Star 也用提示而不是报错。
+- **回赞提醒与轮询竞态**：`ReturnNotifier` 在标记已读请求进行中收到新提醒时，会在上一次完成后继续补标最新已读位置，不再卡在「永远未读」；桌面与移动端回赞轮询加入请求序号，旧响应不会覆盖新状态。
+- **分组折叠与时间显示**：折叠分组 key 改为「作者名 + 首个仓库 id」，同名作者互不串折叠；相对时间遇到无效/未来时间返回「刚刚」或空串，不再出现 `NaN天前`。
+- **其他硬化**：退出登录网络失败不再产生未处理异常并提示重试；前端 Cookie 工具补编码与 HTTPS `Secure`，移动端识别补充 iPadOS 桌面 UA；公开页 `siteBase` 校验 Host 格式，OAuth `state` 使用常量时间比较，会话 id 限制为 PostgreSQL `bigint` 范围；编辑/删除按钮按卡片自身平台类型调用接口；移除未使用的 `coins` / `minus` 图标。
+- **验证**：本地 `vite preview` + Playwright 验证每日上限提示正确、`我的仓库` 汇总加载且不请求 `/api/user/@me`、同名作者折叠互不影响、手机 UA 正确进入 `#/mobile`、未读回赞在标记进行中更新会补发第二次已读；后端 typecheck / 严格未使用检查与前端构建通过，CI 冒烟通过。
 ## 下载客户端（Android / Windows / PWA）
 
 所有安装包发布在 [GitHub Releases](https://github.com/badhope/starbridge/releases/latest)：

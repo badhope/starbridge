@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS cards (
   context TEXT NOT NULL DEFAULT '',
   repo_meta JSONB,
   repo_meta_at TIMESTAMPTZ,
+  repo_meta_failed BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
