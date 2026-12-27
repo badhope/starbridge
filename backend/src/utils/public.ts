@@ -35,7 +35,8 @@ export function siteBase(ctx: Context): string {
   if (serviceConfig.publicSiteUrl) return serviceConfig.publicSiteUrl
   const forwardedProto = String(ctx.get('x-forwarded-proto') || '').split(',')[0].trim()
   const forwardedHost = String(ctx.get('x-forwarded-host') || '').split(',')[0].trim()
-  const proto = forwardedProto === 'http' ? 'http' : 'https'
+  const rawProto = forwardedProto || ctx.protocol || 'https'
+  const proto = rawProto === 'http' ? 'http' : 'https'
   const host = (forwardedHost || ctx.host || String(ctx.get('host') || '')).trim()
   // 只接受正常域名 / IPv6 / 端口格式，避免 Host 头注入影响 canonical 与分享链接
   if (!/^[a-z0-9.\-:[\]]+$/i.test(host)) return ''
