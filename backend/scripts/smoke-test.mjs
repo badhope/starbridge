@@ -889,8 +889,8 @@ async function main() {
   ok('分享详情正确返回登录者的帮点状态、作者身份与伙伴')
 
   await pool.query(
-    `INSERT INTO cards (type, user_id, title, context, repo_meta_at, repo_meta_failed, created_at, updated_at)
-     SELECT 'GitHub', 1002, 'https://github.com/octocat/bob-extra-' || g, '',
+    `INSERT INTO cards (id, type, user_id, title, context, repo_meta_at, repo_meta_failed, created_at, updated_at)
+     SELECT 100 + g, 'GitHub', 1002, 'https://github.com/octocat/bob-extra-' || g, '',
             NOW(), TRUE, NOW(), NOW()
      FROM generate_series(1, 13) AS g`,
   )
