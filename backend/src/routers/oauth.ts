@@ -9,11 +9,11 @@ export const getOAuthMiddleware = () => {
 
   router.get('/github/login', githubController.redirectGithubAuth)
   router.get('/github/callback', githubController.githubCallBack)
-  router.get('/github/logout', githubController.userLogout)
+  router.post('/github/logout', githubController.userLogout)
 
   router.get('/gitee/login', giteeController.redirectGiteeAuth)
   router.get('/gitee/callback', giteeController.giteeCallBack)
-  router.get('/gitee/logout', giteeController.userLogout)
+  router.post('/gitee/logout', giteeController.userLogout)
 
   return router.routes()
 }

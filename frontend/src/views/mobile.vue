@@ -70,6 +70,7 @@
               v-else-if="sharedLoggedIn"
               :card="sharedCard"
               :cooldown="starCooldown"
+              :mobile="true"
               @star="handleStar"
             />
             <button
@@ -85,6 +86,7 @@
               v-if="!sharedOwner && sharedLoggedIn"
               :card="sharedCard"
               :cooldown="forkCooldown"
+              :mobile="true"
               @fork="handleFork"
             />
             <button
@@ -105,7 +107,7 @@
         :summary="mySummary"
         @browse="handleRepo(false)"
       />
-      <Public v-if="myrepo && isLoggedIn" class="m-publish-entry" />
+      <Public v-if="myrepo && isLoggedIn" class="m-publish-entry" :mobile="true" />
 
       <section
         v-if="!myrepo && !isLoggedIn"
@@ -144,7 +146,7 @@
       >
         <template #scope="scope">
           <template v-if="myrepo">
-            <Edit :card="scope.data" />
+            <Edit :card="scope.data" :mobile="true" />
             <Delete :card="scope.data" />
             <a
               class="sb-btn sb-btn-ghost sb-btn-sm repo-open-btn"
@@ -191,11 +193,13 @@
             <Star
               :card="scope.data"
               :cooldown="starCooldown"
+              :mobile="true"
               @star="handleStar"
             />
             <Fork
               :card="scope.data"
               :cooldown="forkCooldown"
+              :mobile="true"
               @fork="handleFork"
             />
             <a
@@ -219,6 +223,7 @@
     <HelpGuide ref="helpGuide" />
     <ProjectDetailDialog ref="projectDetail" variant="mobile" />
     <ReturnNotifier />
+    <NoticeDialog ref="noticeDialog" :mobile="true" />
     <PolicyDialog />
   </div>
 </template>
@@ -227,14 +232,14 @@
 import bus from '@/lib/bus.js'
 import Navi from '@/mobile/navi.vue'
 import Card from '@/mobile/card.vue'
-import Star from '@/mobile/button/star.vue'
-import Fork from '@/mobile/button/fork.vue'
-import Delete from '@/mobile/button/delete.vue'
-import Edit from '@/mobile/button/edit.vue'
+import Star from '@/components/actions/RepoStarButton.vue'
+import Fork from '@/components/actions/RepoForkButton.vue'
+import Delete from '@/components/actions/RepoDeleteButton.vue'
+import Edit from '@/components/actions/RepoEditButton.vue'
 import Footer from '@/mobile/footer.vue'
 import Login from '@/mobile/login.vue'
 import ReturnFavorites from '@/mobile/return_favorites.vue'
-import Public from '@/mobile/button/public.vue'
+import Public from '@/components/actions/RepoPublishButton.vue'
 import ShareButton from '@/components/ShareButton.vue'
 import SharedSpotlight from '@/components/SharedSpotlight.vue'
 import GuideBanner from '@/components/GuideBanner.vue'
@@ -244,6 +249,7 @@ import MyOverview from '@/components/MyOverview.vue'
 import ProjectDetailDialog from '@/components/ProjectDetailDialog.vue'
 import ReturnNotifier from '@/components/ReturnNotifier.vue'
 import PolicyDialog from '@/components/PolicyDialog.vue'
+import NoticeDialog from '@/components/NoticeDialog.vue'
 import { getGroupedCard, getMyCards } from '@/api/api'
 import { getUserType, isLogin, goLogin } from '@/api/login'
 import { sharedLandingMixin } from '@/lib/shared_landing.js'
@@ -278,6 +284,7 @@ export default {
     bus.on('cardStarChanged', this.handleCardStarChanged)
     bus.on('cardForkChanged', this.handleCardForkChanged)
     bus.on('openHelp', this.openHelp)
+    bus.on('openNotice', this.openNotice)
     bus.on('afterUpdated', this.syncLoginState)
   },
   beforeUnmount() {
@@ -287,11 +294,15 @@ export default {
     bus.off('cardStarChanged', this.handleCardStarChanged)
     bus.off('cardForkChanged', this.handleCardForkChanged)
     bus.off('openHelp', this.openHelp)
+    bus.off('openNotice', this.openNotice)
     bus.off('afterUpdated', this.syncLoginState)
   },
   methods: {
     openHelp() {
       this.$refs.helpGuide?.open()
+    },
+    openNotice() {
+      this.$refs.noticeDialog?.open()
     },
     openDetail(item) {
       if (!item || item.id == null) return
@@ -427,6 +438,7 @@ export default {
     MyOverview,
     ProjectDetailDialog,
     ReturnNotifier,
+    NoticeDialog,
     PolicyDialog,
   },
 }

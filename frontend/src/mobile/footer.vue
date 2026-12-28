@@ -27,6 +27,9 @@
         <AppIcon name="github" :size="14" />
         开源仓库
       </a>
+      <button class="m-footer-link" type="button" @click="openNotices">
+        更新公告
+      </button>
       <button class="m-footer-link" type="button" @click="openPolicy">
         社区公约
       </button>
@@ -53,6 +56,9 @@ export default {
     }
   },
   methods: {
+    openNotices() {
+      bus.emit('openNotice')
+    },
     openPolicy() {
       bus.emit('openPolicy')
     },

@@ -320,9 +320,10 @@ export class CardController {
     }
 
     const viewer = await getViewerState(ctx, type)
-    const [helpers, ownerCards] = await Promise.all([
+    const [helpers, ownerCards, ownerCardCount] = await Promise.all([
       repository.getCardHelpers(type, cardId, 8),
       repository.getOwnerOtherCards(type, card.userId, cardId, 12),
+      repository.getOwnerCardCount(type, card.userId, cardId),
     ])
     await Promise.all([
       hydrateCardsMeta([card], viewer.token),
@@ -339,7 +340,7 @@ export class CardController {
         viewer.forkedIds.has(card.id.toString()),
       ),
       isOwner,
-      ownerCardCount: ownerCards.length,
+      ownerCardCount,
       ownerCards: ownerCards.map((item) =>
         toPublicCard(
           item,

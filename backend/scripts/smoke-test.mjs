@@ -128,7 +128,12 @@ async function main() {
   for (const field of ['type', 'user_id', 'card_id', 'author_id']) {
     assert.equal(forkColumns.includes(field), true)
   }
-  ok('数据库具备仓库元数据列与 user_fork 互助表')
+  const uniqueIndex = await pool.query(
+    `SELECT 1 FROM pg_indexes
+     WHERE schemaname = current_schema() AND indexname = 'uniq_cards_type_user_title_lower'`,
+  )
+  assert.equal(uniqueIndex.rowCount, 1)
+  ok('数据库具备仓库元数据列、user_fork 互助表与重复仓库唯一索引')
 
   await pool.query(
     `INSERT INTO users (id, type, name, avatar, created_at, updated_at) VALUES
@@ -274,6 +279,18 @@ async function main() {
   assert.equal(res.status, 409)
   assert.equal(res.json.code, 'REPO_ALREADY_PUBLISHED')
   ok('同一用户不能重复发布同一个仓库')
+
+  res = await api('POST', '/api/card', {
+    cookie: alice,
+    body: {
+      type: 'GitHub',
+      title: 'https://github.com/Alice/hello-world',
+      context: '大小写不同也算同一个仓库',
+    },
+  })
+  assert.equal(res.status, 409)
+  assert.equal(res.json.code, 'REPO_ALREADY_PUBLISHED')
+  ok('同一用户不能重复发布同一个仓库（仓库名大小写不敏感）')
 
   res = await api('POST', '/api/card', {
     cookie: bob,
@@ -871,6 +888,21 @@ async function main() {
   assert.equal(res.json.starHelpers[0].name, 'alice')
   ok('分享详情正确返回登录者的帮点状态、作者身份与伙伴')
 
+  await pool.query(
+    `INSERT INTO cards (type, user_id, title, context, repo_meta_at, repo_meta_failed, created_at, updated_at)
+     SELECT 'GitHub', 1002, 'https://github.com/octocat/bob-extra-' || g, '',
+            NOW(), TRUE, NOW(), NOW()
+     FROM generate_series(1, 13) AS g`,
+  )
+  res = await api('GET', '/api/card/detail?type=GitHub&cardId=2')
+  assert.equal(res.status, 200)
+  assert.equal(res.json.ownerCardCount, 14)
+  assert.equal(res.json.ownerCards.length, 12)
+  await pool.query(
+    `DELETE FROM cards WHERE user_id = 1002 AND title LIKE 'https://github.com/octocat/bob-extra-%'`,
+  )
+  ok('项目详情返回作者项目真实总数，展示列表仍限制最近 12 个')
+
   res = await api('GET', '/api/card/detail?type=GitHub&cardId=abc')
   assert.equal(res.status, 400)
   assert.equal(res.json.code, 'INVALID_PARAM')
@@ -954,6 +986,19 @@ async function main() {
   assert.match(res.text, /项目不在广场/)
   ok('不存在的徽章返回 404 占位 SVG')
 
+  // ---------- 删除仓库后的历史 Star 不计入回赞次数 ----------
+  await repository.deleteCard('GitHub', 1002n, 5n)
+  res = await api('GET', '/api/card/return-favorites?type=GitHub', {
+    cookie: alice,
+  })
+  assert.equal(res.status, 200)
+  const bobAfterDelete = res.json.data.find((item) => item.claimer.id === '1002')
+  assert.equal(bobAfterDelete.returnedCount, 1)
+  assert.equal(bobAfterDelete.returned, false)
+  assert.equal(bobAfterDelete.card, null)
+  assert.equal(res.json.pending, 0)
+  ok('已删除仓库上的历史 Star 不再计入回赞次数，也不会误导已回状态')
+
   res = await api('GET', '/api/avatar?src=' + encodeURIComponent('https://evil.example/a.png'))
   assert.equal(res.status, 400)
   assert.equal(res.json.code, 'INVALID_AVATAR_URL')
@@ -976,6 +1021,17 @@ async function main() {
   assert.equal(res.json.code, 'RATE_LIMITED')
   assert.equal(res.headers.get('retry-after') !== null, true)
   ok('写接口超过频率阈值后返回 429 与 Retry-After')
+
+  res = await api('POST', '/oauth/github/logout', { cookie: alice })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.ok, true)
+  const logoutCookies = res.headers.getSetCookie
+    ? res.headers.getSetCookie().join('; ')
+    : String(res.headers.get('set-cookie') || '')
+  assert.match(logoutCookies, /githubId=;/)
+  res = await api('GET', '/oauth/github/logout', { cookie: alice })
+  assert.equal(res.status, 404)
+  ok('退出登录使用 POST 并清除会话 Cookie，旧 GET 入口已移除')
 
   console.log(`\n全部通过：${passed} 项检查 ✅`)
 }

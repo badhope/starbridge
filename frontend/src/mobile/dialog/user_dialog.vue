@@ -82,6 +82,11 @@
           <span class="drawer-link-text">使用帮助与引导</span>
           <AppIcon name="chevron-right" :size="16" class="drawer-chevron" />
         </button>
+        <button class="drawer-link" type="button" @click="openNotices">
+          <span class="drawer-link-icon"><AppIcon name="scroll" :size="18" /></span>
+          <span class="drawer-link-text">更新公告</span>
+          <AppIcon name="chevron-right" :size="16" class="drawer-chevron" />
+        </button>
         <button class="drawer-link" type="button" @click="openShare">
           <span class="drawer-link-icon"><AppIcon name="share" :size="18" /></span>
           <span class="drawer-link-text">分享星桥给朋友</span>
@@ -116,14 +121,14 @@
   </el-drawer>
 
   <ShareDialog ref="shareDialog" />
-  <PublicDialog ref="publishDialog" />
+  <PublicDialog ref="publishDialog" :mobile="true" />
 </template>
 
 <script>
 import bus from '@/lib/bus.js'
 import BrandMark from '@/components/BrandMark.vue'
 import ShareDialog from '@/components/ShareDialog.vue'
-import PublicDialog from '@/mobile/dialog/public_dialog.vue'
+import PublicDialog from '@/components/RepoPublishDialog.vue'
 import { getUserType, getUser } from '@/api/login.js'
 import { userLogout } from '@/api/api'
 import { logoutConfirm } from '@/lib/confirm.js'
@@ -185,6 +190,10 @@ export default {
     openHelp() {
       this.dialogVisible = false
       bus.emit('openHelp')
+    },
+    openNotices() {
+      this.dialogVisible = false
+      bus.emit('openNotice')
     },
     openShare() {
       this.dialogVisible = false

@@ -1,6 +1,7 @@
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import { VitePWA } from 'vite-plugin-pwa'
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
@@ -12,7 +13,33 @@ export default defineConfig(({ mode }) => {
   }
 
   return {
-    plugins: [vue()],
+    plugins: [
+      vue(),
+      VitePWA({
+        // 静态壳由 Workbox 预缓存并自动随构建哈希更新；登录、接口与公开落地页不缓存
+        registerType: 'autoUpdate',
+        injectRegister: 'script-defer',
+        manifest: false,
+        workbox: {
+          globPatterns: ['**/*.{js,css,html,json,ico,png,svg}'],
+          navigateFallback: '/index.html',
+          navigateFallbackDenylist: [
+            /^\/api\//,
+            /^\/oauth\//,
+            /^\/s\//,
+            /^\/p\//,
+            /^\/badge\//,
+            /^\/robots\.txt$/,
+            /^\/sitemap\.xml$/,
+          ],
+          cleanupOutdatedCaches: true,
+          clientsClaim: true,
+          skipWaiting: true,
+          maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+        },
+        devOptions: { enabled: false },
+      }),
+    ],
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),

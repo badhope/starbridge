@@ -2,8 +2,9 @@
   <el-dialog
     v-model="dialogVisible"
     class="sb-dialog form-dialog"
-    width="520px"
-    align-center
+    :width="mobile ? undefined : '520px'"
+    :align-center="!mobile"
+    :fullscreen="mobile"
     append-to-body
     :show-close="false"
   >
@@ -85,10 +86,11 @@ import { editCard } from '@/api/api'
 import { editMessage, errorMessage } from '@/lib/msg.js'
 
 export default {
+  name: 'RepoEditDialog',
   props: {
-    card: {
-      type: Object,
-      required: true,
+    mobile: {
+      type: Boolean,
+      default: false,
     },
   },
   data() {
@@ -107,7 +109,7 @@ export default {
     openPage(data) {
       this.type = data.type || getUserType()
       this.title = data.title
-      this.context = data.context
+      this.context = data.context || ''
       this.cardId = data.id
       this.saveError = ''
       this.dialogVisible = true
@@ -116,27 +118,30 @@ export default {
       if (this.saving) return
       this.saving = true
       this.saveError = ''
-      const res = await editCard(
-        this.type,
-        this.cardId,
-        this.title,
-        this.context || ''
-      )
-      this.saving = false
-      if (res.ok) {
-        editMessage()
-        this.dialogVisible = false
-        bus.emit('updateCard', {
-          type: getUserType(),
-          page: 1,
-        })
-        bus.emit('cardUpdated', {
-          cardId: this.cardId,
-          type: getUserType(),
-        })
-      } else {
-        this.saveError = res.message
-        errorMessage(res.message)
+      try {
+        const res = await editCard(
+          this.type,
+          this.cardId,
+          this.title,
+          this.context || '',
+        )
+        if (res.ok) {
+          editMessage()
+          this.dialogVisible = false
+          bus.emit('updateCard', {
+            type: getUserType(),
+            page: 1,
+          })
+          bus.emit('cardUpdated', {
+            cardId: this.cardId,
+            type: getUserType(),
+          })
+        } else {
+          this.saveError = res.message
+          errorMessage(res.message)
+        }
+      } finally {
+        this.saving = false
       }
     },
   },

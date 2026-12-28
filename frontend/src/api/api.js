@@ -312,7 +312,7 @@ export async function userLogout(type) {
   if (!isLogin(type)) return { ok: true }
   try {
     await axios({
-      method: 'get',
+      method: 'post',
       url: api_server + '/oauth/' + type.toLowerCase() + '/logout',
     })
     location.reload()

@@ -136,7 +136,7 @@ StarBridge（星桥）是一个基于 **EachStar** 改造而来的开源项目�
 ### 7. 界面与交互重做（v2 UI）
 
 - **统一浅色设计系统**：`frontend/src/assets/styles/app.scss` 定义全局设计 token（浅灰背景、白色表面、蓝色主操作、星光金点缀、统一圆角与轻阴影），并集中重写 Element Plus 的输入框、弹窗、消息、分页、下拉菜单、抽屉样式；移除旧深色主题，不加载外网字体。
-- **可复用视觉组件**：新增 `components/BrandMark.vue`（品牌标）与 `components/AppIcon.vue`（Lucide 风格线性图标集），替代旧 logo 与零散图标写法。
+- **可复用视觉组件**：新增 `components/BrandMark.vue`（品牌标）与 `components/AppIcon.vue`（统一封装 `lucide-vue-next` 图标库），替代旧 logo 与零散图标写法。
 - **桌面端**：居中导航 + 平台分段切换 + 账户菜单的三段式粘性顶栏；`1160px` 内容栅格（仓库列表 + `312px` 粘性侧栏）；仓库列表改为整块白色圆角容器，带骨架屏、空状态、已获帮点标签与分页；侧栏收敛为「免费发布 / 互助玩法」与「更新公告 / 本站已开源」卡片；发布、编辑、登录弹窗改为居中 `520px` 卡片，用互助说明条替代旧悬赏表单。
 - **移动端**：`60px` 粘性顶栏、独立圆角仓库卡片与全宽「帮点 Star」按钮、右侧账户抽屉（互助提示 + 导航 + 退出登录）、「我的仓库」顶部全宽「+ 发布仓库」按钮与抽屉发布入口；发布与编辑使用全屏表单，和桌面端共用同一套表单与互助说明。
 - **细节修复**：补齐事件总线 `bus.off` 清理，避免组件重复挂载后重复刷新；发布成功后重置表单；平台切换增加冷却时间与加载态；所有按钮补齐可读文案与状态（登录 / 已帮点 / 保存中 / 冷却中）。
@@ -260,6 +260,19 @@ StarBridge（星桥）是一个基于 **EachStar** 改造而来的开源项目�
 - **其他细节**：移动端回赞 Toast 改为两行布局（头像 + 文案 / 操作按钮 + 关闭），标题不再被截断；Gitee 未启用时隐藏头部无意义的单平台切换；手机端搜索与表单单输入框保持 16px 防止 iOS 聚焦放大，搜索框支持中文输入法组合事件；公开项目页在 320px 下头部导航、仓库标题不再断行；我的仓库收到明细列表修复同仓库多人帮点时的 `v-for` key 冲突。
 - **验证**：本地 `npm run build`、后端 typecheck / 严格检查、冒烟 80+ 项与 CI 通过；Playwright 覆盖桌面 1440 / 1280 / 1024 / 900 / 768 与移动 390 / 360 / 320、登录 Mock、弹窗键盘焦点与 Esc 关闭、未知路由；线上部署后复验页脚链接、移动「我的仓库」、抽屉发布弹窗、320px 排序与 `/s/7` 分享落地。
 
+### 22. 全仓质量审计：模块合并、生态替换与数据一致性（2026-12-28）
+
+- **手写实现替换为成熟生态**：前端 `AppIcon.vue` 从手写 SVG 图标集改为 `lucide-vue-next` 映射封装（保持 `name/size/strokeWidth` 调用方式）；手写 Service Worker 与 `offline.html` 改为 `vite-plugin-pwa` + Workbox 自动生成（预缓存 19 项静态壳、`autoUpdate`、清理旧缓存，不缓存 `/api`、`/oauth`、`/s/`、`/p/`、`/badge`、`robots.txt`、`sitemap.xml`，`main.js` 负责清理旧版 `starbridge-shell-*` 缓存）；后端限流改用 `rate-limiter-flexible` 的 `RateLimiterMemory`（窗口到期自动回收），头像 LRU 缓存改用 `lru-cache`（有界 + TTL）。
+- **桌面 / 移动重复组件合并**：原先各写一份的 Star / Fork / 编辑 / 删除 / 发布按钮与编辑 / 发布弹窗合并到 `components/actions/Repo*Button.vue`、`components/RepoEditDialog.vue`、`components/RepoPublishDialog.vue`，用 `mobile` prop 适配桌面与移动样式/全屏弹窗；删除 14 个重复文件；回赞提醒的桌面 / 移动组件共用 `mixins/return_favorites.js`。
+- **移动端补上更新公告入口**：公告数据抽到 `data/notices.js`，桌面侧栏与新增的 `NoticeDialog` 共用同一数据源；移动端账户抽屉与页脚都加入「更新公告」，可查看完整时间线。
+- **后端逻辑与数据一致性**：
+  - 项目详情 `ownerCardCount` 改为独立计数，作者项目超过 12 个时返回真实总数；前端显示真实总数并提示列表只展示最近 12 个。
+  - 回赞提醒的 `claims` / `backs` / 总数 / 待回数及 `getUserStarred` / `getUserForkedCardIds` 统一 join 现存 `cards`，已删除仓库上的历史 Star / Fork 不再计入回赞次数或操作状态。
+  - 发布卡片增加 `(type, user_id, lower(title))` 唯一索引（`createTables.sql` 与 `ensureSchema` 同步），预检查改为大小写不敏感，并捕获 PostgreSQL `23505` 处理并发重复发布。
+  - 退出登录由 `GET /oauth/:type/logout` 改为 `POST /oauth/:type/logout`，前端同步改为 POST，旧 GET 入口移除。
+- **自托管 / Docker 配置补缺**：`frontend/Dockerfile` 补 `COPY public`，并传入 `VITE_GITEE_ENABLED`；`docker-compose.yml` 补传 `PUBLIC_SITE_URL`、`GITHUB_PROXY_URL`、`GITHUB_HTTP_TIMEOUT_MS`、`STAR_*` 与 `VITE_GITEE_ENABLED`；`.env.example` 同步补充。
+- **验证**：前端构建通过；本地 Playwright 验证 Lucide 图标、移动端更新公告弹窗/抽屉入口、合并后的移动端 Star/Fork 按钮；PWA 验证注册、预缓存 19 项、清理旧缓存与断网后应用壳可打开；后端 typecheck / 严格未使用检查与构建通过；冒烟测试新增唯一索引、大小写重复发布、作者项目真实总数、删除仓库后回赞统计、POST 退出登录等断言，并在 CI 中运行。
+
 ## 下载客户端（Android / Windows / PWA）
 
 所有安装包发布在 [GitHub Releases](https://github.com/badhope/starbridge/releases/latest)：
@@ -272,7 +285,8 @@ StarBridge（星桥）是一个基于 **EachStar** 改造而来的开源项目�
 
 ## 技术栈
 
-- 前端：Vue 3 + Vite 8 + Element Plus + Vue Router（hash 模式）+ axios；按 UA 自动进入桌面版 / 移动版。
+- 前端：Vue 3 + Vite 8 + Element Plus + Vue Router（hash 模式）+ axios + Lucide 图标（`lucide-vue-next`）；PWA 由 `vite-plugin-pwa`（Workbox）生成；按 UA 自动进入桌面版 / 移动版。
+- 后端：Koa 3 + PostgreSQL + `rate-limiter-flexible`（接口限流）+ `lru-cache`（头像缓存）；仓库元数据与 OAuth 通过 axios 访问 GitHub / Gitee。
 - 后端：Koa 3 + @koa/router + koa-body + TypeScript 5.9 + pg；Node 22+ 运行。
 - 数据库：PostgreSQL（初始化脚本 `backend/createTables.sql`）。
 - 部署：线上采用 **香港 443 入口 → SSH 反向隧道 → 北京源站（Nginx 标准 HTTPS + 用户态 Node 后端 + PostgreSQL）**；仓库同时保留 Docker Compose（PostgreSQL + 后端 + Caddy）供自托管选用，详见 [`deploy/production/README.md`](deploy/production/README.md)。
@@ -325,8 +339,12 @@ docker compose logs -f web # 看 Caddy 是否成功签发证书
 | `GITEE_*` | 同上，Gitee 可选 |
 | `CORS_ORIGIN` | 额外允许跨域的前端地址，逗号分隔；同域部署留空 |
 | `PUBLIC_SITE_URL` | 分享页与 OG 里的公开站点地址，如 `https://starbridge.badhope.top`；留空时按请求 Host 推断 |
+| `GITHUB_PROXY_URL` | 可选，GitHub 访问不稳定时经本机 HTTP CONNECT 代理访问 `github.com` / `api.github.com` |
+| `GITHUB_HTTP_TIMEOUT_MS` | 单次 GitHub 请求超时（毫秒），默认 `15000` |
+| `STAR_DAILY_LIMIT` / `STAR_PER_MINUTE_LIMIT` / `STAR_MIN_INTERVAL_MS` | Star 风控护栏：每日上限 / 每分钟频率 / 最小间隔，默认 `15` / `5` / `3000` |
 | `VITE_SITE_NAME` | 站点名，默认 `StarBridge` |
 | `VITE_REPO_URL` | 页脚/公告“本站已开源”链接；官方构建未设置时默认 `https://github.com/badhope/starbridge`，自托管显式留空可隐藏图标 |
+| `VITE_GITEE_ENABLED` | 是否展示 Gitee 登录入口，默认 `false`；需后端同时配置 `GITEE_*` |
 
 ## 生产部署（无 Docker，2GB 小内存服务器）
 
@@ -398,14 +416,14 @@ npm run preview        # 本地预览构建产物（带 /api 代理）
 | --- | --- | --- |
 | GET | `/oauth/github/login` | 跳转 GitHub 授权（`/oauth/gitee/login` 同理） |
 | GET | `/oauth/github/callback` | OAuth 回调，写签名会话并跳回前端 |
-| GET | `/oauth/:type/logout` | 退出登录，清空会话 Cookie |
+| POST | `/oauth/:type/logout` | 退出登录，清空会话 Cookie（状态变更接口，旧的 GET 入口已移除） |
 | GET | `/api/card/grouped?type=GitHub&page=1&sort=active` | 发现页按作者分组的仓库列表（4 位作者/页，同一作者的全部仓库放在同一组不跨页），含作者 `name/avatar`、`isOwner` 与卡片 `starred`；`sort` 支持 `active`（最近活跃）、`newest`（最新发布）、`stars`（帮点最多）、`forks`（Fork 最多） |
 | GET | `/api/card/@me?type=GitHub&start=0` | 我的卡片与互助总览 `summary` |
-| GET | `/api/card/return-favorites?type=GitHub` | 回 Star 提醒：谁帮过我、帮点次数、我已回次数、对方可回 Star 的仓库；`pending` 为还差回 Star 且有仓库可回的人数；`unseen` / `unseenData` 为未读新帮点；`quota` 为今日 Star 配额 |
+| GET | `/api/card/return-favorites?type=GitHub` | 回 Star 提醒：谁帮过我、帮点次数、我已回次数、对方可回 Star 的仓库；只统计当前仍存在的仓库，已删除仓库上的历史 Star 不再计入；`pending` 为还差回 Star 且有仓库可回的人数；`unseen` / `unseenData` 为未读新帮点；`quota` 为今日 Star 配额 |
 | POST | `/api/card/return-favorites/seen?type=GitHub` | 标记回赞提醒已读，之后新帮点才会再次弹窗 |
 | GET | `/api/card/activity?type=GitHub` | 我的互助记录：我帮点过的 Star 与我 Fork 过的仓库（最近 50 条） |
 | GET | `/api/card/received?type=GitHub` | 我收到的帮助：谁帮点 / Fork 了我的哪个仓库与时间（最近各 50 条，不泄漏 userId） |
-| GET | `/api/card/detail?type=GitHub&cardId=1` | 项目详情：完整项目信息、最近帮点 / Fork 伙伴（各最多 8 位）、同作者其他项目（最多 12 个）与当前登录者操作状态 |
+| GET | `/api/card/detail?type=GitHub&cardId=1` | 项目详情：完整项目信息、最近帮点 / Fork 伙伴（各最多 8 位）、同作者其他项目（最多展示最近 12 个，`ownerCardCount` 为真实总数）与当前登录者操作状态 |
 | POST | `/api/card` | 发布 / 修改卡片（`cardId` 存在即修改），只需要 `title` 与选填 `context`，需要登录 |
 | GET | `/s/:id?type=GitHub` | 项目分享预览页：输出项目级 OG / Twitter 元信息并跳转站内 `/#/?card=id`；失效链接返回品牌 404 页 |
 | GET | `/p/:owner/:repo?type=GitHub` | 可被抓取的项目公开页：服务端直出标题、简介、Canonical、OG、JSON-LD、同作者项目与帮点入口；未收录返回 404 |
@@ -451,7 +469,7 @@ npm run preview        # 本地预览构建产物（带 /api 代理）
 │   │   ├── api/             接口与登录态封装
 │   │   ├── lib/             工具（cookie、url、bus、消息提示、头像代理 avatar.js）
 │   │   ├── assets/          设计 token / 全局样式（styles/app.scss）、图片与基础文案
-│   ├── public/              静态资源（og-cover.png、manifest.json、sw.js、icons/、.well-known/assetlinks.json）
+│   ├── public/              静态资源（og-cover.png、manifest.json、icons/；sw.js 与 Workbox 运行时由 vite-plugin-pwa 构建生成到 dist/）
 │   │   ├── config.js        运行时配置（VITE_*）
 │   │   └── main.js
 │   ├── Caddyfile            静态站点 + /api /oauth 反代 + 自动 HTTPS

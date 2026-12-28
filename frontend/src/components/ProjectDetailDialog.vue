@@ -176,27 +176,21 @@
               <AppIcon name="arrow-up-right" :size="15" />
               查看仓库
             </a>
-            <component
-              :is="editComponent"
-              :card="card"
-            />
-            <component
-              :is="deleteComponent"
-              :card="card"
-            />
+            <RepoEditButton :card="card" :mobile="isMobile" />
+            <RepoDeleteButton :card="card" />
             <ShareButton :card="card" label="分享给朋友" />
           </template>
           <template v-else-if="loggedIn">
-            <component
-              :is="starComponent"
+            <RepoStarButton
               :card="card"
               :cooldown="starCooldown"
+              :mobile="isMobile"
               @star="triggerStar"
             />
-            <component
-              :is="forkComponent"
+            <RepoForkButton
               :card="card"
               :cooldown="forkCooldown"
+              :mobile="isMobile"
               @fork="triggerFork"
             />
             <a
@@ -310,7 +304,7 @@
         <section v-if="ownerCards.length" class="detail-section detail-owner-others">
           <div class="detail-section-head">
             <h3>{{ ownerName }} 的其他项目</h3>
-            <span class="detail-section-sub">{{ ownerCards.length }} 个</span>
+            <span class="detail-section-sub">{{ ownerCardTotal }} 个</span>
           </div>
           <ul class="other-list">
             <li v-for="item in ownerCards" :key="item.id" class="other-item">
@@ -330,6 +324,9 @@
               </button>
             </li>
           </ul>
+          <p v-if="ownerCardTotal > ownerCards.length" class="helper-more other-more">
+            这里展示最近 {{ ownerCards.length }} 个，其余项目可在广场搜索作者查看。
+          </p>
         </section>
       </template>
     </div>
@@ -340,14 +337,10 @@
 import bus from '@/lib/bus.js'
 import AppIcon from '@/components/AppIcon.vue'
 import ShareButton from '@/components/ShareButton.vue'
-import DesktopStar from '@/desktop/button/star.vue'
-import MobileStar from '@/mobile/button/star.vue'
-import DesktopFork from '@/desktop/button/fork.vue'
-import MobileFork from '@/mobile/button/fork.vue'
-import DesktopEdit from '@/desktop/button/edit.vue'
-import MobileEdit from '@/mobile/button/edit.vue'
-import DesktopDelete from '@/desktop/button/delete.vue'
-import MobileDelete from '@/mobile/button/delete.vue'
+import RepoStarButton from '@/components/actions/RepoStarButton.vue'
+import RepoForkButton from '@/components/actions/RepoForkButton.vue'
+import RepoEditButton from '@/components/actions/RepoEditButton.vue'
+import RepoDeleteButton from '@/components/actions/RepoDeleteButton.vue'
 import { getSharedCard } from '@/api/api'
 import { goLogin, isLogin, getUserType } from '@/api/login'
 import { getRepoFullName } from '@/lib/share.js'
@@ -359,14 +352,10 @@ export default {
   components: {
     AppIcon,
     ShareButton,
-    DesktopStar,
-    MobileStar,
-    DesktopFork,
-    MobileFork,
-    DesktopEdit,
-    MobileEdit,
-    DesktopDelete,
-    MobileDelete,
+    RepoStarButton,
+    RepoForkButton,
+    RepoEditButton,
+    RepoDeleteButton,
   },
   props: {
     variant: {
@@ -391,17 +380,8 @@ export default {
     }
   },
   computed: {
-    starComponent() {
-      return this.variant === 'mobile' ? 'MobileStar' : 'DesktopStar'
-    },
-    forkComponent() {
-      return this.variant === 'mobile' ? 'MobileFork' : 'DesktopFork'
-    },
-    editComponent() {
-      return this.variant === 'mobile' ? 'MobileEdit' : 'DesktopEdit'
-    },
-    deleteComponent() {
-      return this.variant === 'mobile' ? 'MobileDelete' : 'DesktopDelete'
+    isMobile() {
+      return this.variant === 'mobile'
     },
     repoName() {
       return this.card ? getRepoFullName(this.card.title) : ''
@@ -462,6 +442,12 @@ export default {
     ownerCards() {
       const list = this.card?.ownerCards
       return Array.isArray(list) ? list : []
+    },
+    ownerCardTotal() {
+      const total = Number(this.card?.ownerCardCount)
+      return Number.isFinite(total) && total >= this.ownerCards.length
+        ? total
+        : this.ownerCards.length
     },
     hasHelpers() {
       return this.starHelpers.length > 0 || this.forkHelpers.length > 0
@@ -1187,6 +1173,7 @@ export default {
 }
 
 .helper-more,
+.other-more,
 .helper-empty {
   margin: 9px 0 0;
   color: var(--sb-faint);

@@ -2,8 +2,9 @@
   <el-dialog
     v-model="dialogVisible"
     class="sb-dialog form-dialog"
-    width="520px"
-    align-center
+    :width="mobile ? undefined : '520px'"
+    :align-center="!mobile"
+    :fullscreen="mobile"
     append-to-body
     :show-close="false"
   >
@@ -102,6 +103,13 @@ import { validateUrl } from '@/utils/validate.js'
 import { publicConfirm } from '@/lib/confirm.js'
 
 export default {
+  name: 'RepoPublishDialog',
+  props: {
+    mobile: {
+      type: Boolean,
+      default: false,
+    },
+  },
   data() {
     return {
       publicDialogTitle,
@@ -137,20 +145,23 @@ export default {
       if (await publicConfirm(this.type)) {
         this.publishing = true
         this.submitError = ''
-        const res = await publicCard(this.type, this.title, this.context || '')
-        this.publishing = false
-        if (res.ok) {
-          publicMessage()
-          this.dialogVisible = false
-          bus.emit('updateCard', {
-            type: getUserType(),
-            page: 1,
-          })
-          this.title = ''
-          this.context = ''
-        } else {
-          this.submitError = res.message
-          errorMessage(res.message)
+        try {
+          const res = await publicCard(this.type, this.title, this.context || '')
+          if (res.ok) {
+            publicMessage()
+            this.dialogVisible = false
+            bus.emit('updateCard', {
+              type: getUserType(),
+              page: 1,
+            })
+            this.title = ''
+            this.context = ''
+          } else {
+            this.submitError = res.message
+            errorMessage(res.message)
+          }
+        } finally {
+          this.publishing = false
         }
       }
     },

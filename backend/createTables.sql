@@ -27,6 +27,9 @@ CREATE TABLE IF NOT EXISTS cards (
 
 CREATE INDEX IF NOT EXISTS idx_cards_type_updated_at ON cards (type, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_cards_user ON cards (type, user_id);
+-- 同一用户不能重复发布同一仓库（GitHub / Gitee 仓库名大小写不敏感），并发下由唯一索引兜底。
+CREATE UNIQUE INDEX IF NOT EXISTS uniq_cards_type_user_title_lower
+  ON cards (type, user_id, lower(title));
 
 CREATE TABLE IF NOT EXISTS user_star (
   id BIGSERIAL PRIMARY KEY,

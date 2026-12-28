@@ -4,19 +4,24 @@
     {{ editButton }}
   </button>
 
-  <EditDialog ref="editDialog" />
+  <RepoEditDialog ref="editDialog" :mobile="mobile" />
 </template>
 
 <script>
 import { editButton } from '@/assets/text.js'
-import EditDialog from '../dialog/edit_dialog.vue'
+import RepoEditDialog from '@/components/RepoEditDialog.vue'
 
 export default {
-  components: { EditDialog },
+  name: 'RepoEditButton',
+  components: { RepoEditDialog },
   props: {
     card: {
       type: Object,
       required: true,
+    },
+    mobile: {
+      type: Boolean,
+      default: false,
     },
   },
   data() {

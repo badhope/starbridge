@@ -1,48 +1,75 @@
 <template>
-  <div v-if="isLogin" class="publish-inline">
-    <button class="publish-btn" type="button" @click="handleClick">
+  <div v-if="showButton" :class="mobile ? 'publish-inline' : 'public-wrap'">
+    <RepoPublishDialog ref="dialog" :mobile="mobile" />
+    <button
+      v-if="mobile"
+      class="publish-btn"
+      type="button"
+      @click="handleClick"
+    >
       <AppIcon name="plus" :size="18" :stroke-width="2.2" />
       <span>发布仓库</span>
     </button>
-    <PublicDialog ref="PublicDialog" />
+    <button
+      v-else
+      class="sb-btn sb-btn-primary sb-btn-lg sb-btn-block public-button"
+      type="button"
+      @click="handleClick"
+    >
+      <AppIcon name="plus" :size="18" />
+      发布仓库
+    </button>
   </div>
 </template>
 
 <script>
 import bus from '@/lib/bus.js'
-import PublicDialog from '@/mobile/dialog/public_dialog.vue'
+import RepoPublishDialog from '@/components/RepoPublishDialog.vue'
 import { nologinMessage } from '@/lib/msg.js'
 import { isLogin } from '@/api/login.js'
 
 export default {
+  name: 'RepoPublishButton',
+  components: { RepoPublishDialog },
+  props: {
+    mobile: {
+      type: Boolean,
+      default: false,
+    },
+  },
   data() {
     return {
-      isLogin: isLogin(),
+      logined: isLogin(),
     }
   },
+  computed: {
+    showButton() {
+      return !this.mobile || this.logined
+    },
+  },
   mounted() {
-    bus.on('afterUpdated', this.fetchData)
+    bus.on('afterUpdated', this.syncLoginState)
   },
   beforeUnmount() {
-    bus.off('afterUpdated', this.fetchData)
+    bus.off('afterUpdated', this.syncLoginState)
   },
   methods: {
-    fetchData() {
-      this.isLogin = isLogin()
+    syncLoginState() {
+      this.logined = isLogin()
     },
     handleClick() {
       if (isLogin()) {
-        this.$refs.PublicDialog.openPage()
+        this.$refs.dialog.openPage()
       } else {
         nologinMessage()
       }
     },
   },
-  components: { PublicDialog },
 }
 </script>
 
 <style scoped>
+.public-wrap,
 .publish-inline {
   width: 100%;
 }

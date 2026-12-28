@@ -1,4 +1,5 @@
 import type { Context } from 'koa'
+import { LRUCache } from 'lru-cache'
 
 const ALLOWED_AVATAR_HOSTS = new Set([
   'avatars.githubusercontent.com',
@@ -15,18 +16,16 @@ const TTL_MS = 12 * 60 * 60 * 1000
 const MAX_BYTES = 1_000_000
 const MAX_CACHE_ENTRIES = 300
 
-interface CachedAvatar {
-  body: Buffer
-  contentType: string
-  expiresAt: number
-}
-
 interface FetchedAvatar {
   body: Buffer
   contentType: string
 }
 
-const cache = new Map<string, CachedAvatar>()
+// 有界 LRU + TTL：热门头像留在内存里，冷门头像自动淘汰，过期自动失效。
+const cache = new LRUCache<string, FetchedAvatar>({
+  max: MAX_CACHE_ENTRIES,
+  ttl: TTL_MS,
+})
 const inflight = new Map<string, Promise<FetchedAvatar | null>>()
 
 function parseAllowedAvatarUrl(raw: unknown): URL | null {
@@ -44,14 +43,6 @@ function parseAllowedAvatarUrl(raw: unknown): URL | null {
   if (!ALLOWED_AVATAR_HOSTS.has(url.hostname)) return null
   if (url.port && url.port !== '443') return null
   return url
-}
-
-function trimCache() {
-  while (cache.size > MAX_CACHE_ENTRIES) {
-    const oldest = cache.keys().next().value
-    if (oldest === undefined) break
-    cache.delete(oldest)
-  }
 }
 
 async function fetchAvatar(url: URL): Promise<FetchedAvatar | null> {
@@ -80,10 +71,7 @@ async function getAvatarFromUpstream(url: URL, key: string): Promise<FetchedAvat
   if (existing) return existing
   const task = fetchAvatar(url)
     .then((result) => {
-      if (result) {
-        cache.set(key, { ...result, expiresAt: Date.now() + TTL_MS })
-        trimCache()
-      }
+      if (result) cache.set(key, result)
       return result
     })
     .finally(() => {
@@ -107,17 +95,7 @@ export class AvatarController {
       return
     }
     const key = url.toString()
-    const now = Date.now()
-    let cached = cache.get(key)
-    if (cached && cached.expiresAt <= now) {
-      cache.delete(key)
-      cached = undefined
-    }
-    if (cached) {
-      cache.delete(key)
-      cache.set(key, cached)
-    }
-    const avatar = cached || (await getAvatarFromUpstream(url, key))
+    const avatar = cache.get(key) || (await getAvatarFromUpstream(url, key))
     if (!avatar) {
       ctx.status = 404
       ctx.set('Cache-Control', 'no-store')

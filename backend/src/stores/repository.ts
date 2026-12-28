@@ -301,6 +301,8 @@ export class RepositoryPostgres {
       ALTER TABLE cards ADD COLUMN IF NOT EXISTS repo_meta_at TIMESTAMPTZ;
       ALTER TABLE cards ADD COLUMN IF NOT EXISTS repo_meta_failed BOOLEAN NOT NULL DEFAULT FALSE;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS return_reminder_seen_at TIMESTAMPTZ;
+      CREATE UNIQUE INDEX IF NOT EXISTS uniq_cards_type_user_title_lower
+        ON cards (type, user_id, lower(title));
       CREATE TABLE IF NOT EXISTS user_fork (
         id BIGSERIAL PRIMARY KEY,
         type TEXT NOT NULL CHECK (type IN ('GitHub', 'Gitee')),
@@ -443,21 +445,30 @@ export class RepositoryPostgres {
     context: string,
   ): Promise<Card> {
     const existing = await this.pool.query(
-      'SELECT 1 FROM cards WHERE type = $1 AND user_id = $2 AND title = $3',
+      `SELECT 1 FROM cards
+       WHERE type = $1 AND user_id = $2 AND lower(title) = lower($3)`,
       [type, userId.toString(), title],
     )
     if ((existing.rowCount ?? 0) > 0) {
       throw conflict('REPO_ALREADY_PUBLISHED', '你已经发布过这个仓库了')
     }
 
-    const result = await this.pool.query(
-      `INSERT INTO cards
-         (type, user_id, title, context, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, NOW(), NOW())
-       RETURNING *, 0::int AS star_count, 0::int AS fork_count`,
-      [type, userId.toString(), title, context],
-    )
-    return toCard(result.rows[0] as CardRow)
+    try {
+      const result = await this.pool.query(
+        `INSERT INTO cards
+           (type, user_id, title, context, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, NOW(), NOW())
+         RETURNING *, 0::int AS star_count, 0::int AS fork_count`,
+        [type, userId.toString(), title, context],
+      )
+      return toCard(result.rows[0] as CardRow)
+    } catch (err) {
+      // 并发发布同一仓库时由数据库唯一索引兜底（GitHub / Gitee 仓库名大小写不敏感）
+      if ((err as { code?: string }).code === '23505') {
+        throw conflict('REPO_ALREADY_PUBLISHED', '你已经发布过这个仓库了')
+      }
+      throw err
+    }
   }
 
   /**
@@ -611,7 +622,10 @@ export class RepositoryPostgres {
     userId: bigint,
   ): Promise<string[]> {
     const result = await this.pool.query(
-      'SELECT card_id FROM user_fork WHERE type = $1 AND user_id = $2',
+      `SELECT uf.card_id
+       FROM user_fork uf
+       JOIN cards c ON c.id = uf.card_id AND c.type = uf.type
+       WHERE uf.type = $1 AND uf.user_id = $2`,
       [type, userId.toString()],
     )
     return (result.rows as { card_id: string }[]).map((row) =>
@@ -854,6 +868,23 @@ export class RepositoryPostgres {
   }
 
   /**
+   * 同作者除当前卡片外的现存仓库总数（不受展示条数上限影响）。
+   */
+  async getOwnerCardCount(
+    type: AuthType,
+    userId: bigint,
+    excludeCardId: bigint,
+  ): Promise<number> {
+    const result = await this.pool.query(
+      `SELECT COUNT(*)::int AS count
+       FROM cards
+       WHERE type = $1 AND user_id = $2 AND id <> $3`,
+      [type, userId.toString(), excludeCardId.toString()],
+    )
+    return (result.rows[0]?.count as number | undefined) ?? 0
+  }
+
+  /**
    * 同作者的其他公开仓库（用于项目详情里的作者项目串联）。
    */
   async getOwnerOtherCards(
@@ -1009,9 +1040,11 @@ export class RepositoryPostgres {
 
   async getUserStarred(type: AuthType, userId: bigint): Promise<UserStar[]> {
     const result = await this.pool.query(
-      `SELECT * FROM user_star
-       WHERE type = $1 AND user_id = $2
-       ORDER BY created_at DESC`,
+      `SELECT us.*
+       FROM user_star us
+       JOIN cards c ON c.id = us.card_id AND c.type = us.type
+       WHERE us.type = $1 AND us.user_id = $2
+       ORDER BY us.created_at DESC`,
       [type, userId.toString()],
     )
     return (result.rows as UserStarRow[]).map(toUserStar)
@@ -1036,6 +1069,8 @@ export class RepositoryPostgres {
                   COUNT(*)::int AS claim_count,
                   MAX(us.created_at) AS last_claimed_at
            FROM user_star us
+           JOIN cards c
+             ON c.id = us.card_id AND c.type = us.type AND c.user_id = us.author_id
            WHERE us.type = $1 AND us.author_id = $2
            GROUP BY us.user_id
          ),
@@ -1043,6 +1078,8 @@ export class RepositoryPostgres {
            SELECT us.author_id AS claimer_id,
                   COUNT(*)::int AS returned_count
            FROM user_star us
+           JOIN cards c
+             ON c.id = us.card_id AND c.type = us.type AND c.user_id = us.author_id
            WHERE us.type = $1 AND us.user_id = $2
            GROUP BY us.author_id
          ),
@@ -1093,6 +1130,8 @@ export class RepositoryPostgres {
       this.pool.query(
         `SELECT COUNT(DISTINCT us.user_id)::int AS count
          FROM user_star us
+         JOIN cards c
+           ON c.id = us.card_id AND c.type = us.type AND c.user_id = us.author_id
          WHERE us.type = $1 AND us.author_id = $2`,
         params,
       ),
@@ -1101,6 +1140,8 @@ export class RepositoryPostgres {
            SELECT us.user_id AS claimer_id,
                   COUNT(*)::int AS claim_count
            FROM user_star us
+           JOIN cards c
+             ON c.id = us.card_id AND c.type = us.type AND c.user_id = us.author_id
            WHERE us.type = $1 AND us.author_id = $2
            GROUP BY us.user_id
          ),
@@ -1108,6 +1149,8 @@ export class RepositoryPostgres {
            SELECT us.author_id AS claimer_id,
                   COUNT(*)::int AS returned_count
            FROM user_star us
+           JOIN cards c
+             ON c.id = us.card_id AND c.type = us.type AND c.user_id = us.author_id
            WHERE us.type = $1 AND us.user_id = $2
            GROUP BY us.author_id
          )

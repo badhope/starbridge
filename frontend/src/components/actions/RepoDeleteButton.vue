@@ -11,9 +11,10 @@ import { deleteConfirm } from '@/lib/confirm.js'
 import { deleteMessage, nologinMessage, errorMessage } from '@/lib/msg'
 import { deleteButton } from '@/assets/text.js'
 import { deleteCard } from '@/api/api'
-import { getUserType, isLogin } from '@/api/login'
+import { isLogin, getUserType } from '@/api/login.js'
 
 export default {
+  name: 'RepoDeleteButton',
   props: {
     card: {
       type: Object,
@@ -31,19 +32,18 @@ export default {
         nologinMessage()
         return
       }
-      if (await deleteConfirm()) {
-        const type = this.card.type || getUserType()
-        const res = await deleteCard(type, this.card.id)
-        if (res.ok) {
-          deleteMessage()
-          bus.emit('updateCard', {})
-          bus.emit('cardDeleted', {
-            cardId: this.card.id,
-            type,
-          })
-        } else {
-          errorMessage(res.message)
-        }
+      if (!(await deleteConfirm())) return
+      const type = this.card.type || getUserType()
+      const res = await deleteCard(type, this.card.id)
+      if (res.ok) {
+        deleteMessage()
+        bus.emit('updateCard', {})
+        bus.emit('cardDeleted', {
+          cardId: this.card.id,
+          type,
+        })
+      } else {
+        errorMessage(res.message)
       }
     },
   },

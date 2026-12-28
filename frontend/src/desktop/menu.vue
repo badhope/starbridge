@@ -72,7 +72,7 @@
 
 <script>
 import bus from '@/lib/bus.js'
-import Public from '@/desktop/button/public.vue'
+import Public from '@/components/actions/RepoPublishButton.vue'
 import { getUserType, isLogin, goLogin } from '@/api/login.js'
 
 export default {

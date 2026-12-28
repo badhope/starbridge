@@ -39,9 +39,16 @@ app.use(router)
 )
 app.mount('#app')
 
-// 仅在生产环境注册 Service Worker：缓存静态外壳，不缓存登录、接口与动态公开页。
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {})
-  })
+// Service Worker 由 vite-plugin-pwa（Workbox）自动生成并注册；这里只清理旧版手写缓存。
+if (import.meta.env.PROD && 'caches' in window) {
+  caches
+    .keys()
+    .then((keys) =>
+      Promise.all(
+        keys
+          .filter((key) => key.startsWith('starbridge-shell-'))
+          .map((key) => caches.delete(key)),
+      ),
+    )
+    .catch(() => {})
 }
