@@ -24,10 +24,7 @@ import 'element-plus/es/components/message/style/css'
 import 'element-plus/es/components/message-box/style/css'
 import '@/assets/styles/app.scss'
 
-import axios from 'axios'
 import AppIcon from '@/components/AppIcon.vue'
-
-axios.defaults.withCredentials = true
 
 const app = createApp(App)
 app.component('AppIcon', AppIcon)

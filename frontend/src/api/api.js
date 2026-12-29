@@ -1,32 +1,42 @@
-import axios from 'axios'
+import { ofetch } from 'ofetch'
 import api_server from '@/config.js'
 import { isLogin } from '@/api/login.js'
 
+// 统一请求实例：fetch 原生语义、自动解析 JSON、携带站内 Cookie；关闭自动重试保持接口幂等语义
+const http = ofetch.create({
+  baseURL: api_server || undefined,
+  credentials: 'include',
+  retry: 0,
+})
+
 function apiErrorMessage(error, fallback) {
-  return error?.response?.data?.message || fallback
+  return error?.data?.message || fallback
 }
 
 function apiErrorCode(error) {
-  return error?.response?.data?.code || ''
+  return error?.data?.code || ''
+}
+
+function postForm(path, fields) {
+  const data = new URLSearchParams()
+  for (const [key, value] of Object.entries(fields)) {
+    data.append(key, value === undefined || value === null ? '' : String(value))
+  }
+  return http(path, {
+    method: 'POST',
+    body: data.toString(),
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+  })
 }
 
 /**
  * 帮对方 Star / 回 Star
  */
 export async function starCard(type, id) {
-  const data = new URLSearchParams()
-  data.append('type', type)
-  data.append('cardId', id)
-
   try {
-    const res = await axios({
-      method: 'post',
-      url: api_server + '/api/card/star',
-      data: data,
-    })
-    return { ok: true, card: res.data }
+    const card = await postForm('/api/card/star', { type, cardId: id })
+    return { ok: true, card }
   } catch (error) {
-    console.log(error)
     return {
       ok: false,
       code: apiErrorCode(error),
@@ -39,19 +49,10 @@ export async function starCard(type, id) {
  * 帮对方 Fork 仓库
  */
 export async function forkCard(type, id) {
-  const data = new URLSearchParams()
-  data.append('type', type)
-  data.append('cardId', id)
-
   try {
-    const res = await axios({
-      method: 'post',
-      url: api_server + '/api/card/fork',
-      data,
-    })
-    return { ok: true, card: res.data }
+    const card = await postForm('/api/card/fork', { type, cardId: id })
+    return { ok: true, card }
   } catch (error) {
-    console.log(error)
     return {
       ok: false,
       code: apiErrorCode(error),
@@ -74,13 +75,9 @@ export async function getReturnFavorites(type) {
     error: '',
   }
   try {
-    const res = await axios({
-      method: 'get',
-      url: api_server + '/api/card/return-favorites?type=' + type,
-    })
-    return { ...res.data, error: '' }
+    const res = await http('/api/card/return-favorites', { query: { type } })
+    return { ...res, error: '' }
   } catch (error) {
-    console.log('getReturnFavorites failed', error)
     return {
       ...empty,
       error: apiErrorMessage(error, '回赞提醒加载失败，请稍后重试。'),
@@ -93,13 +90,12 @@ export async function getReturnFavorites(type) {
  */
 export async function markReturnFavoritesSeen(type) {
   try {
-    const res = await axios({
-      method: 'post',
-      url: api_server + '/api/card/return-favorites/seen?type=' + type,
+    const res = await http('/api/card/return-favorites/seen', {
+      method: 'POST',
+      query: { type },
     })
-    return { ok: true, seenAt: res.data?.seenAt || '' }
+    return { ok: true, seenAt: res?.seenAt || '' }
   } catch (error) {
-    console.log('markReturnFavoritesSeen failed', error)
     return { ok: false }
   }
 }
@@ -109,13 +105,12 @@ export async function markReturnFavoritesSeen(type) {
  */
 export async function deleteCard(type, id) {
   try {
-    await axios({
-      method: 'delete',
-      url: api_server + '/api/card?type=' + type + '&cardId=' + id,
+    await http('/api/card', {
+      method: 'DELETE',
+      query: { type, cardId: id },
     })
     return { ok: true }
   } catch (error) {
-    console.log(error)
     return {
       ok: false,
       message: apiErrorMessage(error, '删除失败，请稍后再试。'),
@@ -127,17 +122,8 @@ export async function deleteCard(type, id) {
  * 发布仓库：完全免费，只需要仓库地址与简介
  */
 export async function publicCard(type, title, context) {
-  const data = new URLSearchParams()
-  data.append('type', type)
-  data.append('title', title)
-  data.append('context', context)
-
   try {
-    await axios({
-      method: 'post',
-      url: api_server + '/api/card',
-      data: data,
-    })
+    await postForm('/api/card', { type, title, context })
     return { ok: true }
   } catch (error) {
     return {
@@ -151,18 +137,8 @@ export async function publicCard(type, title, context) {
  * 修改仓库简介
  */
 export async function editCard(type, cardId, title, context) {
-  const data = new URLSearchParams()
-  data.append('cardId', cardId)
-  data.append('type', type)
-  data.append('title', title)
-  data.append('context', context)
-
   try {
-    await axios({
-      method: 'post',
-      url: api_server + '/api/card',
-      data: data,
-    })
+    await postForm('/api/card', { type, cardId, title, context })
     return { ok: true }
   } catch (error) {
     return {
@@ -186,20 +162,14 @@ export async function getGroupedCard(type, page = 1, filters = {}) {
     error: '',
   }
   try {
-    const params = new URLSearchParams()
-    params.set('type', type)
-    params.set('page', String(page))
-    const query = String(filters.q || '').trim()
+    const query = { type, page }
+    const q = String(filters.q || '').trim()
     const sort = filters.sort || 'active'
-    if (query) params.set('q', query)
-    if (sort && sort !== 'active') params.set('sort', sort)
-    const res = await axios({
-      method: 'get',
-      url: api_server + '/api/card/grouped?' + params.toString(),
-    })
-    return { ...res.data, error: '' }
+    if (q) query.q = q
+    if (sort && sort !== 'active') query.sort = sort
+    const res = await http('/api/card/grouped', { query })
+    return { ...res, error: '' }
   } catch (error) {
-    console.log('getGroupedCard failed', error)
     return {
       ...empty,
       error: apiErrorMessage(error, '仓库列表加载失败，请稍后重试。'),
@@ -212,18 +182,9 @@ export async function getGroupedCard(type, page = 1, filters = {}) {
  */
 export async function getMyCards(type, start = 0) {
   try {
-    const res = await axios({
-      method: 'get',
-      url:
-        api_server +
-        '/api/card/@me?type=' +
-        encodeURIComponent(type) +
-        '&start=' +
-        encodeURIComponent(String(start)),
-    })
-    return { ...res.data, error: '' }
+    const res = await http('/api/card/@me', { query: { type, start } })
+    return { ...res, error: '' }
   } catch (error) {
-    console.log(error)
     return {
       count: 0,
       data: [],
@@ -237,21 +198,17 @@ export async function getMyCards(type, start = 0) {
  * 我的互助记录：我帮点过的 Star 与我 Fork 过的仓库
  */
 export async function getMyActivity(type) {
-  const empty = { stars: [], forks: [], error: '' }
   try {
-    const res = await axios({
-      method: 'get',
-      url: api_server + '/api/card/activity?type=' + encodeURIComponent(type),
-    })
+    const res = await http('/api/card/activity', { query: { type } })
     return {
-      stars: Array.isArray(res.data?.stars) ? res.data.stars : [],
-      forks: Array.isArray(res.data?.forks) ? res.data.forks : [],
+      stars: Array.isArray(res?.stars) ? res.stars : [],
+      forks: Array.isArray(res?.forks) ? res.forks : [],
       error: '',
     }
   } catch (error) {
-    console.log('getMyActivity failed', error)
     return {
-      ...empty,
+      stars: [],
+      forks: [],
       error: apiErrorMessage(error, '互助记录加载失败，请稍后重试。'),
     }
   }
@@ -261,21 +218,17 @@ export async function getMyActivity(type) {
  * 我收到的帮助：谁帮点 / Fork 了我的哪些仓库
  */
 export async function getMyReceived(type) {
-  const empty = { stars: [], forks: [], error: '' }
   try {
-    const res = await axios({
-      method: 'get',
-      url: api_server + '/api/card/received?type=' + encodeURIComponent(type),
-    })
+    const res = await http('/api/card/received', { query: { type } })
     return {
-      stars: Array.isArray(res.data?.stars) ? res.data.stars : [],
-      forks: Array.isArray(res.data?.forks) ? res.data.forks : [],
+      stars: Array.isArray(res?.stars) ? res.stars : [],
+      forks: Array.isArray(res?.forks) ? res.forks : [],
       error: '',
     }
   } catch (error) {
-    console.log('getMyReceived failed', error)
     return {
-      ...empty,
+      stars: [],
+      forks: [],
       error: apiErrorMessage(error, '收到的帮助加载失败，请稍后重试。'),
     }
   }
@@ -286,18 +239,9 @@ export async function getMyReceived(type) {
  */
 export async function getSharedCard(type, cardId) {
   try {
-    const res = await axios({
-      method: 'get',
-      url:
-        api_server +
-        '/api/card/detail?type=' +
-        encodeURIComponent(type) +
-        '&cardId=' +
-        encodeURIComponent(cardId),
-    })
-    return { card: res.data, error: '' }
+    const card = await http('/api/card/detail', { query: { type, cardId } })
+    return { card, error: '' }
   } catch (error) {
-    console.log('getSharedCard failed', error)
     return {
       card: null,
       error: apiErrorMessage(error, '这个分享链接暂时打不开，请稍后再试。'),
@@ -311,14 +255,10 @@ export async function getSharedCard(type, cardId) {
 export async function userLogout(type) {
   if (!isLogin(type)) return { ok: true }
   try {
-    await axios({
-      method: 'post',
-      url: api_server + '/oauth/' + type.toLowerCase() + '/logout',
-    })
+    await http('/oauth/' + type.toLowerCase() + '/logout', { method: 'POST' })
     location.reload()
     return { ok: true }
   } catch (error) {
-    console.log('userLogout failed', error)
     return {
       ok: false,
       message: apiErrorMessage(error, '退出登录失败，请检查网络后再试。'),

@@ -288,6 +288,12 @@ StarBridge（星桥）是一个基于 **EachStar** 改造而来的开源项目�
 - **前端继续用生态替代小轮子**：`PlazaTools.vue` 手写 `setTimeout` 搜索防抖改为 `es-toolkit` 的 `debounce`（统一取消与卸载清理）；`GuideBanner.vue` 手写 `localStorage` 读写与 `matchMedia` 判断改为 `@vueuse/core` 的 `useStorage` / `useMediaQuery`，存储不可用与响应式断点由库兜底。
 - **验证**：后端 typecheck / 严格检查 / 构建与模板单测通过（分享页转义、公开页 JSON-LD 可解析、徽章、sitemap、404 全匹配）；前端构建通过；本地 Playwright 验证新手引导展示/收起/持久化、搜索防抖与回车立即搜索、移动端折叠状态，无页面报错；CI 全绿后部署线上。
 
+### 25. 前端请求层迁移到 ofetch（2026-12-29）
+
+- **axios → ofetch**：前端 `api.js` 与 `main.js` 的 axios 依赖整体移除，改用 `ofetch.create({ credentials: 'include', retry: 0 })`（基于原生 fetch，自动解析 JSON、统一携带站内 Cookie、关闭自动重试保持写接口幂等语义）；`postForm` 统一处理 URLSearchParams 表单，错误信息改读 `error.data.code/message`，原有 13 个接口封装与返回结构保持不变。
+- **体积收益**：前端构建主入口 `index-*.js` 从 399.07 kB（gzip 140.99 kB）降到 336.01 kB（gzip 118.32 kB），Workbox 预缓存总量从 1618.93 KiB 降到 1566.22 KiB（约减少 52.7 KiB），首屏与离线安装更轻。
+- **验证**：前端构建通过；本地 Playwright mock 验证搜索、回赞、登录态、复制、公告、新手引导，并专门验证 Star POST 表单 `type=GitHub&cardId=7`、429 `STAR_DAILY_LIMIT` 错误文案与按钮状态；线上部署后复验首页、详情、分享页与手机端。
+
 ## 下载客户端（Android / Windows / PWA）
 
 所有安装包发布在 [GitHub Releases](https://github.com/badhope/starbridge/releases/latest)：
@@ -300,7 +306,7 @@ StarBridge（星桥）是一个基于 **EachStar** 改造而来的开源项目�
 
 ## 技术栈
 
-- 前端：Vue 3 + Vite 8 + Element Plus + Vue Router（hash 模式）+ axios + Lucide 图标（`lucide-vue-next`）+ `js-cookie` / `is-mobile` / `timeago.js` / `copy-to-clipboard` / `@vueuse/core` / `es-toolkit`；PWA 由 `vite-plugin-pwa`（Workbox）生成；按 UA 自动进入桌面版 / 移动版。
+- 前端：Vue 3 + Vite 8 + Element Plus + Vue Router（hash 模式）+ `ofetch` + Lucide 图标（`lucide-vue-next`）+ `js-cookie` / `is-mobile` / `timeago.js` / `copy-to-clipboard` / `@vueuse/core` / `es-toolkit`；PWA 由 `vite-plugin-pwa`（Workbox）生成；按 UA 自动进入桌面版 / 移动版。
 - 后端：Koa 3 + @koa/router + koa-body + TypeScript 5.9 + pg + PostgreSQL + `eta`（服务端模板自动转义）+ `serialize-javascript`（JSON-LD 安全序列化）+ `@supercharge/promise-pool` + `rate-limiter-flexible`（接口限流）+ `lru-cache`（头像缓存）；仓库元数据与 OAuth 通过 axios 访问 GitHub / Gitee；Node 22+ 运行。
 - 数据库：PostgreSQL（初始化脚本 `backend/createTables.sql`）。
 - 部署：线上采用 **香港 443 入口 → SSH 反向隧道 → 北京源站（Nginx 标准 HTTPS + 用户态 Node 后端 + PostgreSQL）**；仓库同时保留 Docker Compose（PostgreSQL + 后端 + Caddy）供自托管选用，详见 [`deploy/production/README.md`](deploy/production/README.md)。

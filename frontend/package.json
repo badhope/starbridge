@@ -12,7 +12,6 @@
   },
   "dependencies": {
     "@vueuse/core": "^15.1.0",
-    "axios": "^1.23.0",
     "copy-to-clipboard": "^4.0.2",
     "element-plus": "^2.14.10",
     "es-toolkit": "^1.54.0",
@@ -20,6 +19,7 @@
     "js-cookie": "^3.0.8",
     "lucide-vue-next": "^0.545.0",
     "mitt": "^3.0.1",
+    "ofetch": "^1.5.1",
     "timeago.js": "^4.3.1",
     "vue": "^3.5.48",
     "vue-router": "^4.6.5"

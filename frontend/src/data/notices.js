@@ -3,6 +3,10 @@
 export const notices = [
   {
     date: '2026.12.29',
+    text: '请求层瘦身：前端从 axios 迁到 ofetch（原生 fetch 语义），主包与离线缓存体积进一步下降，GitHub / Gitee 登录、帮点、Fork、回赞与公告功能保持不变',
+  },
+  {
+    date: '2026.12.29',
     text: '再接一层底：公开项目页、分享页、404 与徽章改由 Eta 模板自动转义渲染，JSON-LD 用 serialize-javascript 安全输出；新手引导接入 VueUse，搜索防抖改用 es-toolkit',
   },
   {
