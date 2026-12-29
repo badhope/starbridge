@@ -189,3 +189,59 @@ export interface NotificationFeed {
   pageCount: number
   data: NotificationItem[]
 }
+
+export interface CardTrendPoint {
+  date: string
+  stars: number
+  forks: number
+}
+
+/** 近 N 天站内真实 Star/Fork 新增（按北京时间自然日聚合，不伪造历史）。 */
+export interface CardTrend {
+  days: number
+  stars: number
+  forks: number
+  points: CardTrendPoint[]
+}
+
+export const CARD_REPORT_REASONS = [
+  'spam',
+  'fake_repo',
+  'wrong_owner',
+  'abuse',
+  'other',
+] as const
+
+export type CardReportReason = (typeof CARD_REPORT_REASONS)[number]
+export type CardReportStatus = 'open' | 'resolved' | 'dismissed'
+
+export interface CardReportItem {
+  id: bigint
+  type: AuthType
+  cardId: bigint
+  cardTitle: string
+  cardExists: boolean
+  cardContext: string
+  cardOwner: CardOwner
+  reporter: CardOwner
+  reason: CardReportReason
+  details: string
+  status: CardReportStatus
+  resolutionNote: string
+  createdAt: Date
+  resolvedAt: Date | null
+}
+
+export interface CardReportFeed {
+  count: number
+  counts: {
+    open: number
+    resolved: number
+    dismissed: number
+    all: number
+  }
+  page: number
+  pageSize: number
+  pageCount: number
+  data: CardReportItem[]
+}

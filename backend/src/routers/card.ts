@@ -10,6 +10,7 @@ export const getCardMiddleware = () => {
   router.get('/grouped', controller.getCardsGrouped)
   router.get('/detail', controller.getCardDetail)
   router.get('/@me', controller.getSelfCards)
+  router.get('/account', controller.getAccount)
   router.get('/activity', controller.getActivity)
   router.get('/received', controller.getReceivedActivity)
   router.get('/bookmarks', controller.getBookmarks)
@@ -28,6 +29,18 @@ export const getCardMiddleware = () => {
   router.post('/bookmark', bookmarkLimit, controller.bookmarkCard)
   router.delete('/bookmark', bookmarkLimit, controller.unbookmarkCard)
   router.get('/return-favorites', controller.getReturnFavorites)
+  const reportLimit = rateLimit({
+    name: 'card-report',
+    windowMs: 10 * 60_000,
+    max: 10,
+  })
+  router.post('/report', reportLimit, controller.reportCard)
+  router.get('/admin/reports', controller.getAdminReports)
+  router.post(
+    '/admin/reports/:id/resolve',
+    rateLimit({ name: 'admin-report-resolve', windowMs: 60_000, max: 60 }),
+    controller.resolveAdminReport,
+  )
   router.post(
     '/return-favorites/seen',
     rateLimit({ name: 'return-reminder-seen', windowMs: 10 * 60_000, max: 60 }),

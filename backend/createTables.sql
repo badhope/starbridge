@@ -77,3 +77,25 @@ CREATE TABLE IF NOT EXISTS user_notification_read (
   read_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   PRIMARY KEY (type, user_id, event_key)
 );
+
+CREATE TABLE IF NOT EXISTS card_report (
+  id BIGSERIAL PRIMARY KEY,
+  type TEXT NOT NULL CHECK (type IN ('GitHub', 'Gitee')),
+  card_id BIGINT NOT NULL,
+  reporter_id BIGINT NOT NULL,
+  card_title TEXT NOT NULL DEFAULT '',
+  reason TEXT NOT NULL CHECK (reason IN ('spam', 'fake_repo', 'wrong_owner', 'abuse', 'other')),
+  details TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'resolved', 'dismissed')),
+  resolution_note TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  resolved_at TIMESTAMPTZ,
+  resolved_by BIGINT
+);
+
+-- 同一用户对同一项目同时只能有一条待处理举报，防止重复刷举报。
+CREATE UNIQUE INDEX IF NOT EXISTS uniq_card_report_open
+  ON card_report (type, reporter_id, card_id)
+  WHERE status = 'open';
+CREATE INDEX IF NOT EXISTS idx_card_report_status ON card_report (status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_card_report_card ON card_report (type, card_id);

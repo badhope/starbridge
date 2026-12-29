@@ -43,6 +43,10 @@
               <AppIcon name="user" :size="16" />
               我的仓库
             </el-dropdown-item>
+            <el-dropdown-item v-if="isAdmin" command="admin">
+              <AppIcon name="shield" :size="16" />
+              举报治理台
+            </el-dropdown-item>
             <el-dropdown-item command="help">
               <AppIcon name="help" :size="16" />
               帮助与引导
@@ -62,7 +66,7 @@
 import bus from '@/lib/bus.js'
 import { getUserType, getUser } from '@/api/login.js'
 import Login from '@/desktop/button/login.vue'
-import { userLogout } from '@/api/api.js'
+import { userLogout, getAccountRole } from '@/api/api.js'
 import { logoutConfirm } from '@/lib/confirm.js'
 import { avatarUrl } from '@/lib/avatar.js'
 import { errorMessage } from '@/lib/msg.js'
@@ -74,6 +78,7 @@ export default {
       type: getUserType(),
       userName: getUser().name,
       userIcon: avatarUrl(getUser().avatar),
+      isAdmin: false,
     }
   },
   computed: {
@@ -83,6 +88,7 @@ export default {
   },
   mounted() {
     bus.on('afterUpdated', this.fetchData)
+    this.refreshRole()
   },
   beforeUnmount() {
     bus.off('afterUpdated', this.fetchData)
@@ -92,10 +98,24 @@ export default {
       this.type = getUserType()
       this.userName = getUser().name
       this.userIcon = avatarUrl(getUser().avatar)
+      this.refreshRole()
+    },
+    async refreshRole() {
+      const type = getUserType()
+      if (!getUser().name) {
+        this.isAdmin = false
+        return
+      }
+      const res = await getAccountRole(type)
+      if (type === getUserType()) {
+        this.isAdmin = Boolean(res.ok && res.isAdmin)
+      }
     },
     handleCommand(command) {
       if (command === 'myrepo') {
         bus.emit('updateCard', { myrepo: true })
+      } else if (command === 'admin') {
+        bus.emit('openAdminReports')
       } else if (command === 'help') {
         bus.emit('openHelp')
       } else if (command === 'logout') {

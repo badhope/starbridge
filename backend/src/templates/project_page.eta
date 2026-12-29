@@ -46,7 +46,7 @@
         </div>
         <div class="badge-row card-row">
           <span>README 数据卡</span>
-          <img src="<%= it.cardUrl %>" alt="StarBridge 星桥项目数据卡" width="420" height="196" loading="lazy">
+          <img src="<%= it.cardUrl %>" alt="StarBridge 星桥项目数据卡" width="420" height="236" loading="lazy">
         </div>
       </section>
       <% if (it.otherItems.length) { %><section class="more"><h2><%= it.ownerName %> 的其他项目</h2><ul><% for (const item of it.otherItems) { %><li><a href="<%= item.path %>"><strong><%= item.name %></strong><small><%= item.desc %></small></a></li><% } %></ul></section>

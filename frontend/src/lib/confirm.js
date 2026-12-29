@@ -41,3 +41,13 @@ export function publicConfirm(type = 'GitHub') {
     '再检查一下',
   )
 }
+
+/** 管理员确认下架项目 */
+export function removeReportedCardConfirm() {
+  return confirmAction(
+    '下架后该项目会从项目广场、详情与公开页移除，同一项目的其他待处理举报会一并结案；已经点过的 Star 不会在 GitHub 撤回。',
+    '下架项目',
+    '确认下架',
+    '再想想',
+  )
+}

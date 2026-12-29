@@ -1,7 +1,7 @@
 import type { Context } from 'koa'
 import serializeJavascript from 'serialize-javascript'
 import { repository } from '../stores'
-import type { AuthType, Card, CardOwner } from '../types'
+import type { AuthType, Card, CardOwner, CardTrend } from '../types'
 import {
   parsePublicType,
   projectPath,
@@ -88,6 +88,8 @@ const CARD_THEMES: Record<
     panel: string
     panelOpacity: string
     divider: string
+    starLine: string
+    forkLine: string
   }
 > = {
   dark: {
@@ -102,6 +104,8 @@ const CARD_THEMES: Record<
     panel: '#ffffff',
     panelOpacity: '.07',
     divider: '#f3b54a',
+    starLine: '#f3b54a',
+    forkLine: '#63d8c8',
   },
   light: {
     bg1: '#fffaf0',
@@ -115,6 +119,8 @@ const CARD_THEMES: Record<
     panel: '#ffffff',
     panelOpacity: '.74',
     divider: '#9a6a1f',
+    starLine: '#b9791e',
+    forkLine: '#257a70',
   },
 }
 
@@ -222,7 +228,48 @@ function renderProjectCardNotFound(theme: CardTheme): string {
   })
 }
 
-function renderProjectCard(card: Card, theme: CardTheme, base: string): string {
+function buildTrendChart(trend: CardTrend | undefined, colors: (typeof CARD_THEMES)[CardTheme]) {
+  const points = trend?.points || []
+  const days = trend?.days || 14
+  const stars = trend?.stars || 0
+  const forks = trend?.forks || 0
+  const maxDaily = Math.max(
+    1,
+    ...points.map((point) => Math.max(point.stars, point.forks)),
+  )
+  const chartPoints = points.map((point, index) => {
+    const x = points.length <= 1 ? 22 : 22 + (index * 376) / (points.length - 1)
+    const starY = 214 - (Math.max(0, point.stars) / maxDaily) * 22
+    const forkY = 214 - (Math.max(0, point.forks) / maxDaily) * 22
+    return {
+      x: x.toFixed(1),
+      starY: starY.toFixed(1),
+      forkY: forkY.toFixed(1),
+    }
+  })
+  return {
+    days,
+    stars,
+    forks,
+    hasData: stars + forks > 0,
+    summary:
+      stars + forks > 0
+        ? `+${stars} 帮点 · +${forks} Fork`
+        : '近 14 天暂无新增',
+    starLine: chartPoints.map((point) => `${point.x},${point.starY}`).join(' '),
+    forkLine: chartPoints.map((point) => `${point.x},${point.forkY}`).join(' '),
+    last: chartPoints[chartPoints.length - 1] || null,
+    starColor: colors.starLine,
+    forkColor: colors.forkLine,
+  }
+}
+
+function renderProjectCard(
+  card: Card,
+  theme: CardTheme,
+  base: string,
+  trend?: CardTrend,
+): string {
   const fullName = repoFullName(card.title)
   const context = String(card.context || '').trim()
   const repoDesc = String(card.repo?.description || '').trim()
@@ -250,6 +297,7 @@ function renderProjectCard(card: Card, theme: CardTheme, base: string): string {
     language: language ? truncateText(language, 14) : '',
     languageColor: LANGUAGE_COLORS[language] || colors.accent,
     siteLabel: truncateText(siteLabel, 34),
+    trend: buildTrendChart(trend, colors),
   })
 }
 
@@ -257,6 +305,7 @@ function renderProjectPage(
   card: Card,
   ownerCards: Card[],
   base: string,
+  trend?: CardTrend,
 ): string {
   const fullName = repoFullName(card.title)
   const owner = ownerOf(card)
@@ -283,6 +332,12 @@ function renderProjectPage(
       className: 'chip soft',
       text: `本站帮点 ${card.starCount} · Fork ${card.forkCount}`,
     },
+    trend
+      ? {
+          className: 'chip soft',
+          text: `近 ${trend.days} 天 +${trend.stars} 帮点 · +${trend.forks} Fork`,
+        }
+      : null,
     card.repo?.archived ? { className: 'chip soft', text: '已归档' } : null,
   ].filter((chip): chip is { className: string; text: string } => chip !== null)
 
@@ -403,11 +458,14 @@ Sitemap: ${base}/sitemap.xml
       ctx.body = renderPublicNotFoundPage()
       return
     }
-    const ownerCards = await repository.getOwnerOtherCards(type, card.userId, card.id, 6)
+    const [ownerCards, trend] = await Promise.all([
+      repository.getOwnerOtherCards(type, card.userId, card.id, 6),
+      repository.getCardTrend(type, card.id, 14),
+    ])
     ctx.status = 200
     ctx.set('Cache-Control', 'public, max-age=300')
     ctx.set('X-Robots-Tag', 'index, follow')
-    ctx.body = renderProjectPage(card, ownerCards, siteBase(ctx))
+    ctx.body = renderProjectPage(card, ownerCards, siteBase(ctx), trend)
   }
 
   async getProjectCard(ctx: Context) {
@@ -426,9 +484,10 @@ Sitemap: ${base}/sitemap.xml
       ctx.body = renderProjectCardNotFound(theme)
       return
     }
+    const trend = await repository.getCardTrend(type, card.id, 14)
     ctx.status = 200
     ctx.set('Cache-Control', 'public, max-age=120, stale-while-revalidate=60')
-    ctx.body = renderProjectCard(card, theme, siteBase(ctx))
+    ctx.body = renderProjectCard(card, theme, siteBase(ctx), trend)
   }
 
   async getBadge(ctx: Context) {

@@ -331,6 +331,13 @@ StarBridge（星桥）是一个基于 **EachStar** 改造而来的开源项目�
 - **前端入口**：新增 `NotificationCenter.vue`，桌面顶栏与移动页头加入铃铛按钮与未读角标，每 30 秒静默刷新未读数（页面不可见时不刷新）；弹窗内可切换「全部 / 未读 / 收到 Star / 收到 Fork」、单条「标为已读」、「全部已读」与加载更多；点开一条会标为已读并直接打开项目详情弹窗。帮助 FAQ、公告、`docs/BENCHMARK-LOG.md` / `BENCHMARK-MATRIX.md` 同步。
 - **验证**：后端 typecheck/build/严格未使用检查通过；冒烟脚本新增通知未登录 401、跨平台 403、计数/筛选/不泄漏 userId、单条已读、全部已读、非法/非本人 eventKey 断言并加入 `user_notification_read` 清库；前端构建通过；本地 Playwright 桌面/移动验证铃铛角标、筛选、单条/全部已读、点通知打开项目详情、无横向溢出无 pageerror（登录态接口以 Mock + CI 冒烟为准，本地无 PostgreSQL）。
 
+### 31. 趋势数据卡与站内举报治理（2026-12-30）
+
+- **README 数据卡真实趋势版**：`GET /card/:id.svg` 扩为 420×236，新增「近 14 天站内新增」折线小图，分别用琥珀色与青色折线呈现每天的帮点与 Fork 新增；数据由 `user_star` / `user_fork` 的 `created_at` 按北京时间自然日聚合（`repository.getCardTrend`，最多 30 天、默认 14 天，没有事件的日期补 0），只展示真实事件，不伪造历史。支持 `?theme=light` 亮色主题，404 仍返回占位 SVG；`GET /api/card/detail` 同步返回 `trend`（`days/stars/forks/points`），项目详情统计行展示「近 14 天 +X 帮点 · +Y Fork」，公开项目页新增趋势 chip 并引用新版数据卡；分享弹窗预览与 Markdown 自动使用新卡。
+- **举报项目**：新增 `card_report` 表（`type/card_id/reporter_id/card_title/reason/details/status/resolution_note/created_at/resolved_at/resolved_by`，`ensureSchema()` 与 `createTables.sql` 同步；同一用户对同一项目同时只允许一条 `open` 举报，由部分唯一索引兜底）。`POST /api/card/report` 需登录，校验原因白名单（`spam / fake_repo / wrong_owner / abuse / other`）、补充说明不超过 300 字、选择 `other` 时必须填写说明、禁止举报自己项目、同一项目重复待处理举报返回 409，10 次 / 10 分钟限流。项目详情底部（非作者且已登录）新增「举报这个项目」入口与 `ReportCardDialog`。
+- **管理员治理台**：`GET /api/card/account` 仅返回当前登录者昵称与 `isAdmin`（不返回 ID）；管理员账号通过 `ADMIN_ACCOUNTS` 配置（格式 `Type:username`，逗号分隔，默认 `GitHub:badhope`），`GET /api/card/@me` 同步返回 `isAdmin`。`GET /api/card/admin/reports?type=GitHub&status=open&page=1` 返回举报队列（20 条/页、`counts` 四种状态计数、项目快照 / 作者昵称 / 举报人昵称，不返回任何用户 ID），`POST /api/card/admin/reports/:id/resolve` 支持 `dismiss`（驳回）与 `remove_card`（下架项目，并把同一项目的其他待处理举报一并结案，备注 ≤200 字）；仅管理员可访问，非管理员 403 `ADMIN_ONLY`，重复处理 409。桌面账户下拉与移动账户抽屉仅对管理员显示「举报治理台」入口，`AdminReportsDialog` 支持待处理 / 已下架 / 已驳回 / 全部筛选、查看项目、填写处理备注、驳回、下架与加载更多；下架后项目从广场、详情、公开页、数据卡和 sitemap 中消失。
+- **文档与测试**：帮助 FAQ 新增举报问答、使用公约新增「举报与处理」、公告增至 30 条、`.env.example` 新增 `ADMIN_ACCOUNTS`；`docs/BENCHMARK-LOG.md` / `docs/BENCHMARK-MATRIX.md` 更新；冒烟脚本扩展趋势 14 天聚合、数据卡 420×236 / 折线 / 亮色、账号角色、举报校验、管理员队列与下架流程断言。
+
 ## 下载客户端（Android / Windows / PWA）
 
 所有安装包发布在 [GitHub Releases](https://github.com/badhope/starbridge/releases/latest)：
@@ -399,6 +406,7 @@ docker compose logs -f web # 看 Caddy 是否成功签发证书
 | `GITHUB_PROXY_URL` | 可选，GitHub 访问不稳定时经本机 HTTP CONNECT 代理访问 `github.com` / `api.github.com` |
 | `GITHUB_HTTP_TIMEOUT_MS` | 单次 GitHub 请求超时（毫秒），默认 `15000` |
 | `STAR_DAILY_LIMIT` / `STAR_PER_MINUTE_LIMIT` / `STAR_MIN_INTERVAL_MS` | Star 风控护栏：每日上限 / 每分钟频率 / 最小间隔，默认 `15` / `5` / `3000` |
+| `ADMIN_ACCOUNTS` | 站点治理管理员账号，格式 `Type:username`，逗号分隔；默认 `GitHub:badhope`，仅这些账号能看到举报治理台 |
 | `VITE_SITE_NAME` | 站点名，默认 `StarBridge` |
 | `VITE_REPO_URL` | 页脚/公告“本站已开源”链接；官方构建未设置时默认 `https://github.com/badhope/starbridge`，自托管显式留空可隐藏图标 |
 | `VITE_GITEE_ENABLED` | 是否展示 Gitee 登录入口，默认 `false`；需后端同时配置 `GITEE_*` |
@@ -485,12 +493,16 @@ npm run preview        # 本地预览构建产物（带 /api 代理）
 | POST | `/api/card/return-favorites/seen?type=GitHub` | 标记回赞提醒已读，之后新帮点才会再次弹窗 |
 | GET | `/api/card/activity?type=GitHub` | 我的互助记录：我帮点过的 Star 与我 Fork 过的仓库（最近 50 条） |
 | GET | `/api/card/received?type=GitHub` | 我收到的帮助：谁帮点 / Fork 了我的哪个仓库与时间（最近各 50 条，不泄漏 userId） |
-| GET | `/api/card/detail?type=GitHub&cardId=1` | 项目详情：完整项目信息、最近帮点 / Fork 伙伴（各最多 8 位）、同作者其他项目（最多展示最近 12 个，`ownerCardCount` 为真实总数）与当前登录者操作状态 |
+| GET | `/api/card/account?type=GitHub` | 当前登录者昵称与 `isAdmin` 治理标记（不返回任何用户 ID） |
+| GET | `/api/card/detail?type=GitHub&cardId=1` | 项目详情：完整项目信息、近 14 天帮点 / Fork 趋势 `trend`、最近帮点 / Fork 伙伴（各最多 8 位）、同作者其他项目（最多展示最近 12 个，`ownerCardCount` 为真实总数）与当前登录者操作状态 |
+| POST | `/api/card/report` | 举报项目：`{ type, cardId, reason, details? }`，原因支持 `spam/fake_repo/wrong_owner/abuse/other`；需登录、不能举报自己的项目、同一项目同时只保留一条待处理举报；10 次 / 10 分钟限流 |
+| GET | `/api/card/admin/reports?type=GitHub&status=open&page=1` | 管理员举报队列（20 条/页），`status` 支持 `open/resolved/dismissed/all`；仅管理员可见，不返回用户 ID |
+| POST | `/api/card/admin/reports/:id/resolve` | 管理员处理举报：`{ type, action: "dismiss" \| "remove_card", note? }`；下架项目时同项目其他待处理举报一并结案；仅管理员可见 |
 | POST | `/api/card` | 发布 / 修改卡片（`cardId` 存在即修改），只需要 `title` 与选填 `context`，需要登录 |
 | GET | `/s/:id?type=GitHub` | 项目分享预览页：输出项目级 OG / Twitter 元信息并跳转站内 `/#/?card=id`；失效链接返回品牌 404 页 |
 | GET | `/p/:owner/:repo?type=GitHub` | 可被抓取的项目公开页：服务端直出标题、简介、Canonical、OG、JSON-LD、同作者项目、贡献入口、README 徽章/数据卡与帮点入口；未收录返回 404 |
 | GET | `/badge/:id.svg?type=GitHub` | 动态 SVG README 徽章，显示本站帮点数并可点击跳转项目公开页 |
-| GET | `/card/:id.svg?type=GitHub&theme=light\|dark` | README 项目数据卡 SVG：仓库、简介、语言、本站帮点 / Fork 与平台 Star / Fork；支持 `theme=light` 亮色，404 返回占位 SVG |
+| GET | `/card/:id.svg?type=GitHub&theme=light\|dark` | README 项目数据卡 SVG（420×236）：仓库、简介、语言、本站帮点 / Fork、平台 Star / Fork 与近 14 天真实帮点 / Fork 趋势折线；支持 `theme=light` 亮色，404 返回占位 SVG |
 | GET | `/robots.txt` | 允许抓取公开页、屏蔽 `/api/` 与 `/oauth/`，声明 sitemap 地址 |
 | GET | `/sitemap.xml` | 动态站点地图：首页与所有已发布项目的 `/p/:owner/:repo` 公开页 |
 | GET | `/api/avatar?src=<url>` | 头像代理：只允许官方头像域名的 HTTPS 图片，带回退与内存缓存 |

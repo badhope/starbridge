@@ -113,7 +113,7 @@ async function api(method, path, options = {}) {
 async function main() {
   console.log(`StarBridge smoke test -> ${BASE_URL}`)
 
-  await pool.query('TRUNCATE user_notification_read, user_bookmark, user_fork, user_star, cards, users RESTART IDENTITY')
+  await pool.query('TRUNCATE card_report, user_notification_read, user_bookmark, user_fork, user_star, cards, users RESTART IDENTITY')
 
   // ---------- 数据库结构 ----------
   const userColumns = await tableColumns('users')
@@ -1184,10 +1184,12 @@ async function main() {
   assert.match(res.headers.get('content-type') || '', /image\/svg\+xml/)
   assert.match(res.headers.get('cache-control') || '', /max-age=120/)
   assert.match(res.headers.get('x-robots-tag') || '', /noindex/)
-  assert.match(res.text, /<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="420" height="196"/)
+  assert.match(res.text, /<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="420" height="236"/)
   assert.match(res.text, /octocat\/bob-demo/)
   assert.match(res.text, /本站帮点/)
   assert.match(res.text, /平台 Star/)
+  assert.match(res.text, /近 14 天站内新增/)
+  assert.match(res.text, /polyline/)
   res = await api('GET', '/card/2.svg?theme=light')
   assert.equal(res.status, 200)
   assert.match(res.text, /#fffaf0/)
@@ -1232,6 +1234,192 @@ async function main() {
   assert.equal(res.json.code, 'RATE_LIMITED')
   assert.equal(res.headers.get('retry-after') !== null, true)
   ok('写接口超过频率阈值后返回 429 与 Retry-After')
+
+  // ---------- 数据卡近 14 天真实趋势 + 举报与管理员治理 ----------
+  await pool.query(
+    `INSERT INTO users (id, type, name, avatar, created_at, updated_at)
+     VALUES (1007, 'GitHub', 'badhope', 'https://example.com/admin.png', NOW(), NOW())
+     ON CONFLICT (type, id) DO NOTHING`,
+  )
+  const admin = sessionCookie('GitHub', 1007, 'badhope', 'admin-fake-token')
+
+  res = await api('GET', '/api/card/account')
+  assert.equal(res.status, 401)
+  res = await api('GET', '/api/card/account', { cookie: alice })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.isAdmin, false)
+  assert.equal(res.json.name, 'alice')
+  res = await api('GET', '/api/card/account', { cookie: admin })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.isAdmin, true)
+  assert.equal(res.json.name, 'badhope')
+  assert.equal('id' in res.json, false)
+  res = await api('GET', '/api/card/@me?type=GitHub&start=0', { cookie: admin })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.isAdmin, true)
+  ok('账号角色接口只返回昵称与管理员标记，不泄漏用户 ID')
+
+  res = await api('POST', '/api/card', {
+    cookie: bob,
+    body: {
+      type: 'GitHub',
+      title: 'https://github.com/bob/moderation-demo',
+      context: '用于验证趋势统计与举报治理的临时项目。',
+    },
+  })
+  assert.equal(res.status, 201)
+  const moderationCardId = res.json.id
+
+  // 写入两条真实事件：2 天前 1 次帮点、1 天前 1 次 Fork
+  await pool.query(
+    `INSERT INTO user_star (type, user_id, card_id, card_title, author_id, created_at)
+     VALUES ('GitHub', 1001, $1, 'https://github.com/bob/moderation-demo', 1002, NOW() - INTERVAL '2 days')`,
+    [String(moderationCardId)],
+  )
+  await pool.query(
+    `INSERT INTO user_fork (type, user_id, card_id, card_title, author_id, created_at)
+     VALUES ('GitHub', 1003, $1, 'https://github.com/bob/moderation-demo', 1002, NOW() - INTERVAL '1 day')`,
+    [String(moderationCardId)],
+  )
+  res = await api('GET', `/api/card/detail?type=GitHub&cardId=${moderationCardId}`, {
+    cookie: bob,
+  })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.trend.days, 14)
+  assert.equal(res.json.trend.stars, 1)
+  assert.equal(res.json.trend.forks, 1)
+  assert.equal(res.json.trend.points.length, 14)
+  assert.equal(res.json.trend.points.some((point) => point.stars === 1), true)
+  assert.equal(res.json.trend.points.some((point) => point.forks === 1), true)
+  ok('项目详情返回近 14 天真实帮点/Fork 趋势（无事件日期补 0）')
+
+  res = await api('GET', `/card/${moderationCardId}.svg`)
+  assert.equal(res.status, 200)
+  assert.match(res.text, /height="236"/)
+  assert.match(res.text, /近 14 天站内新增/)
+  assert.match(res.text, /\+1 帮点 · \+1 Fork/)
+  assert.match(res.text, /<polyline /)
+  res = await api('GET', `/card/${moderationCardId}.svg?theme=light`)
+  assert.equal(res.status, 200)
+  assert.match(res.text, /#b9791e/)
+  assert.match(res.text, /#257a70/)
+  ok('README 数据卡展示真实 14 天趋势折线、亮暗主题与新增汇总')
+
+  res = await api('POST', '/api/card/report', { body: { type: 'GitHub', cardId: moderationCardId, reason: 'spam' } })
+  assert.equal(res.status, 401)
+  res = await api('POST', '/api/card/report', {
+    cookie: alice,
+    body: { type: 'GitHub', cardId: moderationCardId, reason: 'bogus' },
+  })
+  assert.equal(res.status, 400)
+  assert.equal(res.json.code, 'INVALID_REPORT_REASON')
+  res = await api('POST', '/api/card/report', {
+    cookie: alice,
+    body: { type: 'GitHub', cardId: moderationCardId, reason: 'other' },
+  })
+  assert.equal(res.status, 400)
+  assert.equal(res.json.code, 'REPORT_DETAIL_REQUIRED')
+  res = await api('POST', '/api/card/report', {
+    cookie: alice,
+    body: { type: 'GitHub', cardId: moderationCardId, reason: 'spam', details: 'x'.repeat(301) },
+  })
+  assert.equal(res.status, 400)
+  assert.equal(res.json.code, 'REPORT_DETAILS_TOO_LONG')
+  res = await api('POST', '/api/card/report', {
+    cookie: bob,
+    body: { type: 'GitHub', cardId: moderationCardId, reason: 'spam', details: '自己的项目' },
+  })
+  assert.equal(res.status, 400)
+  assert.equal(res.json.code, 'CANNOT_REPORT_OWN_CARD')
+  res = await api('POST', '/api/card/report', {
+    cookie: alice,
+    body: { type: 'GitHub', cardId: moderationCardId, reason: 'spam', details: '看起来像刷屏推广' },
+  })
+  assert.equal(res.status, 201)
+  const firstReportId = res.json.reportId
+  assert.ok(firstReportId)
+  res = await api('POST', '/api/card/report', {
+    cookie: alice,
+    body: { type: 'GitHub', cardId: moderationCardId, reason: 'spam', details: '重复举报' },
+  })
+  assert.equal(res.status, 409)
+  assert.equal(res.json.code, 'ALREADY_REPORTED')
+  res = await api('POST', '/api/card/report', {
+    cookie: carol,
+    body: { type: 'GitHub', cardId: moderationCardId, reason: 'other', details: '疑似重复发布' },
+  })
+  assert.equal(res.status, 201)
+  const secondReportId = res.json.reportId
+  ok('举报接口校验原因/说明/自举报/重复举报，并支持多名用户分别提交')
+
+  res = await api('GET', '/api/card/admin/reports?type=GitHub&status=open')
+  assert.equal(res.status, 401)
+  res = await api('GET', '/api/card/admin/reports?type=GitHub&status=open', { cookie: alice })
+  assert.equal(res.status, 403)
+  assert.equal(res.json.code, 'ADMIN_ONLY')
+  res = await api('POST', `/api/card/admin/reports/${firstReportId}/resolve`, {
+    cookie: alice,
+    body: { type: 'GitHub', action: 'dismiss' },
+  })
+  assert.equal(res.status, 403)
+  assert.equal(res.json.code, 'ADMIN_ONLY')
+  res = await api('GET', '/api/card/admin/reports?type=GitHub&status=open', { cookie: admin })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.count, 2)
+  assert.deepEqual(res.json.counts, { open: 2, resolved: 0, dismissed: 0, all: 2 })
+  assert.equal(res.json.data.length, 2)
+  const openReport = res.json.data.find((item) => item.id === firstReportId)
+  assert.ok(openReport)
+  assert.equal(openReport.reason, 'spam')
+  assert.equal(openReport.reporter.name, 'alice')
+  assert.equal(openReport.cardOwner.name, 'bob')
+  assert.match(openReport.cardTitle, /bob\/moderation-demo/)
+  assert.equal('reporterId' in openReport, false)
+  assert.equal('userId' in openReport, false)
+  assert.equal('resolvedBy' in openReport, false)
+  ok('只有管理员能读取举报队列，列表含快照与作者/举报人昵称且不泄漏用户 ID')
+
+  res = await api('POST', `/api/card/admin/reports/${firstReportId}/resolve`, {
+    cookie: admin,
+    body: { type: 'GitHub', action: 'bogus' },
+  })
+  assert.equal(res.status, 400)
+  assert.equal(res.json.code, 'INVALID_ADMIN_ACTION')
+  res = await api('POST', `/api/card/admin/reports/${firstReportId}/resolve`, {
+    cookie: admin,
+    body: { type: 'GitHub', action: 'dismiss', note: '已核实，是正常项目' },
+  })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.status, 'dismissed')
+  assert.equal(res.json.cardRemoved, false)
+  res = await api('POST', `/api/card/admin/reports/${firstReportId}/resolve`, {
+    cookie: admin,
+    body: { type: 'GitHub', action: 'dismiss' },
+  })
+  assert.equal(res.status, 409)
+  assert.equal(res.json.code, 'REPORT_ALREADY_HANDLED')
+  ok('管理员可驳回举报并填写备注，重复处理返回 409')
+
+  res = await api('POST', `/api/card/admin/reports/${secondReportId}/resolve`, {
+    cookie: admin,
+    body: { type: 'GitHub', action: 'remove_card', note: '测试下架违规项目' },
+  })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.status, 'resolved')
+  assert.equal(res.json.cardRemoved, true)
+  res = await api('GET', `/api/card/detail?type=GitHub&cardId=${moderationCardId}`)
+  assert.equal(res.status, 404)
+  assert.equal(res.json.code, 'CARD_NOT_FOUND')
+  res = await api('GET', '/api/card/admin/reports?type=GitHub&status=all', { cookie: admin })
+  assert.equal(res.status, 200)
+  assert.deepEqual(res.json.counts, { open: 0, resolved: 1, dismissed: 1, all: 2 })
+  const resolvedReport = res.json.data.find((item) => item.id === secondReportId)
+  assert.equal(resolvedReport.status, 'resolved')
+  assert.equal(resolvedReport.cardExists, false)
+  assert.equal(resolvedReport.resolutionNote, '测试下架违规项目')
+  res = await api('GET', `/card/${moderationCardId}.svg`)
+  assert.equal(res.status, 404)
+  ok('管理员下架项目后卡片详情与数据卡下线，举报快照与计数保留')
 
   res = await api('POST', '/oauth/github/logout', { cookie: alice })
   assert.equal(res.status, 200)

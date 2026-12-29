@@ -94,7 +94,7 @@
       <div v-if="meta.cardMarkdown" class="share-field">
         <span class="share-field-label">
           README 数据卡
-          <small class="share-field-note">带本站帮点、Fork 与平台统计；链接末尾加 ?theme=light 可换亮色</small>
+          <small class="share-field-note">带本站帮点、Fork、近 14 天真实趋势与平台统计；链接末尾加 ?theme=light 可换亮色</small>
         </span>
         <span class="share-badge-preview share-card-preview">
           <img
@@ -102,7 +102,7 @@
             :src="meta.cardUrl"
             :alt="`${meta.name} 的 StarBridge 星桥数据卡`"
             width="420"
-            height="196"
+            height="236"
             loading="lazy"
             @error="cardBroken = true"
           />

@@ -114,6 +114,12 @@
               <AppIcon name="fork" :size="12" />
               本站 Fork <strong>{{ Number(card.forkCount) || 0 }}</strong>
             </span>
+            <span v-if="trend" class="detail-chip trend-stat">
+              <AppIcon name="sparkles" :size="12" />
+              近 {{ trend.days }} 天 <strong>+{{ trend.stars }}</strong> 帮点
+              <span class="detail-meta-sep">·</span>
+              <strong>+{{ trend.forks }}</strong> Fork
+            </span>
             <span v-if="updatedLabel" class="detail-chip time">
               <AppIcon name="clock" :size="13" />
               {{ updatedLabel }}
@@ -237,6 +243,17 @@
         </section>
         <p v-if="card.isOwner" class="detail-owner-tip">
           这是你发布的项目：把链接分享给朋友，他们登录后就能帮你点 Star 或 Fork。
+        </p>
+        <p v-else-if="loggedIn" class="detail-report-row">
+          <span v-if="isReported" class="detail-reported">
+            <AppIcon name="check" :size="12" />
+            已举报，等待管理员核实
+          </span>
+          <button v-else class="detail-report-link" type="button" @click="openReport">
+            <AppIcon name="flag" :size="12" />
+            举报这个项目
+          </button>
+          <span>发现垃圾推广、虚假仓库或冒用他人项目时告诉我们，管理员会人工核实。</span>
         </p>
 
         <section v-if="contributionLinks" class="detail-contrib" aria-label="顺手参与开源">
@@ -380,6 +397,7 @@
       </template>
     </div>
   </el-dialog>
+  <ReportCardDialog ref="reportDialog" @reported="handleReported" />
 </template>
 
 <script>
@@ -391,11 +409,13 @@ import RepoForkButton from '@/components/actions/RepoForkButton.vue'
 import RepoEditButton from '@/components/actions/RepoEditButton.vue'
 import RepoDeleteButton from '@/components/actions/RepoDeleteButton.vue'
 import RepoBookmarkButton from '@/components/actions/RepoBookmarkButton.vue'
+import ReportCardDialog from '@/components/ReportCardDialog.vue'
 import { getSharedCard } from '@/api/api'
 import { goLogin, isLogin, getUserType } from '@/api/login'
 import { getRepoFullName } from '@/lib/share.js'
 import { getContributionLinks } from '@/lib/contrib.js'
 import { getPastTimeString } from '@/utils/time'
+import { reportSubmittedMessage } from '@/lib/msg'
 import { avatarUrl } from '@/lib/avatar.js'
 
 export default {
@@ -408,6 +428,7 @@ export default {
     RepoEditButton,
     RepoDeleteButton,
     RepoBookmarkButton,
+    ReportCardDialog,
   },
   props: {
     variant: {
@@ -429,6 +450,7 @@ export default {
       forkCooldown: false,
       ownerAvatarBroken: false,
       brokenAvatars: {},
+      reportedKeys: [],
     }
   },
   computed: {
@@ -486,6 +508,19 @@ export default {
       }
       return ''
     },
+    isReported() {
+      if (!this.card) return false
+      return this.reportedKeys.includes(`${this.card.type}:${this.card.id}`)
+    },
+    trend() {
+      const raw = this.card?.trend
+      if (!raw || !Array.isArray(raw.points)) return null
+      return {
+        days: Number(raw.days) || 14,
+        stars: Number(raw.stars) || 0,
+        forks: Number(raw.forks) || 0,
+      }
+    },
     starHelpers() {
       const list = this.card?.starHelpers
       return Array.isArray(list) ? list : []
@@ -538,6 +573,18 @@ export default {
   },
   methods: {
     getPastTimeString,
+    openReport() {
+      if (!this.card) return
+      this.$refs.reportDialog?.open(this.card)
+    },
+    handleReported(payload) {
+      const card = payload?.card || this.card
+      if (card) {
+        const key = `${card.type}:${card.id}`
+        if (!this.reportedKeys.includes(key)) this.reportedKeys = [...this.reportedKeys, key]
+      }
+      reportSubmittedMessage()
+    },
     open(cardId, type) {
       const safeType = type || getUserType() || 'GitHub'
       this.visible = true
@@ -1551,4 +1598,48 @@ export default {
     display: none;
   }
 }
+.detail-chip.trend-stat .app-icon {
+  color: var(--sb-gold, #b98a3d);
+}
+
+.detail-report-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 10px 0 0;
+  color: var(--sb-faint);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+.detail-report-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--sb-muted);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: rgba(120, 110, 96, 0.35);
+  text-underline-offset: 3px;
+}
+
+.detail-report-link:hover {
+  color: #b44536;
+}
+
+.detail-reported {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #3b6c56;
+  font-weight: 650;
+}
+
 </style>

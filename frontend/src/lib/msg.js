@@ -96,3 +96,13 @@ export function editMessage() {
 export function publicMessage() {
   show('仓库已发布，等大家来帮你点 Star。')
 }
+/**
+ * 举报提交成功 / 管理员处理完成
+ */
+export function reportSubmittedMessage() {
+  show('举报已提交，管理员会尽快核实。感谢你一起维护广场质量。')
+}
+
+export function adminReportDoneMessage(text = '已处理完成。') {
+  show(text)
+}

@@ -9,6 +9,11 @@ import type {
   CardHelpers,
   CardOwner,
   GroupedCardsPage,
+  CardReportFeed,
+  CardReportItem,
+  CardReportReason,
+  CardReportStatus,
+  CardTrend,
   NotificationFeed,
   NotificationFilter,
   NotificationItem,
@@ -401,6 +406,27 @@ export class RepositoryPostgres {
         read_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         PRIMARY KEY (type, user_id, event_key)
       );
+      CREATE TABLE IF NOT EXISTS card_report (
+        id BIGSERIAL PRIMARY KEY,
+        type TEXT NOT NULL CHECK (type IN ('GitHub', 'Gitee')),
+        card_id BIGINT NOT NULL,
+        reporter_id BIGINT NOT NULL,
+        card_title TEXT NOT NULL DEFAULT '',
+        reason TEXT NOT NULL CHECK (reason IN ('spam', 'fake_repo', 'wrong_owner', 'abuse', 'other')),
+        details TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'resolved', 'dismissed')),
+        resolution_note TEXT NOT NULL DEFAULT '',
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        resolved_at TIMESTAMPTZ,
+        resolved_by BIGINT
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS uniq_card_report_open
+        ON card_report (type, reporter_id, card_id)
+        WHERE status = 'open';
+      CREATE INDEX IF NOT EXISTS idx_card_report_status
+        ON card_report (status, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_card_report_card
+        ON card_report (type, card_id);
     `)
   }
 
@@ -1232,6 +1258,215 @@ export class RepositoryPostgres {
     )
     const seenAt = result.rows[0]?.notifications_seen_at as Date | string | undefined
     return seenAt ? new Date(seenAt) : new Date()
+  }
+
+  /**
+   * 近 N 天（默认 14）站内真实 Star/Fork 新增趋势，按北京时间自然日聚合。
+   * 只统计现存卡片收到的真实事件；没有新增的日期补 0，避免曲线从半空开始。
+   */
+  async getCardTrend(
+    type: AuthType,
+    cardId: bigint,
+    days = 14,
+  ): Promise<CardTrend> {
+    const safeDays = Math.min(30, Math.max(1, Math.floor(days) || 14))
+    const result = await this.pool.query(
+      `WITH bounds AS (
+         SELECT ((NOW() AT TIME ZONE 'Asia/Shanghai')::date - ($3::int - 1)) AS start_day,
+                (NOW() AT TIME ZONE 'Asia/Shanghai')::date AS end_day
+       ),
+       days AS (
+         SELECT generate_series(start_day, end_day, INTERVAL '1 day')::date AS day
+         FROM bounds
+       ),
+       stars AS (
+         SELECT ((created_at AT TIME ZONE 'Asia/Shanghai')::date) AS day, COUNT(*)::int AS count
+         FROM user_star, bounds
+         WHERE type = $1 AND card_id = $2
+           AND (created_at AT TIME ZONE 'Asia/Shanghai')::date BETWEEN start_day AND end_day
+         GROUP BY 1
+       ),
+       forks AS (
+         SELECT ((created_at AT TIME ZONE 'Asia/Shanghai')::date) AS day, COUNT(*)::int AS count
+         FROM user_fork, bounds
+         WHERE type = $1 AND card_id = $2
+           AND (created_at AT TIME ZONE 'Asia/Shanghai')::date BETWEEN start_day AND end_day
+         GROUP BY 1
+       )
+       SELECT to_char(days.day, 'YYYY-MM-DD') AS day,
+              COALESCE(stars.count, 0)::int AS stars,
+              COALESCE(forks.count, 0)::int AS forks
+       FROM days
+       LEFT JOIN stars ON stars.day = days.day
+       LEFT JOIN forks ON forks.day = days.day
+       ORDER BY days.day ASC`,
+      [type, cardId.toString(), safeDays],
+    )
+    const points = result.rows.map((row) => ({
+      date: String((row as { day: string }).day),
+      stars: Number((row as { stars: number | string }).stars) || 0,
+      forks: Number((row as { forks: number | string }).forks) || 0,
+    }))
+    return {
+      days: safeDays,
+      stars: points.reduce((sum, point) => sum + point.stars, 0),
+      forks: points.reduce((sum, point) => sum + point.forks, 0),
+      points,
+    }
+  }
+
+  async createCardReport(
+    type: AuthType,
+    reporterId: bigint,
+    cardId: bigint,
+    cardTitle: string,
+    reason: CardReportReason,
+    details: string,
+  ): Promise<bigint> {
+    try {
+      const result = await this.pool.query(
+        `INSERT INTO card_report (type, card_id, reporter_id, card_title, reason, details)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         RETURNING id`,
+        [type, cardId.toString(), reporterId.toString(), cardTitle, reason, details],
+      )
+      return BigInt((result.rows[0] as { id: string | number }).id)
+    } catch (err) {
+      if ((err as { code?: string }).code === '23505') {
+        throw conflict('ALREADY_REPORTED', '你已经举报过这个项目了，管理员会一并核实处理。')
+      }
+      throw err
+    }
+  }
+
+  async getCardReports(
+    type: AuthType,
+    status: CardReportStatus | 'all',
+    page = 1,
+  ): Promise<CardReportFeed> {
+    const safePage = Math.max(1, Math.floor(page) || 1)
+    const pageSize = 20
+    const offset = (safePage - 1) * pageSize
+    const [countsResult, listResult] = await Promise.all([
+      this.pool.query(
+        `SELECT COUNT(*)::int AS all_count,
+           COUNT(*) FILTER (WHERE status = 'open')::int AS open_count,
+           COUNT(*) FILTER (WHERE status = 'resolved')::int AS resolved_count,
+           COUNT(*) FILTER (WHERE status = 'dismissed')::int AS dismissed_count
+         FROM card_report
+         WHERE type = $1`,
+        [type],
+      ),
+      this.pool.query(
+        `SELECT r.id, r.type, r.card_id, r.card_title, r.reason, r.details,
+           r.status, r.resolution_note, r.created_at, r.resolved_at,
+           COALESCE(c.context, '') AS card_context,
+           COALESCE(owner.name, '') AS owner_name,
+           COALESCE(owner.avatar, '') AS owner_avatar,
+           COALESCE(reporter.name, '匿名用户') AS reporter_name,
+           COALESCE(reporter.avatar, '') AS reporter_avatar,
+           (c.id IS NOT NULL) AS card_exists
+         FROM card_report r
+         LEFT JOIN cards c ON c.type = r.type AND c.id = r.card_id
+         LEFT JOIN users owner ON owner.type = r.type AND owner.id = c.user_id
+         LEFT JOIN users reporter ON reporter.type = r.type AND reporter.id = r.reporter_id
+         WHERE r.type = $1 AND ($2::text = 'all' OR r.status = $2::text)
+         ORDER BY r.created_at DESC, r.id DESC
+         LIMIT $3 OFFSET $4`,
+        [type, status, pageSize, offset],
+      ),
+    ])
+    const countRow = countsResult.rows[0] as Record<string, number | string | null> | undefined
+    const counts = {
+      open: Number(countRow?.open_count ?? 0),
+      resolved: Number(countRow?.resolved_count ?? 0),
+      dismissed: Number(countRow?.dismissed_count ?? 0),
+      all: Number(countRow?.all_count ?? 0),
+    }
+    const count =
+      status === 'all'
+        ? counts.all
+        : status === 'open'
+          ? counts.open
+          : status === 'resolved'
+            ? counts.resolved
+            : counts.dismissed
+    const data = listResult.rows.map((raw) => {
+      const row = raw as Record<string, unknown>
+      const title = String(row.card_title || '')
+      const ownerName =
+        String(row.owner_name || '').trim() ||
+        (title.match(/(?:github\.com|gitee\.com)\/([^/]+)\//i)?.[1] ?? '') ||
+        '未知作者'
+      return {
+        id: BigInt(String(row.id)),
+        type: row.type as AuthType,
+        cardId: BigInt(String(row.card_id)),
+        cardTitle: title,
+        cardExists: Boolean(row.card_exists),
+        cardContext: String(row.card_context || ''),
+        cardOwner: { name: ownerName, avatar: String(row.owner_avatar || '') },
+        reporter: {
+          name: String(row.reporter_name || '匿名用户'),
+          avatar: String(row.reporter_avatar || ''),
+        },
+        reason: row.reason as CardReportReason,
+        details: String(row.details || ''),
+        status: row.status as CardReportStatus,
+        resolutionNote: String(row.resolution_note || ''),
+        createdAt: new Date(row.created_at as string),
+        resolvedAt: row.resolved_at ? new Date(row.resolved_at as string) : null,
+      } satisfies CardReportItem
+    })
+    return {
+      count,
+      counts,
+      page: safePage,
+      pageSize,
+      pageCount: Math.ceil(count / pageSize),
+      data,
+    }
+  }
+
+  async resolveCardReport(
+    type: AuthType,
+    adminId: bigint,
+    reportId: bigint,
+    action: 'dismiss' | 'remove_card',
+    note: string,
+  ): Promise<{ status: 'resolved' | 'dismissed'; cardRemoved: boolean }> {
+    return this.withTransaction(async (client) => {
+      const found = await client.query(
+        'SELECT * FROM card_report WHERE id = $1 AND type = $2 FOR UPDATE',
+        [reportId.toString(), type],
+      )
+      if (!found.rows[0]) throw notFound('REPORT_NOT_FOUND', '举报记录不存在')
+      const report = found.rows[0] as { id: string; card_id: string; status: string }
+      if (report.status !== 'open') {
+        throw conflict('REPORT_ALREADY_HANDLED', '这条举报已经处理过了。')
+      }
+      if (action === 'remove_card') {
+        const deleted = await client.query(
+          'DELETE FROM cards WHERE id = $1 AND type = $2 RETURNING id',
+          [report.card_id, type],
+        )
+        const cardRemoved = (deleted.rowCount ?? 0) > 0
+        await client.query(
+          `UPDATE card_report
+           SET status = 'resolved', resolution_note = $3, resolved_at = NOW(), resolved_by = $4
+           WHERE type = $1 AND card_id = $2 AND status = 'open'`,
+          [type, report.card_id, note || '项目已下架', adminId.toString()],
+        )
+        return { status: 'resolved', cardRemoved }
+      }
+      await client.query(
+        `UPDATE card_report
+         SET status = 'dismissed', resolution_note = $3, resolved_at = NOW(), resolved_by = $4
+         WHERE id = $1 AND type = $2`,
+        [reportId.toString(), type, note || '已核实，未发现违规', adminId.toString()],
+      )
+      return { status: 'dismissed', cardRemoved: false }
+    })
   }
 
   async getUserBookmarkedCardIds(

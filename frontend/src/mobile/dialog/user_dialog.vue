@@ -77,6 +77,11 @@
           <span class="drawer-link-text">我的仓库</span>
           <AppIcon name="chevron-right" :size="16" class="drawer-chevron" />
         </button>
+        <button v-if="isAdmin" class="drawer-link" type="button" @click="openAdminReports">
+          <span class="drawer-link-icon"><AppIcon name="shield" :size="18" /></span>
+          <span class="drawer-link-text">举报治理台</span>
+          <AppIcon name="chevron-right" :size="16" class="drawer-chevron" />
+        </button>
         <button class="drawer-link" type="button" @click="openHelp">
           <span class="drawer-link-icon"><AppIcon name="help" :size="18" /></span>
           <span class="drawer-link-text">使用帮助与引导</span>
@@ -140,7 +145,7 @@ import BrandMark from '@/components/BrandMark.vue'
 import ShareDialog from '@/components/ShareDialog.vue'
 import PublicDialog from '@/components/RepoPublishDialog.vue'
 import { getUserType, getUser, isLogin } from '@/api/login.js'
-import { userLogout } from '@/api/api'
+import { userLogout, getAccountRole } from '@/api/api'
 import { logoutConfirm } from '@/lib/confirm.js'
 import { siteConfig } from '@/config.js'
 import { pwaInstallState, promptPwaInstall } from '@/lib/pwa.js'
@@ -163,6 +168,7 @@ export default {
       userName: getUser().name,
       userIcon: avatarUrl(getUser().avatar),
       repoUrl: siteConfig.repoUrl,
+      isAdmin: false,
     }
   },
   computed: {
@@ -184,6 +190,18 @@ export default {
   methods: {
     open() {
       this.dialogVisible = true
+      this.loadRole()
+    },
+    async loadRole() {
+      const type = getUserType()
+      if (!isLogin(type)) {
+        this.isAdmin = false
+        return
+      }
+      const res = await getAccountRole(type)
+      if (type === getUserType()) {
+        this.isAdmin = Boolean(res.ok && res.isAdmin)
+      }
     },
     fetchData() {
       this.type = getUserType()
@@ -202,6 +220,10 @@ export default {
     handleMyRepo() {
       bus.emit('updateCard', { myrepo: true })
       this.dialogVisible = false
+    },
+    openAdminReports() {
+      this.dialogVisible = false
+      bus.emit('openAdminReports')
     },
     openHelp() {
       this.dialogVisible = false

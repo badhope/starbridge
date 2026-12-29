@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="420" height="<%= it.notFound ? 96 : 196 %>" viewBox="0 0 420 <%= it.notFound ? 96 : 196 %>" role="img" aria-labelledby="sb-card-title sb-card-desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="<%= it.notFound ? 96 : 236 %>" viewBox="0 0 420 <%= it.notFound ? 96 : 236 %>" role="img" aria-labelledby="sb-card-title sb-card-desc">
   <title id="sb-card-title"><%= it.title %></title>
   <desc id="sb-card-desc"><%= it.description %></desc>
   <defs>
@@ -7,7 +7,7 @@
       <stop offset="1" stop-color="<%= it.colors.bg2 %>"/>
     </linearGradient>
   </defs>
-  <rect x=".75" y=".75" width="418.5" height="<%= it.notFound ? 94.5 : 194.5 %>" rx="14" fill="url(#sb-card-bg)" stroke="<%= it.colors.stroke %>" stroke-opacity="<%= it.colors.strokeOpacity %>"/>
+  <rect x=".75" y=".75" width="418.5" height="<%= it.notFound ? 94.5 : 234.5 %>" rx="14" fill="url(#sb-card-bg)" stroke="<%= it.colors.stroke %>" stroke-opacity="<%= it.colors.strokeOpacity %>"/>
   <% if (it.notFound) { %>
     <path d="M24 29 26 37 34 39 26 41 24 49 22 41 14 39 22 37Z" fill="<%= it.colors.accent %>"/>
     <text x="42" y="44" fill="<%= it.colors.title %>" font-family="Songti SC, STSong, Noto Serif SC, Georgia, serif" font-size="15" font-weight="700">StarBridge 星桥</text>
@@ -29,12 +29,24 @@
     <text x="<%= 22 + index * 98 %>" y="159" fill="<%= it.colors.muted %>" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Microsoft YaHei, sans-serif" font-size="10"><%= stat.label %></text>
     <% }) %>
 
-    <% if (it.language) { %>
-    <circle cx="27" cy="180" r="4" fill="<%= it.languageColor %>"/>
-    <text x="38" y="184" fill="<%= it.colors.muted %>" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Microsoft YaHei, sans-serif" font-size="10"><%= it.language %></text>
-    <% } else { %>
-    <text x="22" y="184" fill="<%= it.colors.muted %>" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Microsoft YaHei, sans-serif" font-size="10">来星桥，递一个认真做的项目</text>
+    <line x1="22" y1="168" x2="398" y2="168" stroke="<%= it.colors.divider %>" stroke-opacity=".15"/>
+    <text x="22" y="184" fill="<%= it.colors.muted %>" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Microsoft YaHei, sans-serif" font-size="10">近 <%= it.trend.days %> 天站内新增</text>
+    <text x="398" y="184" fill="<%= it.colors.muted %>" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Microsoft YaHei, sans-serif" font-size="10" text-anchor="end"><%= it.trend.summary %></text>
+    <path d="M22 214 H398" stroke="<%= it.colors.muted %>" stroke-opacity=".16" stroke-width="1"/>
+    <% if (it.trend.hasData) { %>
+    <polyline points="<%= it.trend.starLine %>" fill="none" stroke="<%= it.trend.starColor %>" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    <polyline points="<%= it.trend.forkLine %>" fill="none" stroke="<%= it.trend.forkColor %>" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    <% if (it.trend.last) { %>
+    <circle cx="<%= it.trend.last.x %>" cy="<%= it.trend.last.starY %>" r="2.2" fill="<%= it.trend.starColor %>"/>
+    <circle cx="<%= it.trend.last.x %>" cy="<%= it.trend.last.forkY %>" r="2.2" fill="<%= it.trend.forkColor %>"/>
     <% } %>
-    <text x="398" y="184" fill="<%= it.colors.muted %>" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Microsoft YaHei, sans-serif" font-size="10" text-anchor="end"><%= it.siteLabel %></text>
+    <% } %>
+    <% if (it.language) { %>
+    <circle cx="27" cy="225" r="4" fill="<%= it.languageColor %>"/>
+    <text x="38" y="229" fill="<%= it.colors.muted %>" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Microsoft YaHei, sans-serif" font-size="10"><%= it.language %></text>
+    <% } else { %>
+    <text x="22" y="229" fill="<%= it.colors.muted %>" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Microsoft YaHei, sans-serif" font-size="10">来星桥，递一个认真做的项目</text>
+    <% } %>
+    <text x="398" y="229" fill="<%= it.colors.muted %>" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Microsoft YaHei, sans-serif" font-size="10" text-anchor="end"><%= it.siteLabel %></text>
   <% } %>
 </svg>

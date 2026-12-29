@@ -66,6 +66,12 @@
 - 前端 `NotificationCenter.vue`：桌面/移动铃铛按钮 + 未读角标、30 秒静默刷新（仅页面可见时）、筛选 tabs、单条/全部已读、加载更多，点开通知标已读并打开项目详情；帮助/公告/README/矩阵同步。
 - 仍留 P2：举报/审核后台、信任等级（Discourse 的治理重型模块）；Forem/Discourse 的多类型聚合通知（当前 StarBridge 事件类型只有 Star/Fork，已按类型筛选与计数，不强行造新事件）。
 
+### Wave 2–4 继续补齐：真实趋势数据卡与站内举报治理
+
+- **star-history 趋势图落地**：`repository.getCardTrend(type, cardId, 14)` 直接由 `user_star`/`user_fork` 的 `created_at` 按北京时间自然日聚合最近 14 天新增，无事件日期补 0，不新建快照表也不伪造历史；`GET /card/:id.svg` 扩为 420×236，新增双折线（帮点琥珀、Fork 青绿）与「+N 帮点 · +M Fork」汇总，支持亮/暗主题与 404 占位；`GET /api/card/detail` 返回 `trend`，详情统计行与 `/p/` 公开页展示近 14 天数据，分享弹窗数据卡预览同步。拒绝 star-history 的 GitHub GraphQL 多仓排名与重型 satori 渲染链。
+- **Discourse / Forem 举报治理落地**：新增 `card_report` 表（含项目标题快照、原因、说明、状态、处理备注、处理人；部分唯一索引保证同一用户同一项目仅一条待处理举报）与 `POST /api/card/report`（登录、原因白名单、`other` 必填说明、300 字上限、不能举报自己、重复 409、10 次/10 分钟限流）；仅管理员可用的 `GET /api/card/admin/reports` 与 `POST /api/card/admin/reports/:id/resolve`（`dismiss` 驳回 / `remove_card` 下架并结案同项目其他待处理举报），列表不返回用户 ID；`ADMIN_ACCOUNTS` 默认 `GitHub:badhope`；`GET /api/card/account` 与 `/@me` 返回 `isAdmin`。前端新增 `ReportCardDialog`（项目详情底部入口）与 `AdminReportsDialog`（桌面账户下拉 / 移动抽屉仅管理员可见入口，支持状态页签、备注、查看项目、驳回、下架、加载更多）。
+- **边界**：信任等级 / 徽章等级不引入（与 StarBridge 纯互助核心关联低，避免游戏化刷量）；举报只走人工管理员处理，不自动下架、不公开展示举报人。
+
 ### 验证记录
 
 - Wave 1–3（提交 `22646e7`，已上线）：`npm run typecheck` / `build` / 严格未使用检查、`node --check smoke-test.mjs`、Eta 数据卡转义测试通过；前端构建 337.66 kB / gzip 118.84 kB；本地 Playwright 桌面/移动贡献入口、数据卡预览 420×196 与 Markdown、无溢出无 pageerror；CI run `52580460413` 通过；线上 `/card/7.svg`、`?theme=light`、404、公开页数据卡/贡献链接与 Playwright 验收通过。

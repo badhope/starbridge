@@ -14,9 +14,12 @@ import { hydrateCardsMeta, refreshCardMeta } from '../services/repo_meta'
 import { requestGithub, safeErrorSummary } from '../services/platform_http'
 import { repository } from '../stores'
 import {
+  CARD_REPORT_REASONS,
   isAuthType,
   type AuthType,
   type Card,
+  type CardReportReason,
+  type CardReportStatus,
   type NotificationFilter,
 } from '../types'
 
@@ -159,6 +162,15 @@ function toPublicCard(
 ) {
   const { userId: _userId, repoMetaAt: _repoMetaAt, repoMetaFailed: _repoMetaFailed, ...rest } = card
   return { ...rest, starred, forked, bookmarked }
+}
+
+function isAdminUser(auth: { type: AuthType; user: { name: string } }): boolean {
+  const name = String(auth.user.name || '').trim().toLowerCase()
+  if (!name) return false
+  return (
+    serviceConfig.adminAccounts.includes(`${auth.type}:${name}`) ||
+    serviceConfig.adminAccounts.includes(name)
+  )
 }
 
 function logPlatformError(
@@ -334,10 +346,11 @@ export class CardController {
     }
 
     const viewer = await getViewerState(ctx, type)
-    const [helpers, ownerCards, ownerCardCount] = await Promise.all([
+    const [helpers, ownerCards, ownerCardCount, trend] = await Promise.all([
       repository.getCardHelpers(type, cardId, 8),
       repository.getOwnerOtherCards(type, card.userId, cardId, 12),
       repository.getOwnerCardCount(type, card.userId, cardId),
+      repository.getCardTrend(type, cardId, 14),
     ])
     await Promise.all([
       hydrateCardsMeta([card], viewer.token),
@@ -366,6 +379,7 @@ export class CardController {
       ),
       starHelpers: helpers.starHelpers,
       forkHelpers: helpers.forkHelpers,
+      trend,
     }
   }
 
@@ -388,8 +402,111 @@ export class CardController {
       count: data.count,
       summary,
       bookmarkCount,
+      isAdmin: isAdminUser(auth),
       data: data.data.map((card) => toPublicCard(card, false, false)),
     }
+  }
+
+  /** 轻量账号信息：仅用于前端判断是否展示治理台入口，不返回任何 id。 */
+  async getAccount(ctx: Context) {
+    const auth = requireAuth(ctx)
+    if (ctx.query.type !== undefined && ctx.query.type !== auth.type) {
+      throw forbidden('TYPE_MISMATCH', '当前登录的账号类型与请求不一致')
+    }
+    ctx.body = {
+      type: auth.type,
+      name: auth.user.name,
+      isAdmin: isAdminUser(auth),
+    }
+  }
+
+  /** 举报项目：只允许举报别人的现存项目；同一项目同时只能有一条待处理举报。 */
+  async reportCard(ctx: Context) {
+    const auth = requireAuth(ctx)
+    const body = getBody(ctx)
+    if (body.type !== undefined && body.type !== auth.type) {
+      throw forbidden('TYPE_MISMATCH', '请求的账号类型与当前登录不一致')
+    }
+    const cardId = parsePositiveBigInt(body.cardId, 'cardId', 9_007_199_254_740_991n)
+    const reasonRaw = typeof body.reason === 'string' ? body.reason.trim() : ''
+    if (!(CARD_REPORT_REASONS as readonly string[]).includes(reasonRaw)) {
+      throw badRequest('INVALID_REPORT_REASON', '请选择有效的举报原因')
+    }
+    const details = typeof body.details === 'string' ? body.details.trim() : ''
+    if (details.length > 300) {
+      throw badRequest('REPORT_DETAILS_TOO_LONG', '补充说明不能超过 300 字')
+    }
+    if (reasonRaw === 'other' && !details) {
+      throw badRequest('REPORT_DETAIL_REQUIRED', '选择「其他」时请补充说明原因')
+    }
+    const card = await repository.getCardById(auth.type, cardId)
+    if (!card) throw notFound('CARD_NOT_FOUND', '项目不存在或已被删除')
+    if (card.userId === auth.user.id) {
+      throw badRequest('CANNOT_REPORT_OWN_CARD', '不能举报自己发布的项目')
+    }
+    const reportId = await repository.createCardReport(
+      auth.type,
+      auth.user.id,
+      cardId,
+      card.title,
+      reasonRaw as CardReportReason,
+      details,
+    )
+    ctx.status = 201
+    ctx.body = {
+      ok: true,
+      reportId,
+      message: '举报已提交，管理员会尽快核实。感谢你一起维护广场质量。',
+    }
+  }
+
+  /** 管理员举报列表：仅治理管理员可见；不返回举报人 / 作者的用户 ID。 */
+  async getAdminReports(ctx: Context) {
+    const auth = requireAuth(ctx)
+    if (!isAdminUser(auth)) {
+      throw forbidden('ADMIN_ONLY', '只有站点管理员可以查看举报')
+    }
+    if (ctx.query.type !== undefined && ctx.query.type !== auth.type) {
+      throw forbidden('TYPE_MISMATCH', '当前登录的账号类型与请求不一致')
+    }
+    const rawStatus = typeof ctx.query.status === 'string' ? ctx.query.status : 'open'
+    const status: CardReportStatus | 'all' =
+      rawStatus === 'resolved' ||
+      rawStatus === 'dismissed' ||
+      rawStatus === 'all'
+        ? rawStatus
+        : 'open'
+    const page = parsePage(ctx.query.page)
+    ctx.body = await repository.getCardReports(auth.type, status, page)
+  }
+
+  /** 管理员处理举报：dismiss 驳回 / remove_card 下架项目并结案同项目所有待处理举报。 */
+  async resolveAdminReport(ctx: Context) {
+    const auth = requireAuth(ctx)
+    if (!isAdminUser(auth)) {
+      throw forbidden('ADMIN_ONLY', '只有站点管理员可以处理举报')
+    }
+    const body = getBody(ctx)
+    if (body.type !== undefined && body.type !== auth.type) {
+      throw forbidden('TYPE_MISMATCH', '请求的账号类型与当前登录不一致')
+    }
+    const reportId = parsePositiveBigInt(ctx.params.id, 'reportId', 9_007_199_254_740_991n)
+    const actionRaw = typeof body.action === 'string' ? body.action.trim() : ''
+    if (actionRaw !== 'dismiss' && actionRaw !== 'remove_card') {
+      throw badRequest('INVALID_ADMIN_ACTION', '处理动作只能是 dismiss 或 remove_card')
+    }
+    const note = typeof body.note === 'string' ? body.note.trim() : ''
+    if (note.length > 200) {
+      throw badRequest('ADMIN_NOTE_TOO_LONG', '处理备注不能超过 200 字')
+    }
+    const result = await repository.resolveCardReport(
+      auth.type,
+      auth.user.id,
+      reportId,
+      actionRaw,
+      note,
+    )
+    ctx.body = { ok: true, ...result }
   }
 
   async getActivity(ctx: Context) {

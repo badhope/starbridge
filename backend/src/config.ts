@@ -83,6 +83,10 @@ const serviceConfig = {
     'postgresql://starbridge:starbridge@localhost:5432/starbridge',
   cookieSecret: getCookieSecret(),
   corsOrigins: parseOrigins(process.env.CORS_ORIGIN),
+  // 站点治理管理员账号，格式 Type:username（逗号分隔）；默认仅 GitHub:badhope。
+  adminAccounts: parseOrigins(process.env.ADMIN_ACCOUNTS || 'GitHub:badhope').map((item) =>
+    item.toLowerCase(),
+  ),
   publicSiteUrl: (process.env.PUBLIC_SITE_URL || '').trim().replace(/\/+$/, ''),
   githubProxy: parseHttpProxy(process.env.GITHUB_PROXY_URL),
   githubHttpTimeoutMs: Math.max(3000, Number(process.env.GITHUB_HTTP_TIMEOUT_MS) || 15_000),
