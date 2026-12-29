@@ -575,8 +575,11 @@ export class RepositoryPostgres {
       )
       return toCard(result.rows[0] as CardRow)
     } catch (err) {
-      // 并发发布同一仓库时由数据库唯一索引兜底（GitHub / Gitee 仓库名大小写不敏感）
-      if ((err as { code?: string }).code === '23505') {
+      // 只有仓库名唯一索引冲突才转成「已发布」；主键等其他唯一约束冲突不能误报。
+      if (
+        (err as { code?: string; constraint?: string }).code === '23505' &&
+        (err as { constraint?: string }).constraint === 'uniq_cards_type_user_title_lower'
+      ) {
         throw conflict('REPO_ALREADY_PUBLISHED', '你已经发布过这个仓库了')
       }
       throw err

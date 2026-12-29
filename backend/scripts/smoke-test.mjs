@@ -833,6 +833,9 @@ async function main() {
        (5, 'GitHub', 1002, 'https://github.com/octocat/bob-second', '', NOW(), NOW())`,
   )
   await pool.query(
+    `SELECT setval(pg_get_serial_sequence('cards', 'id'), (SELECT MAX(id) FROM cards))`,
+  )
+  await pool.query(
     `INSERT INTO user_star (type, user_id, card_id, card_title, author_id, created_at) VALUES
       ('GitHub', 1002, 1, 'alice-demo', 1001, NOW() - INTERVAL '2 minutes'),
       ('GitHub', 1003, 1, 'alice-demo', 1001, NOW() - INTERVAL '1 minute'),
