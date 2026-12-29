@@ -47,3 +47,20 @@ export async function promptPwaInstall() {
     return false
   }
 }
+
+/** 同步已安装 PWA 的应用角标（待回 Star 人数）；浏览器不支持时静默跳过。 */
+export function syncAppBadge(count) {
+  if (typeof navigator === 'undefined') return
+  const total = Math.max(0, Math.floor(Number(count) || 0))
+  try {
+    if (total > 0) {
+      if (typeof navigator.setAppBadge === 'function') {
+        navigator.setAppBadge(total).catch(() => {})
+      }
+    } else if (typeof navigator.clearAppBadge === 'function') {
+      navigator.clearAppBadge().catch(() => {})
+    }
+  } catch {
+    // 不支持 Badging API 的环境直接忽略
+  }
+}

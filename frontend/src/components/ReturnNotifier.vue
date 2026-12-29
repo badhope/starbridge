@@ -56,6 +56,7 @@ import bus from '@/lib/bus.js'
 import { markReturnFavoritesSeen } from '@/api/api'
 import { getUserType } from '@/api/login.js'
 import { avatarUrl } from '@/lib/avatar.js'
+import { syncAppBadge } from '@/lib/pwa.js'
 
 export default {
   name: 'ReturnNotifier',
@@ -90,6 +91,7 @@ export default {
   },
   methods: {
     handleLoaded(payload) {
+      syncAppBadge(payload && payload.loggedIn ? payload.pending : 0)
       if (!payload || !payload.loggedIn) {
         this.reset()
         return

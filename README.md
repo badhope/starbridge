@@ -301,6 +301,13 @@ StarBridge（星桥）是一个基于 **EachStar** 改造而来的开源项目�
 - **帮助同步**：帮助 FAQ 的客户端问答补充「安装到桌面」和安卓系统分享仓库链接的说明。
 - **验证**：前端构建通过；本地 Playwright 验证桌面 / 手机安装按钮随 `beforeinstallprompt` 出现、点击触发 prompt 并隐藏，桌面与手机分享目标（已登录）自动打开预填发布框并清理地址栏，访客分享后登录自动继续预填，正常发布按钮仍可用，无页面报错；CI 全绿后部署线上。
 
+### 27. 分享二维码与 PWA 应用角标（2026-12-29）
+
+- **分享弹窗二维码**：引入零依赖轻量库 `uqr`，ShareDialog 的分享链接旁新增「二维码 / 收起二维码」切换；首次点开时才按需加载 `uqr` 分包（约 10.6 kB min），用 SVG 转 data URL 展示（不使用 `v-html`），项目分享与整站分享都会生成对应链接二维码；切换分享对象或重新打开时自动复位。
+- **PWA 应用角标**：`lib/pwa.js` 新增 `syncAppBadge`，借助 Badging API 在已安装应用中显示待回 Star 人数；`ReturnNotifier` 每次收到回赞数据时同步角标，回完或未登录时清除，不支持的环境静默跳过。
+- **帮助 / 公告同步**：帮助 FAQ 补充分享弹窗二维码与安装后角标说明；公告增至 23 条。
+- **验证**：前端构建通过（二维码分包 10.57 kB min / gzip 4.03 kB，未点开二维码时不加载）；本地 Playwright 验证桌面 / 手机分享弹窗二维码正常生成显示、重开复位、无横向溢出，Badging API 在 pending=2 时调用 `setAppBadge(2)`、pending=0 时调用 `clearAppBadge()`；CI 全绿后部署线上。
+
 ## 下载客户端（Android / Windows / PWA）
 
 所有安装包发布在 [GitHub Releases](https://github.com/badhope/starbridge/releases/latest)：
@@ -313,7 +320,7 @@ StarBridge（星桥）是一个基于 **EachStar** 改造而来的开源项目�
 
 ## 技术栈
 
-- 前端：Vue 3 + Vite 8 + Element Plus + Vue Router（hash 模式）+ `ofetch` + Lucide 图标（`lucide-vue-next`）+ `js-cookie` / `is-mobile` / `timeago.js` / `copy-to-clipboard` / `@vueuse/core` / `es-toolkit`；PWA 由 `vite-plugin-pwa`（Workbox）生成；按 UA 自动进入桌面版 / 移动版。
+- 前端：Vue 3 + Vite 8 + Element Plus + Vue Router（hash 模式）+ `ofetch` + Lucide 图标（`lucide-vue-next`）+ `js-cookie` / `is-mobile` / `timeago.js` / `copy-to-clipboard` / `@vueuse/core` / `es-toolkit` / `uqr`（分享二维码，按需加载）；PWA 由 `vite-plugin-pwa`（Workbox）生成；按 UA 自动进入桌面版 / 移动版。
 - 后端：Koa 3 + @koa/router + koa-body + TypeScript 5.9 + pg + PostgreSQL + `eta`（服务端模板自动转义）+ `serialize-javascript`（JSON-LD 安全序列化）+ `@supercharge/promise-pool` + `rate-limiter-flexible`（接口限流）+ `lru-cache`（头像缓存）；仓库元数据与 OAuth 通过 axios 访问 GitHub / Gitee；Node 22+ 运行。
 - 数据库：PostgreSQL（初始化脚本 `backend/createTables.sql`）。
 - 部署：线上采用 **香港 443 入口 → SSH 反向隧道 → 北京源站（Nginx 标准 HTTPS + 用户态 Node 后端 + PostgreSQL）**；仓库同时保留 Docker Compose（PostgreSQL + 后端 + Caddy）供自托管选用，详见 [`deploy/production/README.md`](deploy/production/README.md)。

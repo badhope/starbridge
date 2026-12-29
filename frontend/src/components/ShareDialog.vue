@@ -40,10 +40,30 @@
       </div>
 
       <div class="share-field">
-        <span class="share-field-label">分享链接</span>
+        <div class="share-field-label-row">
+          <span class="share-field-label">分享链接</span>
+          <button
+            class="share-qr-toggle"
+            type="button"
+            :aria-expanded="String(showQr)"
+            @click="toggleQr"
+          >
+            <AppIcon name="qr" :size="14" />
+            {{ showQr ? '收起二维码' : '二维码' }}
+          </button>
+        </div>
         <span class="share-link-row">
           <span class="share-link-text">{{ meta.url }}</span>
         </span>
+        <div v-if="showQr && qrDataUrl" class="share-qr">
+          <img
+            :src="qrDataUrl"
+            alt="分享链接二维码"
+            width="160"
+            height="160"
+          />
+          <span>手机扫码打开这个页面</span>
+        </div>
       </div>
 
       <div v-if="meta.badgeMarkdown" class="share-field">
@@ -121,8 +141,17 @@ export default {
       badgeCopied: false,
       badgeTimer: null,
       badgeBroken: false,
+      showQr: false,
+      qrSvg: '',
       meta: getSiteShareMeta(),
     }
+  },
+  computed: {
+    qrDataUrl() {
+      return this.qrSvg
+        ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(this.qrSvg)}`
+        : ''
+    },
   },
   beforeUnmount() {
     if (this.copyTimer) clearTimeout(this.copyTimer)
@@ -134,8 +163,30 @@ export default {
       this.copied = false
       this.badgeCopied = false
       this.badgeBroken = false
+      this.showQr = false
+      this.qrSvg = ''
       this.canNativeShare = canUseNativeShare()
       this.dialogVisible = true
+    },
+    async toggleQr() {
+      this.showQr = !this.showQr
+      if (!this.showQr || this.qrSvg) return
+      const url = this.meta.url
+      try {
+        // 按需加载二维码库，未点开二维码时不增加首屏请求
+        const { renderSVG } = await import('uqr')
+        if (!this.showQr || this.meta.url !== url) return
+        this.qrSvg = renderSVG(url, {
+          ecc: 'M',
+          border: 2,
+          pixelSize: 4,
+          blackColor: '#061320',
+          whiteColor: '#fffaf0',
+        })
+      } catch {
+        this.showQr = false
+        errorMessage('二维码生成失败，请直接复制链接。')
+      }
     },
     async copy() {
       const ok = await copyToClipboard(this.meta.url)
@@ -317,6 +368,54 @@ export default {
 .share-dialog .share-copy-inline:hover {
   border-color: var(--sb-gold);
   background: #f7e2b3;
+}
+
+.share-dialog .share-field-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.share-dialog .share-qr-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border: 1px solid var(--sb-line-strong);
+  border-radius: 999px;
+  background: var(--sb-surface);
+  color: var(--sb-muted);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.18s ease, color 0.18s ease;
+}
+
+.share-dialog .share-qr-toggle:hover {
+  border-color: var(--sb-gold);
+  color: var(--sb-star-ink);
+}
+
+.share-dialog .share-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px;
+  border: 1px dashed var(--sb-line-strong);
+  border-radius: 14px;
+  background: #fffaf0;
+  color: var(--sb-muted);
+  font-size: 12px;
+}
+
+.share-dialog .share-qr img {
+  display: block;
+  width: 160px;
+  height: 160px;
+  border-radius: 8px;
 }
 
 .share-dialog .share-actions {
