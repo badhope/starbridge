@@ -1239,6 +1239,10 @@ async function main() {
   ok('写接口超过频率阈值后返回 429 与 Retry-After')
 
   // ---------- 数据卡近 14 天真实趋势 + 举报与管理员治理 ----------
+  // 前面手工插入了固定 ID 的卡片，这里把 cards 主键序列同步到当前最大值，避免后续发布撞主键。
+  await pool.query(
+    `SELECT setval(pg_get_serial_sequence('cards', 'id'), GREATEST((SELECT COALESCE(MAX(id), 1) FROM cards), 1))`,
+  )
   await pool.query(
     `INSERT INTO users (id, type, name, avatar, created_at, updated_at)
      VALUES (1007, 'GitHub', 'badhope', 'https://example.com/admin.png', NOW(), NOW())
