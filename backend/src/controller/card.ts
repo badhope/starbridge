@@ -167,8 +167,9 @@ function toPublicCard(
 function isAdminUser(auth: { type: AuthType; user: { name: string } }): boolean {
   const name = String(auth.user.name || '').trim().toLowerCase()
   if (!name) return false
+  const account = `${auth.type}:${name}`.toLowerCase()
   return (
-    serviceConfig.adminAccounts.includes(`${auth.type}:${name}`) ||
+    serviceConfig.adminAccounts.includes(account) ||
     serviceConfig.adminAccounts.includes(name)
   )
 }
