@@ -40,15 +40,35 @@
    - README 增加数据卡与贡献入口的接口/说明；帮助 FAQ 补充数据卡用法、「点完 Star 之后还能做什么」与「第一次参与开源从哪里开始」；公告新增本轮更新。
    - 新增 `docs/CONTRIBUTING.md`：本地开发、测试、分支提交、PR、怎么写有用的 Issue、行为准则与安全，按 StarBridge 自己的流程写成，不复制参考仓库内容。
 
+### Wave 4 对照（daily.dev / Forem / Discourse）
+
+| 参考仓 | Commit | 许可证 | 笔记 | 结论 |
+| --- | --- | --- | --- | --- |
+| `dailydotdev/daily` | `0dd677b` | AGPL-3.0 | `benchmarks/notes/daily-dev.md` | 学 onboarding 先确认再改、bookmarks/阅读列表与显示偏好；落地项目收藏与广场显示密度；不引入资讯流抓取 |
+| `forem/forem` | `e249916` | AGPL-3.0 | `benchmarks/notes/forem.md` | 学阅读列表与互动分离、只 join 现存内容、分页上限、通知唯一约束；落地收藏表/接口/分页 |
+| `discourse/discourse` | `1f5183b` | GPL-2.0 | `benchmarks/notes/discourse.md` | 学游标分页、未读计数边界、通知合并与严格参数校验；用于收藏接口校验，通知聚合/举报治理记录 P2 |
+
+### 本轮落地（Wave 4）
+
+1. **项目收藏 / 稍后再看**（学自 daily.dev bookmarks / Forem reading list）
+   - 新增 `user_bookmark` 表（复合主键 `type,user_id,card_id`，`ensureSchema()` 幂等建表）与接口 `GET /api/card/bookmarks`、`POST /api/card/bookmark`、`DELETE /api/card/bookmark`；写接口 60 次/分钟限流；所有接口校验登录、跨平台 403、非法 cardId 400、卡片不存在 404。
+   - 只 join 现存 `cards`，仓库删除后列表与计数自动过滤；收藏列表按收藏时间倒序、10 条/页返回 `count/page/pageCount`；重复收藏幂等。
+   - 详情/广场/`@me` 返回 `bookmarked`，`@me` 额外返回 `bookmarkCount`；项目详情新增收藏按钮，`MyOverview` 新增第 5 项「我的收藏」与 `BookmarksDialog`（打开详情 / 查看仓库 / 取消收藏 / 加载更多）。
+2. **广场显示密度**（学自 daily.dev onboarding 的 density 偏好）
+   - `PlazaTools` 新增「舒适 / 紧凑」切换，`lib/prefs.js` 负责 localStorage 读写与 `html[data-density]` 应用；全局紧凑样式收紧项目卡间距、压缩描述行数并隐藏次要官方简介，桌面/移动共用。
+3. **帮助 / 公告 / 矩阵/文档**
+   - 帮助 FAQ 新增收藏区别与显示密度问答；公告增至 27 条；README 新增第 29 节与接口表；`docs/BENCHMARK-MATRIX.md` 增加收藏与密度两行；Wave 4 三份笔记写入 `benchmarks/notes/`（不入公开仓）。
+
 ### 验证记录
 
-- 后端：`npm run typecheck`、`npm run build`（含模板复制）、`tsc --noEmit --noUnusedLocals --noUnusedParameters` 通过；Eta 数据卡模板实测转义 `<script>` 为 `&lt;script&gt;`；`node --check backend/scripts/smoke-test.mjs` 通过。
-- 前端：`npm run build` 通过（主包 337.66 kB / gzip 118.84 kB，未新增依赖）。
-- 本地 Playwright（vite preview + 接口 Mock，桌面 1440）：项目详情贡献入口文案与 3 个外链正确、无横向溢出；分享弹窗显示徽章、数据卡预览（420×196 加载成功）与两份 Markdown、二维码入口仍在、无 pageerror；截图见本地临时 `/tmp/sb-bench-detail.png`、`/tmp/sb-bench-share.png`。
-- CI 冒烟测试新增公开项目页数据卡/贡献入口断言与 `/card/:id.svg`、`?theme=light`、404 占位断言（本地无 PostgreSQL，交由 GitHub Actions CI 执行）。
+- Wave 1–3（提交 `22646e7`，已上线）：`npm run typecheck` / `build` / 严格未使用检查、`node --check smoke-test.mjs`、Eta 数据卡转义测试通过；前端构建 337.66 kB / gzip 118.84 kB；本地 Playwright 桌面/移动贡献入口、数据卡预览 420×196 与 Markdown、无溢出无 pageerror；CI run `52580460413` 通过；线上 `/card/7.svg`、`?theme=light`、404、公开页数据卡/贡献链接与 Playwright 验收通过。
+- Wave 4（项目收藏 / 显示密度，本地验证）：
+  - 后端：`npm run typecheck`、`npm run build`、`tsc --noEmit --noUnusedLocals --noUnusedParameters`、`node --check scripts/smoke-test.mjs` 通过；`ensureSchema()` 已包含 `user_bookmark` 建表；冒烟新增收藏鉴权、幂等、列表/详情/总览同步、取消归零、404/403 断言（CI 跑 PostgreSQL）。
+  - 前端：`npm run build` 通过（主包 338.26 kB / gzip 119.06 kB，precache 20 entries 1607.49 KiB，未新增依赖）。
+  - 本地 Playwright（vite preview + 接口 Mock，桌面 1440 / 移动 390）：密度切换 cozy → compact 生效、localStorage 持久化、刷新后保持；详情收藏按钮切换 已收藏、`POST/DELETE /api/card/bookmark` 调用正确；「我的仓库」总览「我的收藏」计数同步，收藏列表可打开详情与取消收藏，取消后空态与总览计数归零；桌面/移动无横向溢出、无 pageerror；截图 `/tmp/sb-wave4-compact.png`、`/tmp/sb-wave4-bookmarks.png`、`/tmp/sb-wave4-mobile-compact.png`。
 
 ### 仍缺 / 后续 P2
 
 - Star History 风格的项目帮点趋势图：需要先设计时间快照/日聚合口径与展示入口，当前不做假数据。
 - OG 分享图升级为 1200×630 数据卡（需评估服务端渲染成本与缓存）。
-- 继续 Wave 3（`first-contributions` / `codetriage` / `opensource.guide`）深化贡献引导与社区公约；Wave 4（`daily.dev` / `Forem` / `Discourse`）信息流、通知、治理。
+- Wave 4 剩余：Forem / Discourse 的多类型通知过滤、批量已读、通知聚合，以及举报/审核后台与信任等级，记录为 P2，不在当前阶段硬塞。

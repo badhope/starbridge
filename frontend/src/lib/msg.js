@@ -65,6 +65,18 @@ export function returnStarMessage() {
 }
 
 /**
+ * 收藏 / 取消收藏
+ */
+export function bookmarkMessage(bookmarked) {
+  show(
+    bookmarked
+      ? '已加入收藏。先存着，之后可以慢慢看、再决定要不要帮点或提个 PR。'
+      : '已取消收藏。',
+    bookmarked ? 'success' : 'info',
+  )
+}
+
+/**
  * 删除卡片成功
  */
 export function deleteMessage() {

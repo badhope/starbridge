@@ -51,8 +51,10 @@
         v-if="!myrepo"
         :query="query"
         :sort="sort"
+        :density="density"
         @search="handleSearch"
         @sort-change="handleSortChange"
+        @density-change="setDensity"
       />
 
       <SharedSpotlight
@@ -105,7 +107,9 @@
       <MyOverview
         v-if="myrepo && mySummary"
         :summary="mySummary"
+        :bookmark-count="bookmarkCount"
         @browse="handleRepo(false)"
+        @open-card="openDetail"
       />
       <Public v-if="myrepo && isLoggedIn" class="m-publish-entry" :mobile="true" />
 

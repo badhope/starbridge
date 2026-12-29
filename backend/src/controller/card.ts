@@ -146,9 +146,14 @@ async function verifyRepoOwnership(
   }
 }
 
-function toPublicCard(card: Card, starred: boolean, forked = false) {
+function toPublicCard(
+  card: Card,
+  starred: boolean,
+  forked = false,
+  bookmarked = false,
+) {
   const { userId: _userId, repoMetaAt: _repoMetaAt, repoMetaFailed: _repoMetaFailed, ...rest } = card
-  return { ...rest, starred, forked }
+  return { ...rest, starred, forked, bookmarked }
 }
 
 function logPlatformError(
@@ -245,6 +250,7 @@ interface ViewerState {
   userId?: bigint
   starredIds: Set<string>
   forkedIds: Set<string>
+  bookmarkedIds: Set<string>
   token?: string
 }
 
@@ -254,16 +260,18 @@ async function getViewerState(
 ): Promise<ViewerState> {
   const auth = getAuth(ctx)
   if (!auth || auth.type !== type) {
-    return { starredIds: new Set(), forkedIds: new Set() }
+    return { starredIds: new Set(), forkedIds: new Set(), bookmarkedIds: new Set() }
   }
-  const [starred, forkedCardIds] = await Promise.all([
+  const [starred, forkedCardIds, bookmarkedIds] = await Promise.all([
     repository.getUserStarred(type, auth.user.id),
     repository.getUserForkedCardIds(type, auth.user.id),
+    repository.getUserBookmarkedCardIds(type, auth.user.id),
   ])
   return {
     userId: auth.user.id,
     starredIds: new Set(starred.map((item) => item.cardId.toString())),
     forkedIds: new Set(forkedCardIds),
+    bookmarkedIds,
     token: getAccessToken(ctx) || undefined,
   }
 }
@@ -305,6 +313,7 @@ export class CardController {
             card,
             viewer.starredIds.has(card.id.toString()),
             viewer.forkedIds.has(card.id.toString()),
+            viewer.bookmarkedIds.has(card.id.toString()),
           ),
         ),
       })),
@@ -338,6 +347,7 @@ export class CardController {
         card,
         viewer.starredIds.has(card.id.toString()),
         viewer.forkedIds.has(card.id.toString()),
+        viewer.bookmarkedIds.has(card.id.toString()),
       ),
       isOwner,
       ownerCardCount,
@@ -346,6 +356,7 @@ export class CardController {
           item,
           viewer.starredIds.has(item.id.toString()),
           viewer.forkedIds.has(item.id.toString()),
+          viewer.bookmarkedIds.has(item.id.toString()),
         ),
       ),
       starHelpers: helpers.starHelpers,
@@ -363,11 +374,15 @@ export class CardController {
       auth.user.id,
       parseOffset(ctx.query.start),
     )
-    const summary = await repository.getUserSummary(auth.type, auth.user.id)
+    const [summary, bookmarkCount] = await Promise.all([
+      repository.getUserSummary(auth.type, auth.user.id),
+      repository.getBookmarkCount(auth.type, auth.user.id),
+    ])
     await hydrateCardsMeta(data.data, getAccessToken(ctx) || undefined)
     ctx.body = {
       count: data.count,
       summary,
+      bookmarkCount,
       data: data.data.map((card) => toPublicCard(card, false, false)),
     }
   }
@@ -386,6 +401,59 @@ export class CardController {
       throw forbidden('TYPE_MISMATCH', '当前登录的账号类型与请求不一致')
     }
     ctx.body = await repository.getReceivedActivity(auth.type, auth.user.id)
+  }
+
+  async getBookmarks(ctx: Context) {
+    const auth = requireAuth(ctx)
+    if (ctx.query.type !== undefined && ctx.query.type !== auth.type) {
+      throw forbidden('TYPE_MISMATCH', '当前登录的账号类型与请求不一致')
+    }
+    const page = parsePage(ctx.query.page)
+    const data = await repository.getBookmarkedCards(auth.type, auth.user.id, page)
+    const viewer = await getViewerState(ctx, auth.type)
+    await hydrateCardsMeta(data.data, getAccessToken(ctx) || undefined)
+    ctx.body = {
+      count: data.count,
+      page,
+      pageSize: 10,
+      pageCount: Math.ceil(data.count / 10),
+      data: data.data.map((card) => {
+        const id = card.id.toString()
+        return toPublicCard(
+          card,
+          viewer.starredIds.has(id),
+          viewer.forkedIds.has(id),
+          true,
+        )
+      }),
+    }
+  }
+
+  async bookmarkCard(ctx: Context) {
+    const auth = requireAuth(ctx)
+    const body = getBody(ctx)
+    if (body.type !== undefined && body.type !== auth.type) {
+      throw forbidden('TYPE_MISMATCH', '请求的账号类型与当前登录不一致')
+    }
+    const cardId = parsePositiveBigInt(body.cardId, 'cardId', 9_007_199_254_740_991n)
+    const card = await repository.getCardById(auth.type, cardId)
+    if (!card) throw notFound('CARD_NOT_FOUND', '卡片不存在')
+    const saved = await repository.addCardBookmark(auth.type, auth.user.id, cardId)
+    if (!saved) throw notFound('CARD_NOT_FOUND', '卡片不存在')
+    const count = await repository.getBookmarkCount(auth.type, auth.user.id)
+    ctx.body = { ok: true, bookmarked: true, count }
+  }
+
+  async unbookmarkCard(ctx: Context) {
+    const auth = requireAuth(ctx)
+    const type = parseAuthType(ctx.query.type)
+    if (type !== auth.type) {
+      throw forbidden('TYPE_MISMATCH', '当前登录的账号类型与请求不一致')
+    }
+    const cardId = parsePositiveBigInt(ctx.query.cardId, 'cardId', 9_007_199_254_740_991n)
+    await repository.removeCardBookmark(auth.type, auth.user.id, cardId)
+    const count = await repository.getBookmarkCount(auth.type, auth.user.id)
+    ctx.body = { ok: true, bookmarked: false, count }
   }
 
   async getReturnFavorites(ctx: Context) {
@@ -540,8 +608,11 @@ export class CardController {
     }
 
     const updated = await repository.starCard(auth.type, auth.user.id, cardId)
-    const forked = await repository.findUserFork(auth.type, auth.user.id, cardId)
-    ctx.body = toPublicCard(updated, true, forked)
+    const [forked, bookmarked] = await Promise.all([
+      repository.findUserFork(auth.type, auth.user.id, cardId),
+      repository.findUserBookmark(auth.type, auth.user.id, cardId),
+    ])
+    ctx.body = toPublicCard(updated, true, forked, bookmarked)
   }
 
   async forkCard(ctx: Context) {
@@ -580,8 +651,11 @@ export class CardController {
     }
 
     const updated = await repository.forkCard(auth.type, auth.user.id, cardId)
-    const starred = await repository.findUserStar(auth.type, auth.user.id, cardId)
-    ctx.body = toPublicCard(updated, starred, true)
+    const [starred, bookmarked] = await Promise.all([
+      repository.findUserStar(auth.type, auth.user.id, cardId),
+      repository.findUserBookmark(auth.type, auth.user.id, cardId),
+    ])
+    ctx.body = toPublicCard(updated, starred, true, bookmarked)
   }
 }
 

@@ -57,24 +57,61 @@
       </small>
     </button>
 
+    <button
+      class="ov-stat ov-action ov-bookmarks"
+      type="button"
+      aria-label="查看我的收藏"
+      @click="openBookmarks"
+    >
+      <span class="ov-label">
+        <AppIcon name="bookmark" :size="12" />
+        我的收藏
+        <span class="ov-link">查看 <AppIcon name="chevron-right" :size="13" /></span>
+      </span>
+      <strong class="ov-value">{{ count(localBookmarkCount) }}</strong>
+      <small class="ov-sub">稍后再看的项目，想参与时再打开</small>
+    </button>
+
     <ActivityDialog ref="activity" @browse="$emit('browse')" />
     <ActivityDialog ref="received" mode="received" @browse="$emit('browse')" />
+    <BookmarksDialog
+      ref="bookmarks"
+      @open-card="$emit('open-card', $event)"
+      @browse="$emit('browse')"
+      @count-changed="handleBookmarkCount"
+    />
   </section>
 </template>
 
 <script>
 import ActivityDialog from '@/components/ActivityDialog.vue'
+import BookmarksDialog from '@/components/BookmarksDialog.vue'
+import AppIcon from '@/components/AppIcon.vue'
 
 export default {
   name: 'MyOverview',
-  components: { ActivityDialog },
+  components: { ActivityDialog, BookmarksDialog, AppIcon },
   props: {
     summary: {
       type: Object,
       default: null,
     },
+    bookmarkCount: {
+      type: Number,
+      default: 0,
+    },
   },
-  emits: ['browse'],
+  emits: ['browse', 'open-card'],
+  data() {
+    return {
+      localBookmarkCount: this.bookmarkCount,
+    }
+  },
+  watch: {
+    bookmarkCount(value) {
+      this.localBookmarkCount = Number(value) || 0
+    },
+  },
   computed: {
     totalGiven() {
       if (!this.summary) return 0
@@ -90,6 +127,12 @@ export default {
     },
     openReceived(tab) {
       this.$refs.received?.open(tab)
+    },
+    openBookmarks() {
+      this.$refs.bookmarks?.open()
+    },
+    handleBookmarkCount(count) {
+      this.localBookmarkCount = Number(count) || 0
     },
   },
 }
@@ -215,6 +258,10 @@ export default {
 
   .ov-stat:nth-child(2) {
     border-left: 1px solid var(--sb-line);
+  }
+
+  .ov-bookmarks {
+    grid-column: 1 / -1;
   }
 
   .ov-value {

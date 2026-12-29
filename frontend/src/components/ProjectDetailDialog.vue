@@ -176,6 +176,11 @@
               <AppIcon name="arrow-up-right" :size="15" />
               查看仓库
             </a>
+            <RepoBookmarkButton
+              :card="card"
+              :mobile="isMobile"
+              @changed="handleBookmarkChanged"
+            />
             <RepoEditButton :card="card" :mobile="isMobile" />
             <RepoDeleteButton :card="card" />
             <ShareButton :card="card" label="分享给朋友" />
@@ -192,6 +197,11 @@
               :cooldown="forkCooldown"
               :mobile="isMobile"
               @fork="triggerFork"
+            />
+            <RepoBookmarkButton
+              :card="card"
+              :mobile="isMobile"
+              @changed="handleBookmarkChanged"
             />
             <a
               class="sb-btn sb-btn-ghost sb-btn-sm detail-repo-link"
@@ -380,6 +390,7 @@ import RepoStarButton from '@/components/actions/RepoStarButton.vue'
 import RepoForkButton from '@/components/actions/RepoForkButton.vue'
 import RepoEditButton from '@/components/actions/RepoEditButton.vue'
 import RepoDeleteButton from '@/components/actions/RepoDeleteButton.vue'
+import RepoBookmarkButton from '@/components/actions/RepoBookmarkButton.vue'
 import { getSharedCard } from '@/api/api'
 import { goLogin, isLogin, getUserType } from '@/api/login'
 import { getRepoFullName } from '@/lib/share.js'
@@ -396,6 +407,7 @@ export default {
     RepoForkButton,
     RepoEditButton,
     RepoDeleteButton,
+    RepoBookmarkButton,
   },
   props: {
     variant: {
@@ -602,6 +614,11 @@ export default {
       setTimeout(() => {
         this.forkCooldown = false
       }, 2000)
+    },
+    handleBookmarkChanged(info = {}) {
+      if (!this.card) return
+      if (info.cardId != null && String(info.cardId) !== String(this.card.id)) return
+      if (info.bookmarked != null) this.card.bookmarked = Boolean(info.bookmarked)
     },
     handleCardChanged(info = {}) {
       if (!this.visible || !this.card) return
@@ -1080,11 +1097,13 @@ export default {
 }
 
 .detail-actions :deep(.star-btn),
-.detail-actions :deep(.fork-btn) {
+.detail-actions :deep(.fork-btn),
+.detail-actions :deep(.bookmark-btn) {
   min-width: 112px;
 }
 
 .detail-actions :deep(.share-trigger),
+.detail-actions :deep(.bookmark-btn),
 .detail-repo-link,
 .detail-login-btn,
 .own-disabled-btn {
@@ -1480,6 +1499,7 @@ export default {
 
   .detail-actions :deep(.star-btn),
   .detail-actions :deep(.fork-btn),
+  .detail-actions :deep(.bookmark-btn),
   .detail-actions :deep(.share-trigger),
   .detail-repo-link,
   .detail-login-btn,

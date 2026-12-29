@@ -315,6 +315,15 @@ export class RepositoryPostgres {
       );
       CREATE INDEX IF NOT EXISTS idx_user_fork_user ON user_fork (type, user_id);
       CREATE INDEX IF NOT EXISTS idx_user_fork_card ON user_fork (card_id);
+      CREATE TABLE IF NOT EXISTS user_bookmark (
+        type TEXT NOT NULL CHECK (type IN ('GitHub', 'Gitee')),
+        user_id BIGINT NOT NULL,
+        card_id BIGINT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        PRIMARY KEY (type, user_id, card_id)
+      );
+      CREATE INDEX IF NOT EXISTS idx_user_bookmark_user
+        ON user_bookmark (type, user_id, created_at DESC);
     `)
   }
 
@@ -1035,6 +1044,115 @@ export class RepositoryPostgres {
       forks: (forkResult.rows as ReceivedActivityRow[]).map((row) =>
         toReceivedActivityItem(row, type),
       ),
+    }
+  }
+
+  async getUserBookmarkedCardIds(
+    type: AuthType,
+    userId: bigint,
+  ): Promise<Set<string>> {
+    const result = await this.pool.query(
+      'SELECT card_id FROM user_bookmark WHERE type = $1 AND user_id = $2',
+      [type, userId.toString()],
+    )
+    return new Set(
+      (result.rows as { card_id: string }[]).map((row) => String(row.card_id)),
+    )
+  }
+
+  async findUserBookmark(
+    type: AuthType,
+    userId: bigint,
+    cardId: bigint,
+  ): Promise<boolean> {
+    const result = await this.pool.query(
+      `SELECT 1 FROM user_bookmark
+       WHERE type = $1 AND user_id = $2 AND card_id = $3`,
+      [type, userId.toString(), cardId.toString()],
+    )
+    return result.rowCount !== 0
+  }
+
+  /** 幂等收藏：只有卡片存在时才写入，重复收藏不报错。 */
+  async addCardBookmark(
+    type: AuthType,
+    userId: bigint,
+    cardId: bigint,
+  ): Promise<boolean> {
+    const result = await this.pool.query(
+      `INSERT INTO user_bookmark (type, user_id, card_id)
+       SELECT $1, $2, $3
+       WHERE EXISTS (
+         SELECT 1 FROM cards WHERE type = $1 AND id = $3
+       )
+       ON CONFLICT (type, user_id, card_id) DO NOTHING`,
+      [type, userId.toString(), cardId.toString()],
+    )
+    if (result.rowCount && result.rowCount > 0) return true
+    return this.findUserBookmark(type, userId, cardId)
+  }
+
+  async removeCardBookmark(
+    type: AuthType,
+    userId: bigint,
+    cardId: bigint,
+  ): Promise<void> {
+    await this.pool.query(
+      `DELETE FROM user_bookmark
+       WHERE type = $1 AND user_id = $2 AND card_id = $3`,
+      [type, userId.toString(), cardId.toString()],
+    )
+  }
+
+  /** 收藏数只统计当前仍存在的卡片，仓库被删除后不计入。 */
+  async getBookmarkCount(type: AuthType, userId: bigint): Promise<number> {
+    const result = await this.pool.query(
+      `SELECT COUNT(*)::int AS count
+       FROM user_bookmark ub
+       JOIN cards c ON c.type = ub.type AND c.id = ub.card_id
+       WHERE ub.type = $1 AND ub.user_id = $2`,
+      [type, userId.toString()],
+    )
+    return Number(result.rows[0]?.count ?? 0)
+  }
+
+  /** 我的收藏：按收藏时间倒序，只返回仍存在的仓库。 */
+  async getBookmarkedCards(
+    type: AuthType,
+    userId: bigint,
+    page: number,
+  ): Promise<CardsPage> {
+    const safePage = Math.max(1, Math.floor(page) || 1)
+    const offset = (safePage - 1) * PAGE_SIZE
+    const [listResult, countResult] = await Promise.all([
+      this.pool.query(
+        `SELECT c.*,
+           COALESCE(owners.name, '') AS owner_name,
+           COALESCE(owners.avatar, '') AS owner_avatar,
+           (SELECT COUNT(*)::int FROM user_star us
+            WHERE us.type = c.type AND us.card_id = c.id) AS star_count,
+           (SELECT COUNT(*)::int FROM user_fork uf
+            WHERE uf.type = c.type AND uf.card_id = c.id) AS fork_count
+         FROM user_bookmark ub
+         JOIN cards c ON c.type = ub.type AND c.id = ub.card_id
+         LEFT JOIN users owners
+           ON owners.type = c.type AND owners.id = c.user_id
+         WHERE ub.type = $1 AND ub.user_id = $2
+         ORDER BY ub.created_at DESC, c.id DESC
+         LIMIT $3 OFFSET $4`,
+        [type, userId.toString(), PAGE_SIZE, offset],
+      ),
+      this.pool.query(
+        `SELECT COUNT(*)::int AS count
+         FROM user_bookmark ub
+         JOIN cards c ON c.type = ub.type AND c.id = ub.card_id
+         WHERE ub.type = $1 AND ub.user_id = $2`,
+        [type, userId.toString()],
+      ),
+    ])
+    return {
+      count: Number(countResult.rows[0]?.count ?? 0),
+      data: (listResult.rows as CardRow[]).map(toCard),
     }
   }
 

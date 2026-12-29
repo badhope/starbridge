@@ -58,3 +58,13 @@ CREATE TABLE IF NOT EXISTS user_fork (
 
 CREATE INDEX IF NOT EXISTS idx_user_fork_user ON user_fork (type, user_id);
 CREATE INDEX IF NOT EXISTS idx_user_fork_card ON user_fork (card_id);
+
+CREATE TABLE IF NOT EXISTS user_bookmark (
+  type TEXT NOT NULL CHECK (type IN ('GitHub', 'Gitee')),
+  user_id BIGINT NOT NULL,
+  card_id BIGINT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (type, user_id, card_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_bookmark_user ON user_bookmark (type, user_id, created_at DESC);

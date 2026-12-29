@@ -113,7 +113,7 @@ async function api(method, path, options = {}) {
 async function main() {
   console.log(`StarBridge smoke test -> ${BASE_URL}`)
 
-  await pool.query('TRUNCATE user_fork, user_star, cards, users RESTART IDENTITY')
+  await pool.query('TRUNCATE user_bookmark, user_fork, user_star, cards, users RESTART IDENTITY')
 
   // ---------- 数据库结构 ----------
   const userColumns = await tableColumns('users')
@@ -710,7 +710,7 @@ async function main() {
   ok('新用户首次同步与再次登录都正常，且不涉及启动货币')
 
   // ---------- 回 Star 提醒与次数对等 ----------
-  await pool.query('TRUNCATE user_fork, user_star, cards, users RESTART IDENTITY')
+  await pool.query('TRUNCATE user_bookmark, user_fork, user_star, cards, users RESTART IDENTITY')
   await pool.query(
     `INSERT INTO users (id, type, name, avatar, created_at, updated_at) VALUES
       (1001, 'GitHub', 'alice', 'https://example.com/alice.png', NOW(), NOW()),
@@ -885,8 +885,73 @@ async function main() {
   assert.equal(res.status, 200)
   assert.equal(res.json.isOwner, false)
   assert.equal(res.json.starred, true)
+  assert.equal(res.json.bookmarked, false)
   assert.equal(res.json.starHelpers[0].name, 'alice')
   ok('分享详情正确返回登录者的帮点状态、作者身份与伙伴')
+
+  // ---------- 项目收藏 / 稍后再看 ----------
+  res = await api('GET', '/api/card/bookmarks?type=GitHub')
+  assert.equal(res.status, 401)
+  ok('未登录无法读取我的收藏')
+
+  res = await api('POST', '/api/card/bookmark', {
+    cookie: alice,
+    body: { type: 'GitHub', cardId: 2 },
+  })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.bookmarked, true)
+  assert.equal(res.json.count, 1)
+  res = await api('POST', '/api/card/bookmark', {
+    cookie: alice,
+    body: { type: 'GitHub', cardId: 2 },
+  })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.count, 1)
+  ok('收藏项目幂等：重复收藏同一仓库不重复计数')
+
+  res = await api('GET', '/api/card/bookmarks?type=GitHub', { cookie: alice })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.count, 1)
+  assert.equal(res.json.data.length, 1)
+  assert.equal(res.json.data[0].id, '2')
+  assert.equal(res.json.data[0].owner.name, 'bob')
+  assert.equal(res.json.data[0].bookmarked, true)
+  assert.equal('userId' in res.json.data[0], false)
+  res = await api('GET', '/api/card/detail?type=GitHub&cardId=2', {
+    cookie: alice,
+  })
+  assert.equal(res.json.bookmarked, true)
+  res = await api('GET', '/api/card/@me?type=GitHub&start=0', { cookie: alice })
+  assert.equal(res.json.bookmarkCount, 1)
+  ok('收藏列表只返回现存仓库、带作者与收藏状态，详情与总览数量同步')
+
+  res = await api('DELETE', '/api/card/bookmark?type=GitHub&cardId=2', {
+    cookie: alice,
+  })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.bookmarked, false)
+  assert.equal(res.json.count, 0)
+  res = await api('GET', '/api/card/bookmarks?type=GitHub', { cookie: alice })
+  assert.equal(res.json.count, 0)
+  res = await api('GET', '/api/card/detail?type=GitHub&cardId=2', {
+    cookie: alice,
+  })
+  assert.equal(res.json.bookmarked, false)
+  ok('取消收藏后列表、详情与总览数量同步归零')
+
+  res = await api('POST', '/api/card/bookmark', {
+    cookie: alice,
+    body: { type: 'GitHub', cardId: 99999 },
+  })
+  assert.equal(res.status, 404)
+  assert.equal(res.json.code, 'CARD_NOT_FOUND')
+  res = await api('POST', '/api/card/bookmark', {
+    cookie: alice,
+    body: { type: 'Gitee', cardId: 2 },
+  })
+  assert.equal(res.status, 403)
+  assert.equal(res.json.code, 'TYPE_MISMATCH')
+  ok('收藏校验卡片存在性与跨平台权限')
 
   await pool.query(
     `INSERT INTO cards (id, type, user_id, title, context, repo_meta_at, repo_meta_failed, created_at, updated_at)

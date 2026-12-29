@@ -189,6 +189,7 @@ export async function getMyCards(type, start = 0) {
       count: 0,
       data: [],
       summary: null,
+      bookmarkCount: 0,
       error: apiErrorMessage(error, '仓库列表加载失败，请稍后重试。'),
     }
   }
@@ -230,6 +231,67 @@ export async function getMyReceived(type) {
       stars: [],
       forks: [],
       error: apiErrorMessage(error, '收到的帮助加载失败，请稍后重试。'),
+    }
+  }
+}
+
+/**
+ * 我的收藏（稍后再看）：按收藏时间倒序分页
+ */
+export async function getBookmarks(type, page = 1) {
+  try {
+    const res = await http('/api/card/bookmarks', { query: { type, page } })
+    return {
+      count: 0,
+      page: 1,
+      pageSize: 10,
+      pageCount: 0,
+      data: [],
+      ...res,
+      error: '',
+    }
+  } catch (error) {
+    return {
+      count: 0,
+      page: 1,
+      pageSize: 10,
+      pageCount: 0,
+      data: [],
+      error: apiErrorMessage(error, '收藏列表加载失败，请稍后重试。'),
+    }
+  }
+}
+
+/**
+ * 收藏 / 取消收藏项目（幂等）
+ */
+export async function bookmarkCard(type, cardId) {
+  try {
+    const res = await postForm('/api/card/bookmark', { type, cardId })
+    return { ok: true, bookmarked: true, count: Number(res?.count) || 0 }
+  } catch (error) {
+    return {
+      ok: false,
+      bookmarked: false,
+      count: 0,
+      message: apiErrorMessage(error, '收藏失败，请稍后再试。'),
+    }
+  }
+}
+
+export async function unbookmarkCard(type, cardId) {
+  try {
+    const res = await http('/api/card/bookmark', {
+      method: 'DELETE',
+      query: { type, cardId },
+    })
+    return { ok: true, bookmarked: false, count: Number(res?.count) || 0 }
+  } catch (error) {
+    return {
+      ok: false,
+      bookmarked: true,
+      count: 0,
+      message: apiErrorMessage(error, '取消收藏失败，请稍后再试。'),
     }
   }
 }

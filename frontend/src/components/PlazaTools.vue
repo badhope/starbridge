@@ -41,6 +41,18 @@
         {{ item.label }}
       </button>
     </div>
+
+    <button
+      class="density-toggle"
+      :class="{ active: density === 'compact' }"
+      type="button"
+      :aria-pressed="String(density === 'compact')"
+      :title="density === 'compact' ? '切换到舒适视图' : '切换到紧凑视图'"
+      @click="toggleDensity"
+    >
+      <AppIcon name="scroll" :size="14" />
+      {{ density === 'compact' ? '紧凑' : '舒适' }}
+    </button>
   </section>
 </template>
 
@@ -58,8 +70,12 @@ export default {
       type: String,
       default: 'active',
     },
+    density: {
+      type: String,
+      default: 'cozy',
+    },
   },
-  emits: ['search', 'sort-change'],
+  emits: ['search', 'sort-change', 'density-change'],
   data() {
     return {
       keyword: this.query,
@@ -121,6 +137,9 @@ export default {
       if (value !== this.sort) {
         this.$emit('sort-change', value)
       }
+    },
+    toggleDensity() {
+      this.$emit('density-change', this.density === 'compact' ? 'cozy' : 'compact')
     },
   },
 }
@@ -380,6 +399,50 @@ export default {
   }
   .sort-option {
     padding: 0 4px;
+    font-size: 12.5px;
+  }
+}
+
+.density-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex-shrink: 0;
+  height: 50px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 16px;
+  background: rgba(9, 27, 46, 0.72);
+  color: var(--sb-sky-muted);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 16px 34px -22px rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
+}
+
+.density-toggle:hover {
+  border-color: rgba(243, 181, 74, 0.5);
+  color: #fff7e8;
+}
+
+.density-toggle.active {
+  border-color: rgba(243, 181, 74, 0.62);
+  background: rgba(243, 181, 74, 0.14);
+  color: #ffe2a6;
+}
+
+@media (max-width: 720px) {
+  .density-toggle {
+    align-self: flex-end;
+    height: 36px;
+    border-radius: 12px;
     font-size: 12.5px;
   }
 }

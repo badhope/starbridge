@@ -26,8 +26,10 @@ import '@/assets/styles/app.scss'
 
 import AppIcon from '@/components/AppIcon.vue'
 import { initPwaInstall } from '@/lib/pwa.js'
+import { applyStoredDensity } from '@/lib/prefs.js'
 
 initPwaInstall()
+applyStoredDensity()
 
 const app = createApp(App)
 app.component('AppIcon', AppIcon)

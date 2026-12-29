@@ -10,6 +10,8 @@
 | 一键 Star / Fork | EachStar | 一键 Star，前端冷却 | Star + Fork，服务端每日/分钟/间隔限额 + 1:1 回赞提醒 | 已超出 |
 | 项目详情 | EachStar | 无 | 站内详情弹窗 + 公开页 `/p/` + SEO/JSON-LD | 已超出 |
 | 分享 | EachStar | 无 | `/s/:id` 预览、二维码、PWA Share Target | 已超出 |
+| 收藏 / 稍后再看 | daily.dev / Forem | bookmarks / reading list，独立于点赞，分页、归档移除 | **本轮新增** `user_bookmark` + `/api/card/bookmark(s)` + 详情收藏按钮 + 我的收藏列表 | 本轮补齐 |
+| 广场显示密度 | daily.dev onboarding | 用户可选 density，本地保存 | **本轮新增** 舒适 / 紧凑密度切换，持久化到 localStorage | 本轮补齐 |
 | README 徽章 | EachStar | 无 | `/badge/:id.svg` + 分享弹窗复制 Markdown | 已具备；参数保持白名单 |
 | README 数据卡 | github-readme-stats / shields / star-history | 数据卡 SVG、错误占位、缓存、主题与可访问性 | **本轮新增** `/card/:id.svg` + `?theme=light` + 分享弹窗预览与 Markdown | 已补齐（本轮） |
 | 贡献入口 | first-contributions / codetriage | 降低第一次贡献门槛、good first issue、分诊引导 | **本轮新增** 项目详情 + 公开页 good first issue / 提 Issue / 提 PR | 已补齐（本轮） |

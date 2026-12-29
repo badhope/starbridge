@@ -4,6 +4,11 @@ import { getUserType, isLogin } from '@/api/login'
 import { nologinMessage } from '@/lib/msg'
 import { sharedLandingMixin } from '@/lib/shared_landing.js'
 import {
+  applyCardDensity,
+  getCardDensity,
+  saveCardDensity,
+} from '@/lib/prefs.js'
+import {
   clearPendingPublish,
   consumeShareTarget,
   readPendingPublish,
@@ -27,6 +32,8 @@ export default {
       cardCount: 0,
       pageCount: 0,
       mySummary: null,
+      bookmarkCount: 0,
+      density: getCardDensity(),
       cardData: [],
       cardGroups: [],
       cardLoading: true,
@@ -36,6 +43,7 @@ export default {
     }
   },
   mounted() {
+    applyCardDensity(this.density)
     this.updateCard({})
     this.handleShareTarget()
 
@@ -43,6 +51,7 @@ export default {
     bus.on('updateUser', this.updateUser)
     bus.on('cardStarChanged', this.handleCardStarChanged)
     bus.on('cardForkChanged', this.handleCardForkChanged)
+    bus.on('cardBookmarkChanged', this.handleCardBookmarkChanged)
     bus.on('openHelp', this.openHelp)
   },
   beforeUnmount() {
@@ -51,6 +60,7 @@ export default {
     bus.off('updateUser', this.updateUser)
     bus.off('cardStarChanged', this.handleCardStarChanged)
     bus.off('cardForkChanged', this.handleCardForkChanged)
+    bus.off('cardBookmarkChanged', this.handleCardBookmarkChanged)
     bus.off('openHelp', this.openHelp)
   },
   methods: {
@@ -100,6 +110,15 @@ export default {
       if (info.starCount != undefined) card.starCount = info.starCount
       if (info.starred) card.starred = true
     },
+    handleCardBookmarkChanged(info = {}) {
+      if (info.count != null) this.bookmarkCount = Number(info.count) || 0
+      const card = this.cardData.find((item) => item.id === info.cardId)
+      if (card && info.bookmarked != null) card.bookmarked = Boolean(info.bookmarked)
+    },
+    setDensity(value) {
+      this.density = saveCardDensity(value)
+      applyCardDensity(this.density)
+    },
     async updateCard(info = {}) {
       this.cardLoading = true
       this.type =
@@ -127,6 +146,7 @@ export default {
         this.cardCount = nowData.count
         this.pageCount = Math.ceil(nowData.count / 10)
         this.mySummary = nowData.summary || null
+        this.bookmarkCount = Number(nowData.bookmarkCount) || 0
         this.cardData = nowData.data
         this.cardGroups = []
         this.cardError = nowData.error || ''

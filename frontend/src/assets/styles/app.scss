@@ -1097,3 +1097,45 @@ img {
     font-size: 16px;
   }
 }
+
+/* ===== 广场显示密度：舒适 / 紧凑（参考 daily.dev 用户偏好，存于 localStorage） ===== */
+html[data-density="compact"] .owner-groups .repo-row {
+  padding: 13px 16px;
+  gap: 11px;
+}
+
+html[data-density="compact"] .owner-groups .repo-row .repo-desc {
+  margin-top: 5px;
+  line-height: 1.55;
+}
+
+html[data-density="compact"] .owner-groups .repo-row .repo-official-desc {
+  display: none;
+}
+
+html[data-density="compact"] .owner-groups .owner-head {
+  padding-top: 12px;
+  padding-bottom: 10px;
+}
+
+html[data-density="compact"] .m-owner-group.is-flat .m-group-list {
+  gap: 8px;
+}
+
+html[data-density="compact"] .m-card {
+  padding: 12px;
+}
+
+html[data-density="compact"] .m-owner-group:not(.is-flat) .m-card {
+  padding: 11px 12px;
+}
+
+html[data-density="compact"] .m-card .m-card-desc {
+  margin-top: 6px;
+  line-height: 1.55;
+  -webkit-line-clamp: 2;
+}
+
+html[data-density="compact"] .m-card .m-card-official-desc {
+  display: none;
+}

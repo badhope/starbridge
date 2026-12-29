@@ -14,6 +14,7 @@
 import {
   ArrowUpRight,
   Bell,
+  Bookmark,
   BookMarked,
   Check,
   ChevronDown,
@@ -46,6 +47,8 @@ const ICONS = {
   'arrow-up-right': ArrowUpRight,
   alert: CircleAlert,
   bell: Bell,
+  bookmark: Bookmark,
+  'bookmark-filled': Bookmark,
   check: Check,
   'chevron-down': ChevronDown,
   'chevron-right': ChevronRight,
@@ -94,7 +97,7 @@ export default {
       return ICONS[this.name] || CircleAlert
     },
     filled() {
-      return this.name === 'star-filled'
+      return this.name === 'star-filled' || this.name === 'bookmark-filled'
     },
   },
 }

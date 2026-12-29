@@ -12,6 +12,14 @@ export const getCardMiddleware = () => {
   router.get('/@me', controller.getSelfCards)
   router.get('/activity', controller.getActivity)
   router.get('/received', controller.getReceivedActivity)
+  router.get('/bookmarks', controller.getBookmarks)
+  const bookmarkLimit = rateLimit({
+    name: 'card-bookmark',
+    windowMs: 60_000,
+    max: 60,
+  })
+  router.post('/bookmark', bookmarkLimit, controller.bookmarkCard)
+  router.delete('/bookmark', bookmarkLimit, controller.unbookmarkCard)
   router.get('/return-favorites', controller.getReturnFavorites)
   router.post(
     '/return-favorites/seen',

@@ -315,6 +315,14 @@ StarBridge（星桥）是一个基于 **EachStar** 改造而来的开源项目�
 - **对标学习记录与贡献指南**：新增 `docs/BENCHMARK-LOG.md` 与 `docs/BENCHMARK-MATRIX.md`，记录 EachStar、github-readme-stats、shields、star-history、first-contributions、codetriage、opensource.guide 的逐模块对照、拒收项（星币/悬赏、明文 Cookie、仓库内私钥、多皮肤服务、GitHub 抓取等）与后续 P2（帮点历史趋势、OG 数据卡）；新增 `docs/CONTRIBUTING.md` 写清本地开发、测试、提 PR 与第一次贡献路径；帮助 FAQ 补充「第一次参与开源从哪里开始」。
 - **部署与验证**：香港入口/北京源站 Nginx 与 `Caddyfile` 同步把 `/card/` 纳入公开只读反代；PWA 导航回退排除 `/card/`，避免把 SVG 当页面缓存。后端 typecheck/build/严格未使用检查通过，Eta 数据卡实测转义；前端构建通过（未新增依赖）；本地 Playwright 验证桌面/移动详情贡献外链、分享弹窗数据卡预览（桌面 420×196、移动等比缩放）与两份 Markdown、无横向溢出；冒烟测试新增公开页与 `/card/:id.svg` 断言（CI 跑 PostgreSQL）。
 
+
+### 29. Wave 4：项目收藏与广场显示密度（2026-12-30）
+
+- **项目收藏 / 稍后再看**：新增 `user_bookmark` 表（`type + user_id + card_id` 复合主键，`ensureSchema()` 幂等建表）与 `GET /api/card/bookmarks`、`POST /api/card/bookmark`、`DELETE /api/card/bookmark`。收藏按时间倒序分页（10 条/页），只 join 仍存在的 `cards`，仓库删除后自动从列表和计数消失；重复收藏幂等；`/api/card/detail`、广场卡片与 `@me` 返回 `bookmarked` / `bookmarkCount`。项目详情操作区新增「收藏 / 已收藏」按钮；「我的仓库」总览新增「我的收藏」入口与 `BookmarksDialog`（查看详情、直达仓库、取消收藏、加载更多）。
+- **广场显示密度**：参考 daily.dev onboarding 的 density 偏好，`PlazaTools` 新增「舒适 / 紧凑」切换，选择保存在 localStorage（键 `starbridge-density`），全局通过 `html[data-density]` 应用紧凑样式（缩小卡片内边距、压缩描述行数、隐藏次要官方简介），桌面与移动端共用。
+- **帮助 / 公告 / 对标记录**：帮助 FAQ 新增收藏与显示密度问答；公告新增 2 条；`docs/BENCHMARK-LOG.md` / `docs/BENCHMARK-MATRIX.md` 记录 daily.dev、Forem、Discourse 对照结论（收藏幂等、只 join 现存卡片、分页上限、输入校验；通知聚合/举报治理留作 P2）。
+- **验证**：后端 typecheck/build/严格未使用检查通过；冒烟脚本新增收藏鉴权、幂等、列表/详情/总览同步、取消归零、404/跨平台 403 断言并加入 `user_bookmark` 清库；前端 build 通过（index 338.26 kB / gzip 119.06 kB，precache 20 entries 1607.49 KiB）；本地 Playwright 验证收藏切换与我的收藏列表、显示密度持久化、桌面/移动无溢出无 pageerror。
+
 ## 下载客户端（Android / Windows / PWA）
 
 所有安装包发布在 [GitHub Releases](https://github.com/badhope/starbridge/releases/latest)：
@@ -459,7 +467,10 @@ npm run preview        # 本地预览构建产物（带 /api 代理）
 | GET | `/oauth/github/callback` | OAuth 回调，写签名会话并跳回前端 |
 | POST | `/oauth/:type/logout` | 退出登录，清空会话 Cookie（状态变更接口，旧的 GET 入口已移除） |
 | GET | `/api/card/grouped?type=GitHub&page=1&sort=active` | 发现页按作者分组的仓库列表（4 位作者/页，同一作者的全部仓库放在同一组不跨页），含作者 `name/avatar`、`isOwner` 与卡片 `starred`；`sort` 支持 `active`（最近活跃）、`newest`（最新发布）、`stars`（帮点最多）、`forks`（Fork 最多） |
-| GET | `/api/card/@me?type=GitHub&start=0` | 我的卡片与互助总览 `summary` |
+| GET | `/api/card/@me?type=GitHub&start=0` | 我的卡片、互助总览 `summary` 与收藏数 `bookmarkCount` |
+| GET | `/api/card/bookmarks?type=GitHub&page=1` | 我的收藏（稍后再看）：按收藏时间倒序分页（10 条/页），只返回仍存在的仓库，含作者与 `bookmarked: true` |
+| POST | `/api/card/bookmark` | 收藏仓库（`type`、`cardId`），幂等写入，返回 `bookmarked` 与最新 `count`；需要登录 |
+| DELETE | `/api/card/bookmark?type=GitHub&cardId=1` | 取消收藏自己的记录，返回 `bookmarked: false` 与最新 `count`；需要登录 |
 | GET | `/api/card/return-favorites?type=GitHub` | 回 Star 提醒：谁帮过我、帮点次数、我已回次数、对方可回 Star 的仓库；只统计当前仍存在的仓库，已删除仓库上的历史 Star 不再计入；`pending` 为还差回 Star 且有仓库可回的人数；`unseen` / `unseenData` 为未读新帮点；`quota` 为今日 Star 配额 |
 | POST | `/api/card/return-favorites/seen?type=GitHub` | 标记回赞提醒已读，之后新帮点才会再次弹窗 |
 | GET | `/api/card/activity?type=GitHub` | 我的互助记录：我帮点过的 Star 与我 Fork 过的仓库（最近 50 条） |
