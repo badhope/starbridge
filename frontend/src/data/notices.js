@@ -3,6 +3,10 @@
 export const notices = [
   {
     date: '2026.12.29',
+    text: '再接一层底：公开项目页、分享页、404 与徽章改由 Eta 模板自动转义渲染，JSON-LD 用 serialize-javascript 安全输出；新手引导接入 VueUse，搜索防抖改用 es-toolkit',
+  },
+  {
+    date: '2026.12.29',
     text: '工程减负：Cookie、设备判断、相对时间与复制链接改用 js-cookie、is-mobile、timeago.js、copy-to-clipboard；后端 HTML 转义与并发池改用 escape-html、PromisePool；桌面与移动共用广场和回赞逻辑，减少重复代码',
   },
   {

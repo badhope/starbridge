@@ -45,6 +45,8 @@
 </template>
 
 <script>
+import { debounce } from 'es-toolkit'
+
 export default {
   name: 'PlazaTools',
   props: {
@@ -61,7 +63,6 @@ export default {
   data() {
     return {
       keyword: this.query,
-      timer: null,
       composing: false,
       sortOptions: [
         { value: 'active', label: '最近活跃' },
@@ -78,16 +79,17 @@ export default {
       }
     },
   },
+  created() {
+    // es-toolkit debounce 统一管理输入防抖与卸载清理
+    this.debouncedSubmit = debounce(() => this.submit(), 320)
+  },
   beforeUnmount() {
-    if (this.timer) clearTimeout(this.timer)
+    this.debouncedSubmit?.cancel()
   },
   methods: {
     onCompositionStart() {
       this.composing = true
-      if (this.timer) {
-        clearTimeout(this.timer)
-        this.timer = null
-      }
+      this.debouncedSubmit?.cancel()
     },
     onCompositionEnd() {
       this.composing = false
@@ -95,18 +97,11 @@ export default {
     },
     onInput() {
       if (this.composing) return
-      if (this.timer) clearTimeout(this.timer)
-      this.timer = setTimeout(() => {
-        this.timer = null
-        this.submit()
-      }, 320)
+      this.debouncedSubmit()
     },
     onEnter(e) {
       if (e?.isComposing || this.composing) return
-      if (this.timer) {
-        clearTimeout(this.timer)
-        this.timer = null
-      }
+      this.debouncedSubmit?.cancel()
       this.submit()
     },
     submit() {
@@ -116,10 +111,7 @@ export default {
       }
     },
     clear() {
-      if (this.timer) {
-        clearTimeout(this.timer)
-        this.timer = null
-      }
+      this.debouncedSubmit?.cancel()
       this.keyword = ''
       if (this.query) {
         this.$emit('search', '')

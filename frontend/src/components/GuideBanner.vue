@@ -60,46 +60,34 @@
   </section>
 </template>
 
-<script>
-const STORAGE_KEY = 'starbridge_guide_banner_dismissed_v1'
+<script setup>
+import { computed, onMounted, ref } from 'vue'
+import { useMediaQuery, useStorage } from '@vueuse/core'
 
-export default {
-  name: 'GuideBanner',
-  emits: ['open'],
-  data() {
-    return {
-      visible: true,
-      collapsed: false,
-      steps: [
-        { no: '01', title: '登录账号', desc: 'GitHub 一键登录' },
-        { no: '02', title: '帮点 Star / Fork', desc: '给喜欢的仓库点星' },
-        { no: '03', title: '发布自己的仓库', desc: '免费发布并读简介' },
-        { no: '04', title: '分享与回赞', desc: '发给朋友互相点亮' },
-      ],
-    }
-  },
-  mounted() {
-    try {
-      if (window.localStorage.getItem(STORAGE_KEY) === '1') {
-        this.visible = false
-      }
-      this.collapsed = Boolean(
-        window.matchMedia && window.matchMedia('(max-width: 720px)').matches,
-      )
-    } catch (err) {
-      // 存储不可用时默认展示引导
-    }
-  },
-  methods: {
-    dismiss() {
-      this.visible = false
-      try {
-        window.localStorage.setItem(STORAGE_KEY, '1')
-      } catch (err) {
-        // 存储不可用时只隐藏当前页面
-      }
-    },
-  },
+defineOptions({ name: 'GuideBanner' })
+defineEmits(['open'])
+
+const STORAGE_KEY = 'starbridge_guide_banner_dismissed_v1'
+const STEPS = [
+  { no: '01', title: '登录账号', desc: 'GitHub 一键登录' },
+  { no: '02', title: '帮点 Star / Fork', desc: '给喜欢的仓库点星' },
+  { no: '03', title: '发布自己的仓库', desc: '免费发布并读简介' },
+  { no: '04', title: '分享与回赞', desc: '发给朋友互相点亮' },
+]
+
+// useStorage 自带序列化与存储不可用兜底；useMediaQuery 负责响应式断点监听
+const dismissed = useStorage(STORAGE_KEY, '0')
+const isNarrow = useMediaQuery('(max-width: 720px)')
+const visible = computed(() => dismissed.value !== '1')
+const collapsed = ref(false)
+const steps = STEPS
+
+onMounted(() => {
+  collapsed.value = isNarrow.value
+})
+
+function dismiss() {
+  dismissed.value = '1'
 }
 </script>
 

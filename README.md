@@ -281,6 +281,13 @@ StarBridge（星桥）是一个基于 **EachStar** 改造而来的开源项目�
 - **刻意保留的手写部分**：Android 原生 WebView 外壳、Electron 主进程导航守卫与窗口状态、生产 CONNECT 白名单代理、PostgreSQL 仓储 SQL 与 `ensureSchema()` 都属于强定制 / 零依赖小体量实现，替换成框架会引入更大依赖与迁移风险，因此不强行套库。
 - **验证**：前端构建与本地 Playwright（桌面 1440 / 移动 390）通过，覆盖 js-cookie 登录态、is-mobile 路由、timeago 相对时间、剪贴板复制、帮助/分享/公告与回赞；后端 typecheck、严格未使用检查与构建通过；冒烟测试补充分享页 HTML 注入转义断言，CI 全绿后部署线上。
 
+### 24. 再深挖一层：服务端模板化与剩余好用的生态替换（2026-12-29）
+
+- **服务端页面改用 Eta 模板**：`share.ts` / `public.ts` 里手写拼接的 HTML、SVG、sitemap 字符串全部迁到 `backend/src/templates/*.eta` + `partials/head_meta.eta` + 外置 CSS；依赖 Eta 自动 HTML/XML 转义，公开页、分享页、404、徽章与站点地图共用同一套 SEO 头与样式，新增页面不用再手写转义。`npm run build` 通过 `scripts/copy-templates.mjs` 把模板复制进 `dist/templates`，开发 / 生产 / Docker 路径一致。
+- **JSON-LD 安全序列化**：手写 `JSON.stringify + replace('<')` 改为 `serialize-javascript`（`isJSON: true`），统一转义 `<`、`/`、`U+2028/U+2029`，避免内联脚本被截断；同时移除上一轮直接依赖的 `escape-html`。
+- **前端继续用生态替代小轮子**：`PlazaTools.vue` 手写 `setTimeout` 搜索防抖改为 `es-toolkit` 的 `debounce`（统一取消与卸载清理）；`GuideBanner.vue` 手写 `localStorage` 读写与 `matchMedia` 判断改为 `@vueuse/core` 的 `useStorage` / `useMediaQuery`，存储不可用与响应式断点由库兜底。
+- **验证**：后端 typecheck / 严格检查 / 构建与模板单测通过（分享页转义、公开页 JSON-LD 可解析、徽章、sitemap、404 全匹配）；前端构建通过；本地 Playwright 验证新手引导展示/收起/持久化、搜索防抖与回车立即搜索、移动端折叠状态，无页面报错；CI 全绿后部署线上。
+
 ## 下载客户端（Android / Windows / PWA）
 
 所有安装包发布在 [GitHub Releases](https://github.com/badhope/starbridge/releases/latest)：
@@ -293,8 +300,8 @@ StarBridge（星桥）是一个基于 **EachStar** 改造而来的开源项目�
 
 ## 技术栈
 
-- 前端：Vue 3 + Vite 8 + Element Plus + Vue Router（hash 模式）+ axios + Lucide 图标（`lucide-vue-next`）+ `js-cookie` / `is-mobile` / `timeago.js` / `copy-to-clipboard`；PWA 由 `vite-plugin-pwa`（Workbox）生成；按 UA 自动进入桌面版 / 移动版。
-- 后端：Koa 3 + @koa/router + koa-body + TypeScript 5.9 + pg + PostgreSQL + `escape-html` + `@supercharge/promise-pool` + `rate-limiter-flexible`（接口限流）+ `lru-cache`（头像缓存）；仓库元数据与 OAuth 通过 axios 访问 GitHub / Gitee；Node 22+ 运行。
+- 前端：Vue 3 + Vite 8 + Element Plus + Vue Router（hash 模式）+ axios + Lucide 图标（`lucide-vue-next`）+ `js-cookie` / `is-mobile` / `timeago.js` / `copy-to-clipboard` / `@vueuse/core` / `es-toolkit`；PWA 由 `vite-plugin-pwa`（Workbox）生成；按 UA 自动进入桌面版 / 移动版。
+- 后端：Koa 3 + @koa/router + koa-body + TypeScript 5.9 + pg + PostgreSQL + `eta`（服务端模板自动转义）+ `serialize-javascript`（JSON-LD 安全序列化）+ `@supercharge/promise-pool` + `rate-limiter-flexible`（接口限流）+ `lru-cache`（头像缓存）；仓库元数据与 OAuth 通过 axios 访问 GitHub / Gitee；Node 22+ 运行。
 - 数据库：PostgreSQL（初始化脚本 `backend/createTables.sql`）。
 - 部署：线上采用 **香港 443 入口 → SSH 反向隧道 → 北京源站（Nginx 标准 HTTPS + 用户态 Node 后端 + PostgreSQL）**；仓库同时保留 Docker Compose（PostgreSQL + 后端 + Caddy）供自托管选用，详见 [`deploy/production/README.md`](deploy/production/README.md)。
 
@@ -462,9 +469,10 @@ npm run preview        # 本地预览构建产物（带 /api 代理）
 │   │   ├── app.ts           入口、CORS、错误处理、健康检查
 │   │   ├── config.ts        环境变量加载
 │   │   ├── errors.ts        业务错误类型
-│   │   ├── utils/           公开页路径与站内链接工具
+│   │   ├── templates/       Eta 服务端页面模板与样式（分享页、公开页、徽章、sitemap）
+│   │   ├── utils/           公开页路径、站内链接与模板渲染工具
 │   │   └── types.ts         类型定义
-│   ├── scripts/smoke-test.mjs
+│   ├── scripts/smoke-test.mjs 与 copy-templates.mjs（构建时复制模板）
 │   ├── createTables.sql     数据库表结构
 │   ├── Dockerfile
 │   └── .env.example

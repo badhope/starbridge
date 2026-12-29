@@ -1,0 +1,14 @@
+<meta name="description" content="<%= it.description %>">
+<% if (it.canonical) { %><link rel="canonical" href="<%= it.canonical %>">
+<% } %><meta property="og:site_name" content="StarBridge 星桥">
+<% if (it.ogType) { %><meta property="og:type" content="<%= it.ogType %>">
+<% } %><meta property="og:title" content="<%= it.title %>">
+<meta property="og:description" content="<%= it.description %>">
+<% if (it.canonical) { %><meta property="og:url" content="<%= it.canonical %>">
+<% } %><% if (it.image) { %><meta property="og:image" content="<%= it.image %>">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<% } %><meta name="twitter:card" content="<%= it.image ? 'summary_large_image' : 'summary' %>">
+<meta name="theme-color" content="#061320">
+<% if (it.jsonLd) { %><script type="application/ld+json"><%~ it.jsonLd %></script>
+<% } %>

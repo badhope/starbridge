@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= it.title %></title>
+  <%~ include('partials/head_meta', it) %>
+  <style><%~ it.style %></style>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/"><span class="mark" aria-hidden="true">✦</span><strong>StarBridge<em>星桥</em></strong></a>
+    <nav><a href="/">项目广场</a><a href="https://github.com/badhope/starbridge" rel="noopener">本站已开源</a></nav>
+  </header>
+  <main>
+    <article class="card">
+      <section class="hero">
+        <div class="eyebrow">✦ 项目档案 · 子夜星图</div>
+        <div class="title-row">
+          <span class="repo-mark" aria-hidden="true"><%= it.mark %></span>
+          <div>
+            <h1><%= it.fullName %></h1>
+            <p class="byline"><%= it.ownerName %> 的作品 · <%= it.typeLabel %></p>
+          </div>
+        </div>
+        <p class="context"><%= it.primaryContext %></p>
+        <% if (it.officialDescription) { %><p class="official"><span>仓库简介</span><%= it.officialDescription %></p>
+        <% } %><div class="chips"><% for (const chip of it.chips) { %><span class="<%= chip.className %>"><%= chip.text %></span><% } %></div>
+        <% if (it.topics.length) { %><div class="topics"><% for (const topic of it.topics) { %><span class="topic">#<%= topic %></span><% } %></div>
+        <% } %><div class="actions">
+          <a class="btn primary" href="<%= it.target %>">在星桥打开并点亮</a>
+          <a class="btn" href="<%= it.repoUrl %>" target="_blank" rel="noopener noreferrer">去 <%= it.typeLabel %> 看仓库 ↗</a>
+        </div>
+        <div class="badge-row">
+          <span>README 徽章</span>
+          <img src="<%= it.badgeUrl %>" alt="StarBridge 星桥徽章" width="236" height="32">
+        </div>
+      </section>
+      <% if (it.otherItems.length) { %><section class="more"><h2><%= it.ownerName %> 的其他项目</h2><ul><% for (const item of it.otherItems) { %><li><a href="<%= item.path %>"><strong><%= item.name %></strong><small><%= item.desc %></small></a></li><% } %></ul></section>
+      <% } %></article>
+  </main>
+  <footer>星点成桥 · 开源项目互助社区 · <a href="<%= it.base %>/">starbridge.badhope.top</a></footer>
+</body>
+</html>

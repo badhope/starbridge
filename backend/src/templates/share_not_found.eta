@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= it.title %></title>
+  <%~ include('partials/head_meta', it) %>
+  <style><%~ it.style %></style>
+</head>
+<body>
+  <main>
+    <div class="mark" aria-hidden="true">✦</div>
+    <h1>这个项目不在这里了</h1>
+    <p>可能作者已经删除，或者链接里的编号不对。广场上还有别的仓库在等一颗星。</p>
+    <a href="/">去项目广场看看</a>
+    <small>StarBridge 星桥</small>
+  </main>
+</body>
+</html>

@@ -11,9 +11,11 @@
     "preview": "vite preview --host 0.0.0.0 --port 4173"
   },
   "dependencies": {
+    "@vueuse/core": "^15.1.0",
     "axios": "^1.23.0",
     "copy-to-clipboard": "^4.0.2",
     "element-plus": "^2.14.10",
+    "es-toolkit": "^1.54.0",
     "is-mobile": "^5.0.0",
     "js-cookie": "^3.0.8",
     "lucide-vue-next": "^0.545.0",

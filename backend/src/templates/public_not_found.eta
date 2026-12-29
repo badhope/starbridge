@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= it.title %></title>
+  <%~ include('partials/head_meta', it) %>
+  <style><%~ it.style %></style>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/"><span class="mark" aria-hidden="true">✦</span><strong>StarBridge<em>星桥</em></strong></a>
+  </header>
+  <main>
+    <article class="card empty">
+      <div class="mark" aria-hidden="true">✦</div>
+      <h1>这个项目不在星桥广场</h1>
+      <p>可能它还没有被作者递上来，或者已经被删除。广场上还有别的仓库在等一颗星。</p>
+      <a class="btn primary" href="/">去项目广场看看</a>
+    </article>
+  </main>
+  <footer>星点成桥 · 开源项目互助社区</footer>
+</body>
+</html>

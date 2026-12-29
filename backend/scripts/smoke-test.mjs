@@ -967,7 +967,14 @@ async function main() {
   assert.match(res.text, /<title>octocat\/bob-demo · StarBridge 星桥<\/title>/)
   assert.match(res.text, /<meta property="og:title" content="octocat\/bob-demo · StarBridge 星桥">/)
   assert.match(res.text, /<link rel="canonical" href="http:\/\/127\.0\.0\.1:3050\/p\/octocat\/bob-demo">/)
-  assert.match(res.text, /<script type="application\/ld\+json">[^<]*"@type":"SoftwareSourceCode"[^<]*"name":"octocat\/bob-demo"/)
+  const ldMatch = res.text.match(
+    /<script type="application\/ld\+json">([\s\S]*?)<\/script>/,
+  )
+  assert.ok(ldMatch)
+  const ld = JSON.parse(ldMatch[1])
+  assert.equal(ld['@type'], 'SoftwareSourceCode')
+  assert.equal(ld.name, 'octocat/bob-demo')
+  assert.equal(ld.codeRepository, 'https://github.com/octocat/bob-demo')
   assert.match(res.text, /href="\/#\/\?card=2"/)
   assert.match(res.text, /bob 的其他项目/)
   assert.match(res.text, /href="\/p\/octocat\/bob-second"/)
