@@ -113,7 +113,7 @@ async function api(method, path, options = {}) {
 async function main() {
   console.log(`StarBridge smoke test -> ${BASE_URL}`)
 
-  await pool.query('TRUNCATE user_bookmark, user_fork, user_star, cards, users RESTART IDENTITY')
+  await pool.query('TRUNCATE user_notification_read, user_bookmark, user_fork, user_star, cards, users RESTART IDENTITY')
 
   // ---------- 数据库结构 ----------
   const userColumns = await tableColumns('users')
@@ -619,6 +619,111 @@ async function main() {
   assert.deepEqual(res.json, { stars: [], forks: [] })
   ok('还没收到帮助时返回空列表')
 
+  // ---------- 通知中心：类型筛选、未读计数、单条/全部已读 ----------
+  res = await api('GET', '/api/card/notifications?type=GitHub')
+  assert.equal(res.status, 401)
+  ok('未登录无法读取通知中心')
+
+  res = await api('GET', '/api/card/notifications?type=Gitee', { cookie: alice })
+  assert.equal(res.status, 403)
+  assert.equal(res.json.code, 'TYPE_MISMATCH')
+  ok('通知中心拒绝跨平台读取')
+
+  res = await api('GET', '/api/card/notifications?type=GitHub', { cookie: alice })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.counts.all, 4)
+  assert.equal(res.json.counts.star, 3)
+  assert.equal(res.json.counts.fork, 1)
+  assert.equal(res.json.counts.unread, 4)
+  assert.equal(res.json.unreadCount, 4)
+  assert.equal(res.json.data.length, 4)
+  assert.equal(res.json.data.every((item) => /^(star|fork):\d+$/.test(item.eventKey)), true)
+  assert.equal(res.json.data.some((item) => item.eventType === 'star'), true)
+  assert.equal(res.json.data.some((item) => item.eventType === 'fork'), true)
+  assert.equal(res.json.data.every((item) => item.read === false), true)
+  assert.equal('userId' in res.json.data[0], false)
+  assert.equal('userId' in res.json.data[0].actor, false)
+  const firstStarNotice = res.json.data.find((item) => item.eventType === 'star')
+  assert.ok(firstStarNotice.actor.name)
+  ok('通知中心按 Star/Fork 汇总收到的帮助，返回未读计数且不泄漏 userId')
+
+  res = await api('GET', '/api/card/notifications?type=GitHub&filter=star', {
+    cookie: alice,
+  })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.count, 3)
+  assert.equal(res.json.data.length, 3)
+  assert.equal(res.json.data.every((item) => item.eventType === 'star'), true)
+  res = await api('GET', '/api/card/notifications?type=GitHub&filter=fork', {
+    cookie: alice,
+  })
+  assert.equal(res.json.count, 1)
+  assert.equal(res.json.data[0].eventType, 'fork')
+  res = await api('GET', '/api/card/notifications?type=GitHub&filter=unread', {
+    cookie: alice,
+  })
+  assert.equal(res.json.count, 4)
+  res = await api('GET', '/api/card/notifications?type=GitHub&filter=bogus', {
+    cookie: alice,
+  })
+  assert.equal(res.json.count, 4)
+  ok('通知中心支持全部/未读/Star/Fork 筛选，非法筛选回退全部')
+
+  res = await api('POST', '/api/card/notifications/read', {
+    cookie: alice,
+    body: { type: 'GitHub', eventKey: firstStarNotice.eventKey },
+  })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.ok, true)
+  res = await api('GET', '/api/card/notifications?type=GitHub', { cookie: alice })
+  assert.equal(res.json.counts.unread, 3)
+  assert.equal(
+    res.json.data.find((item) => item.eventKey === firstStarNotice.eventKey).read,
+    true,
+  )
+  ok('单条通知标为已读后未读数减少、已读状态持久')
+
+  res = await api('POST', '/api/card/notifications/read', {
+    cookie: alice,
+    body: { type: 'GitHub', eventKey: 'star:99999999' },
+  })
+  assert.equal(res.status, 404)
+  assert.equal(res.json.code, 'NOTIFICATION_NOT_FOUND')
+  res = await api('POST', '/api/card/notifications/read', {
+    cookie: alice,
+    body: { type: 'GitHub', eventKey: 'bad' },
+  })
+  assert.equal(res.status, 400)
+  assert.equal(res.json.code, 'INVALID_PARAM')
+  res = await api('POST', '/api/card/notifications/read', {
+    cookie: alice,
+    body: { type: 'Gitee', eventKey: firstStarNotice.eventKey },
+  })
+  assert.equal(res.status, 403)
+  res = await api('POST', '/api/card/notifications/read', {
+    body: { type: 'GitHub', all: true },
+  })
+  assert.equal(res.status, 401)
+  ok('通知已读校验归属、eventKey 格式与登录/平台权限')
+
+  res = await api('POST', '/api/card/notifications/read', {
+    cookie: alice,
+    body: { type: 'GitHub', all: true },
+  })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.all, true)
+  res = await api('GET', '/api/card/notifications?type=GitHub&filter=unread', {
+    cookie: alice,
+  })
+  assert.equal(res.json.count, 0)
+  assert.equal(res.json.unreadCount, 0)
+  assert.deepEqual(res.json.data, [])
+  res = await api('GET', '/api/card/notifications?type=GitHub&filter=star', {
+    cookie: alice,
+  })
+  assert.equal(res.json.data.every((item) => item.read === true), true)
+  ok('全部标为已读后未读列表清空、各类型通知仍保留并标记已读')
+
   res = await api('GET', '/api/card/@me?type=GitHub&start=0', { cookie: dave })
   assert.equal(res.status, 403)
   ok('Gitee 会话访问 GitHub 我的仓库被拒绝')
@@ -710,7 +815,7 @@ async function main() {
   ok('新用户首次同步与再次登录都正常，且不涉及启动货币')
 
   // ---------- 回 Star 提醒与次数对等 ----------
-  await pool.query('TRUNCATE user_bookmark, user_fork, user_star, cards, users RESTART IDENTITY')
+  await pool.query('TRUNCATE user_notification_read, user_bookmark, user_fork, user_star, cards, users RESTART IDENTITY')
   await pool.query(
     `INSERT INTO users (id, type, name, avatar, created_at, updated_at) VALUES
       (1001, 'GitHub', 'alice', 'https://example.com/alice.png', NOW(), NOW()),

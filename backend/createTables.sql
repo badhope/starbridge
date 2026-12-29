@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS users (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   return_reminder_seen_at TIMESTAMPTZ,
+  notifications_seen_at TIMESTAMPTZ,
   PRIMARY KEY (type, id)
 );
 
@@ -68,3 +69,11 @@ CREATE TABLE IF NOT EXISTS user_bookmark (
 );
 
 CREATE INDEX IF NOT EXISTS idx_user_bookmark_user ON user_bookmark (type, user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS user_notification_read (
+  type TEXT NOT NULL CHECK (type IN ('GitHub', 'Gitee')),
+  user_id BIGINT NOT NULL,
+  event_key TEXT NOT NULL,
+  read_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (type, user_id, event_key)
+);

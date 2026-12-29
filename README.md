@@ -323,6 +323,14 @@ StarBridge（星桥）是一个基于 **EachStar** 改造而来的开源项目�
 - **帮助 / 公告 / 对标记录**：帮助 FAQ 新增收藏与显示密度问答；公告新增 2 条；`docs/BENCHMARK-LOG.md` / `docs/BENCHMARK-MATRIX.md` 记录 daily.dev、Forem、Discourse 对照结论（收藏幂等、只 join 现存卡片、分页上限、输入校验；通知聚合/举报治理留作 P2）。
 - **验证**：后端 typecheck/build/严格未使用检查通过；冒烟脚本新增收藏鉴权、幂等、列表/详情/总览同步、取消归零、404/跨平台 403 断言并加入 `user_bookmark` 清库；前端 build 通过（index 338.26 kB / gzip 119.06 kB，precache 20 entries 1607.49 KiB）；本地 Playwright 验证收藏切换与我的收藏列表、显示密度持久化、桌面/移动无溢出无 pageerror。
 
+
+### 30. Wave 4 补齐：通知中心（2026-12-30）
+
+- **通知中心**：新增 `GET /api/card/notifications` 与 `POST /api/card/notifications/read`，基于现有 `user_star` / `user_fork` 真实事件生成通知，不复制业务数据；支持 `all / unread / star / fork` 筛选、20 条/页分页、`counts`（all/star/fork/unread）与 `unreadCount`；每条通知带 `eventKey`（`star:<id>` / `fork:<id>`）、事件类型、仓库、操作者昵称/头像与已读状态，不泄漏 `userId`。
+- **已读状态**：`users.notifications_seen_at` 记录「全部已读」时间，`user_notification_read`（复合主键 `type,user_id,event_key`）记录单条已读；只读查询需登录与平台一致，标单条会校验事件归属（只能标自己仓库收到的帮助），非法 `eventKey` 返回 400，不存在/非本人返回 404。
+- **前端入口**：新增 `NotificationCenter.vue`，桌面顶栏与移动页头加入铃铛按钮与未读角标，每 30 秒静默刷新未读数（页面不可见时不刷新）；弹窗内可切换「全部 / 未读 / 收到 Star / 收到 Fork」、单条「标为已读」、「全部已读」与加载更多；点开一条会标为已读并直接打开项目详情弹窗。帮助 FAQ、公告、`docs/BENCHMARK-LOG.md` / `BENCHMARK-MATRIX.md` 同步。
+- **验证**：后端 typecheck/build/严格未使用检查通过；冒烟脚本新增通知未登录 401、跨平台 403、计数/筛选/不泄漏 userId、单条已读、全部已读、非法/非本人 eventKey 断言并加入 `user_notification_read` 清库；前端构建通过；本地 Playwright 桌面/移动验证铃铛角标、筛选、单条/全部已读、点通知打开项目详情、无横向溢出无 pageerror（登录态接口以 Mock + CI 冒烟为准，本地无 PostgreSQL）。
+
 ## 下载客户端（Android / Windows / PWA）
 
 所有安装包发布在 [GitHub Releases](https://github.com/badhope/starbridge/releases/latest)：
@@ -469,6 +477,8 @@ npm run preview        # 本地预览构建产物（带 /api 代理）
 | GET | `/api/card/grouped?type=GitHub&page=1&sort=active` | 发现页按作者分组的仓库列表（4 位作者/页，同一作者的全部仓库放在同一组不跨页），含作者 `name/avatar`、`isOwner` 与卡片 `starred`；`sort` 支持 `active`（最近活跃）、`newest`（最新发布）、`stars`（帮点最多）、`forks`（Fork 最多） |
 | GET | `/api/card/@me?type=GitHub&start=0` | 我的卡片、互助总览 `summary` 与收藏数 `bookmarkCount` |
 | GET | `/api/card/bookmarks?type=GitHub&page=1` | 我的收藏（稍后再看）：按收藏时间倒序分页（10 条/页），只返回仍存在的仓库，含作者与 `bookmarked: true` |
+| GET | `/api/card/notifications?type=GitHub&filter=all&page=1` | 通知中心：收到的 Star / Fork 事件（20 条/页），`filter` 支持 `all/unread/star/fork`；返回 `counts`（all/star/fork/unread）、`unreadCount` 与每条通知的 `read` 状态 |
+| POST | `/api/card/notifications/read` | 通知已读：`{ type, eventKey: "star:123" }` 标单条（校验归属），或 `{ type, all: true }` 全部已读；120 次/分钟限流 |
 | POST | `/api/card/bookmark` | 收藏仓库（`type`、`cardId`），幂等写入，返回 `bookmarked` 与最新 `count`；需要登录 |
 | DELETE | `/api/card/bookmark?type=GitHub&cardId=1` | 取消收藏自己的记录，返回 `bookmarked: false` 与最新 `count`；需要登录 |
 | GET | `/api/card/return-favorites?type=GitHub` | 回 Star 提醒：谁帮过我、帮点次数、我已回次数、对方可回 Star 的仓库；只统计当前仍存在的仓库，已删除仓库上的历史 Star 不再计入；`pending` 为还差回 Star 且有仓库可回的人数；`unseen` / `unseenData` 为未读新帮点；`quota` 为今日 Star 配额 |

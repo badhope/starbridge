@@ -50,6 +50,7 @@
             Gitee
           </button>
         </div>
+        <NotificationCenter />
         <button
           class="sb-btn sb-btn-ghost sb-btn-sm help-trigger"
           type="button"
@@ -70,6 +71,7 @@ import bus from '@/lib/bus.js'
 import BrandLogo from '@/components/BrandLogo.vue'
 import User from '@/desktop/user.vue'
 import ShareButton from '@/components/ShareButton.vue'
+import NotificationCenter from '@/components/NotificationCenter.vue'
 import { getUserType, isLogin } from '@/api/login.js'
 import { siteConfig } from '@/config'
 import { nologinMessage } from '@/lib/msg.js'
@@ -79,6 +81,7 @@ export default {
     BrandLogo,
     User,
     ShareButton,
+    NotificationCenter,
   },
   props: {
     active: {

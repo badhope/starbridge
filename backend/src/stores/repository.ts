@@ -9,6 +9,9 @@ import type {
   CardHelpers,
   CardOwner,
   GroupedCardsPage,
+  NotificationFeed,
+  NotificationFilter,
+  NotificationItem,
   RepoMeta,
   ReceivedActivity,
   ReceivedActivityItem,
@@ -88,6 +91,19 @@ interface ReceivedActivityRow {
   actor_name: string | null
   actor_avatar: string | null
   created_at: Date
+}
+
+interface NotificationRow {
+  event_key: string
+  event_type: 'star' | 'fork'
+  type: AuthType
+  card_id: string
+  title: string
+  context: string | null
+  actor_name: string | null
+  actor_avatar: string | null
+  created_at: Date
+  read: boolean
 }
 
 interface ReturnFavoriteRow {
@@ -238,6 +254,59 @@ function toReturnFavorite(
   }
 }
 
+const NOTIFICATION_EVENTS_SELECT = `
+  SELECT 'star:' || us.id AS event_key,
+         'star' AS event_type,
+         us.card_id,
+         c.type,
+         c.title,
+         c.context,
+         us.created_at,
+         us.user_id AS actor_id,
+         COALESCE(actor.name, '匿名伙伴') AS actor_name,
+         COALESCE(actor.avatar, '') AS actor_avatar,
+         c.user_id AS owner_id
+  FROM user_star us
+  JOIN cards c ON c.type = us.type AND c.id = us.card_id
+  LEFT JOIN users actor ON actor.type = us.type AND actor.id = us.user_id
+  WHERE us.type = $1 AND c.user_id = $2 AND us.user_id <> c.user_id
+  UNION ALL
+  SELECT 'fork:' || uf.id AS event_key,
+         'fork' AS event_type,
+         uf.card_id,
+         c.type,
+         c.title,
+         c.context,
+         uf.created_at,
+         uf.user_id AS actor_id,
+         COALESCE(actor.name, '匿名伙伴') AS actor_name,
+         COALESCE(actor.avatar, '') AS actor_avatar,
+         c.user_id AS owner_id
+  FROM user_fork uf
+  JOIN cards c ON c.type = uf.type AND c.id = uf.card_id
+  LEFT JOIN users actor ON actor.type = uf.type AND actor.id = uf.user_id
+  WHERE uf.type = $1 AND c.user_id = $2 AND uf.user_id <> c.user_id
+`
+
+const NOTIFICATION_PAGE_SIZE = 20
+
+function toNotificationItem(row: NotificationRow): NotificationItem {
+  return {
+    eventKey: row.event_key,
+    eventType: row.event_type,
+    type: row.type,
+    cardId: BigInt(row.card_id),
+    title: row.title,
+    context: row.context ?? '',
+    actor: {
+      name: (row.actor_name || '').trim() || '匿名伙伴',
+      avatar: (row.actor_avatar || '').trim(),
+    },
+    createdAt: row.created_at,
+    read: Boolean(row.read),
+  }
+}
+
 const PAGE_SIZE = 10
 // 发现页按作者分组的“每页作者数”；一个作者的全部仓库始终放在同一页同一组里。
 const GROUP_PAGE_SIZE = 4
@@ -301,6 +370,7 @@ export class RepositoryPostgres {
       ALTER TABLE cards ADD COLUMN IF NOT EXISTS repo_meta_at TIMESTAMPTZ;
       ALTER TABLE cards ADD COLUMN IF NOT EXISTS repo_meta_failed BOOLEAN NOT NULL DEFAULT FALSE;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS return_reminder_seen_at TIMESTAMPTZ;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS notifications_seen_at TIMESTAMPTZ;
       CREATE UNIQUE INDEX IF NOT EXISTS uniq_cards_type_user_title_lower
         ON cards (type, user_id, lower(title));
       CREATE TABLE IF NOT EXISTS user_fork (
@@ -324,6 +394,13 @@ export class RepositoryPostgres {
       );
       CREATE INDEX IF NOT EXISTS idx_user_bookmark_user
         ON user_bookmark (type, user_id, created_at DESC);
+      CREATE TABLE IF NOT EXISTS user_notification_read (
+        type TEXT NOT NULL CHECK (type IN ('GitHub', 'Gitee')),
+        user_id BIGINT NOT NULL,
+        event_key TEXT NOT NULL,
+        read_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        PRIMARY KEY (type, user_id, event_key)
+      );
     `)
   }
 
@@ -1045,6 +1122,116 @@ export class RepositoryPostgres {
         toReceivedActivityItem(row, type),
       ),
     }
+  }
+
+  async getNotifications(
+    type: AuthType,
+    userId: bigint,
+    options: { filter?: NotificationFilter; page?: number } = {},
+  ): Promise<NotificationFeed> {
+    const filter: NotificationFilter =
+      options.filter === 'star' ||
+      options.filter === 'fork' ||
+      options.filter === 'unread'
+        ? options.filter
+        : 'all'
+    const safePage = Math.max(1, Math.floor(options.page || 1) || 1)
+    const offset = (safePage - 1) * NOTIFICATION_PAGE_SIZE
+    const params = [type, userId.toString()]
+    const base = `
+      WITH events AS (${NOTIFICATION_EVENTS_SELECT}),
+      marked AS (
+        SELECT e.*,
+          (e.created_at <= COALESCE(u.notifications_seen_at, to_timestamp(0))
+           OR EXISTS (
+             SELECT 1 FROM user_notification_read r
+             WHERE r.type = $1 AND r.user_id = $2 AND r.event_key = e.event_key
+           )) AS read
+        FROM events e
+        LEFT JOIN users u ON u.type = $1 AND u.id = $2
+      )
+    `
+    const [countsResult, listResult] = await Promise.all([
+      this.pool.query(
+        `${base}
+         SELECT COUNT(*)::int AS all_count,
+           COUNT(*) FILTER (WHERE event_type = 'star')::int AS star_count,
+           COUNT(*) FILTER (WHERE event_type = 'fork')::int AS fork_count,
+           COUNT(*) FILTER (WHERE NOT read)::int AS unread_count
+         FROM marked`,
+        params,
+      ),
+      this.pool.query(
+        `${base}
+         SELECT event_key, event_type, type, card_id, title, context,
+           actor_name, actor_avatar, created_at, read
+         FROM marked
+         WHERE $3::text = 'all'
+           OR ($3::text = 'unread' AND NOT read)
+           OR event_type = $3::text
+         ORDER BY created_at DESC, event_key DESC
+         LIMIT $4 OFFSET $5`,
+        [...params, filter, NOTIFICATION_PAGE_SIZE, offset],
+      ),
+    ])
+    const row = countsResult.rows[0] as Record<string, number | string | null>
+    const counts = {
+      all: Number(row?.all_count ?? 0),
+      star: Number(row?.star_count ?? 0),
+      fork: Number(row?.fork_count ?? 0),
+      unread: Number(row?.unread_count ?? 0),
+    }
+    const count =
+      filter === 'star'
+        ? counts.star
+        : filter === 'fork'
+          ? counts.fork
+          : filter === 'unread'
+            ? counts.unread
+            : counts.all
+    return {
+      count,
+      unreadCount: counts.unread,
+      counts,
+      page: safePage,
+      pageSize: NOTIFICATION_PAGE_SIZE,
+      pageCount: Math.ceil(count / NOTIFICATION_PAGE_SIZE),
+      data: (listResult.rows as NotificationRow[]).map(toNotificationItem),
+    }
+  }
+
+  async markNotificationRead(
+    type: AuthType,
+    userId: bigint,
+    eventKey: string,
+  ): Promise<boolean> {
+    const result = await this.pool.query(
+      `WITH events AS (${NOTIFICATION_EVENTS_SELECT})
+       SELECT 1 FROM events
+       WHERE event_key = $3 AND owner_id = $2
+       LIMIT 1`,
+      [type, userId.toString(), eventKey],
+    )
+    if (!result.rowCount) return false
+    await this.pool.query(
+      `INSERT INTO user_notification_read (type, user_id, event_key)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (type, user_id, event_key) DO NOTHING`,
+      [type, userId.toString(), eventKey],
+    )
+    return true
+  }
+
+  async markAllNotificationsRead(type: AuthType, userId: bigint): Promise<Date> {
+    const result = await this.pool.query(
+      `UPDATE users
+       SET notifications_seen_at = NOW()
+       WHERE type = $1 AND id = $2
+       RETURNING notifications_seen_at`,
+      [type, userId.toString()],
+    )
+    const seenAt = result.rows[0]?.notifications_seen_at as Date | string | undefined
+    return seenAt ? new Date(seenAt) : new Date()
   }
 
   async getUserBookmarkedCardIds(

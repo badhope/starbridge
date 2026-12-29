@@ -13,7 +13,12 @@ import serviceConfig from '../config'
 import { hydrateCardsMeta, refreshCardMeta } from '../services/repo_meta'
 import { requestGithub, safeErrorSummary } from '../services/platform_http'
 import { repository } from '../stores'
-import { isAuthType, type AuthType, type Card } from '../types'
+import {
+  isAuthType,
+  type AuthType,
+  type Card,
+  type NotificationFilter,
+} from '../types'
 
 const REPO_PATTERNS: Record<AuthType, RegExp> = {
   GitHub: /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/?$/,
@@ -401,6 +406,47 @@ export class CardController {
       throw forbidden('TYPE_MISMATCH', '当前登录的账号类型与请求不一致')
     }
     ctx.body = await repository.getReceivedActivity(auth.type, auth.user.id)
+  }
+
+  async getNotifications(ctx: Context) {
+    const auth = requireAuth(ctx)
+    if (ctx.query.type !== undefined && ctx.query.type !== auth.type) {
+      throw forbidden('TYPE_MISMATCH', '当前登录的账号类型与请求不一致')
+    }
+    const rawFilter = typeof ctx.query.filter === 'string' ? ctx.query.filter : 'all'
+    const filter: NotificationFilter =
+      rawFilter === 'star' || rawFilter === 'fork' || rawFilter === 'unread'
+        ? rawFilter
+        : 'all'
+    const page = parsePage(ctx.query.page)
+    ctx.body = await repository.getNotifications(auth.type, auth.user.id, {
+      filter,
+      page,
+    })
+  }
+
+  async markNotificationsRead(ctx: Context) {
+    const auth = requireAuth(ctx)
+    const body = getBody(ctx)
+    if (body.type !== undefined && body.type !== auth.type) {
+      throw forbidden('TYPE_MISMATCH', '请求的账号类型与当前登录不一致')
+    }
+    if (body.all === true || body.all === 'true' || body.all === '1') {
+      const readAt = await repository.markAllNotificationsRead(auth.type, auth.user.id)
+      ctx.body = { ok: true, all: true, readAt: readAt.toISOString() }
+      return
+    }
+    const eventKey = typeof body.eventKey === 'string' ? body.eventKey.trim() : ''
+    if (!/^(star|fork):\d{1,19}$/.test(eventKey)) {
+      throw badRequest('INVALID_PARAM', 'eventKey 不合法')
+    }
+    const ok = await repository.markNotificationRead(
+      auth.type,
+      auth.user.id,
+      eventKey,
+    )
+    if (!ok) throw notFound('NOTIFICATION_NOT_FOUND', '通知不存在')
+    ctx.body = { ok: true, eventKey }
   }
 
   async getBookmarks(ctx: Context) {

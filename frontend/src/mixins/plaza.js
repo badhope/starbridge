@@ -52,6 +52,7 @@ export default {
     bus.on('cardStarChanged', this.handleCardStarChanged)
     bus.on('cardForkChanged', this.handleCardForkChanged)
     bus.on('cardBookmarkChanged', this.handleCardBookmarkChanged)
+    bus.on('openProjectDetail', this.handleOpenProjectDetail)
     bus.on('openHelp', this.openHelp)
   },
   beforeUnmount() {
@@ -61,6 +62,7 @@ export default {
     bus.off('cardStarChanged', this.handleCardStarChanged)
     bus.off('cardForkChanged', this.handleCardForkChanged)
     bus.off('cardBookmarkChanged', this.handleCardBookmarkChanged)
+    bus.off('openProjectDetail', this.handleOpenProjectDetail)
     bus.off('openHelp', this.openHelp)
   },
   methods: {
@@ -93,6 +95,13 @@ export default {
     openDetail(item) {
       if (!item || item.id == null) return
       this.$refs.projectDetail?.open(item.id, item.type || this.type)
+    },
+    handleOpenProjectDetail(payload) {
+      if (!payload) return
+      this.openDetail({
+        id: payload.id ?? payload.cardId,
+        type: payload.type || this.type,
+      })
     },
     handleCardStarChanged(info = {}) {
       this.patchSharedCard(info)

@@ -17,7 +17,7 @@
 | 贡献入口 | first-contributions / codetriage | 降低第一次贡献门槛、good first issue、分诊引导 | **本轮新增** 项目详情 + 公开页 good first issue / 提 Issue / 提 PR | 已补齐（本轮） |
 | 贡献指南 | first-contributions / opensource.guide | 步骤化参与流程、行为准则、提交前后说明 | **本轮新增** `docs/CONTRIBUTING.md` + FAQ | 已补齐（本轮） |
 | 公告/帮助/公约 | EachStar / opensource.guide（待） | 更新公告；社区公约 | 时间线公告 + 帮助 FAQ + 《使用公约与免责声明》 | 已有；Wave 3 再按 opensource.guide 对照深化 |
-| 通知/回赞 | EachStar / Forem（待） | 无回赞概念 | 回赞提醒轮询 + 未读标记 + PWA 角标 + 收到帮助记录 | 已超出 |
+| 通知/回赞 | EachStar / Forem / Discourse | 通知类型筛选、未读计数、单条/批量已读、聚合 | 回赞提醒轮询 + 未读标记 + PWA 角标 + 收到帮助记录 + **本轮新增**通知中心（筛选/分页/单条与全部已读/角标/直达详情） | 已超出；通知聚合/举报治理留 P2 |
 | 贡献历史趋势 | star-history | 星标历史曲线、OG 卡 | 无历史快照表 | P2：先设计口径，不伪造 |
 | 社区治理/审核 | Discourse（待） | 信任等级、举报、审核 | 公约 + 限额；举报/审核后台未做 | Wave 4 对照后决定 |
 | 客户端 | EachStar | 仅 Web | PWA + Android + Windows 客户端 | 已超出 |

@@ -30,6 +30,7 @@
           </button>
         </div>
 
+        <NotificationCenter :mobile="true" />
         <button
           class="m-help-btn"
           type="button"
@@ -58,6 +59,7 @@
 import bus from '@/lib/bus.js'
 import BrandLogo from '@/components/BrandLogo.vue'
 import Menu from '@/mobile/button/menu.vue'
+import NotificationCenter from '@/components/NotificationCenter.vue'
 import { getUserType, isLogin, goLogin } from '@/api/login'
 import { siteConfig } from '@/config'
 
@@ -108,6 +110,7 @@ export default {
   components: {
     BrandLogo,
     Menu,
+    NotificationCenter,
   },
 }
 </script>

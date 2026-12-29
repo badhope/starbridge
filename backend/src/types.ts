@@ -159,3 +159,33 @@ export interface ReceivedActivity {
   stars: ReceivedActivityItem[]
   forks: ReceivedActivityItem[]
 }
+
+export type NotificationEventType = 'star' | 'fork'
+export type NotificationFilter = 'all' | 'unread' | NotificationEventType
+
+export interface NotificationItem {
+  eventKey: string
+  eventType: NotificationEventType
+  type: AuthType
+  cardId: bigint
+  title: string
+  context: string
+  actor: CardOwner
+  createdAt: Date
+  read: boolean
+}
+
+export interface NotificationFeed {
+  count: number
+  unreadCount: number
+  counts: {
+    all: number
+    star: number
+    fork: number
+    unread: number
+  }
+  page: number
+  pageSize: number
+  pageCount: number
+  data: NotificationItem[]
+}

@@ -297,6 +297,63 @@ export async function unbookmarkCard(type, cardId) {
 }
 
 /**
+ * 通知中心：收到的 Star / Fork 事件，支持类型筛选与分页
+ */
+export async function getNotifications(type, { filter = 'all', page = 1 } = {}) {
+  const empty = {
+    count: 0,
+    unreadCount: 0,
+    counts: { all: 0, star: 0, fork: 0, unread: 0 },
+    page: 1,
+    pageSize: 20,
+    pageCount: 0,
+    data: [],
+    error: '',
+  }
+  try {
+    const res = await http('/api/card/notifications', {
+      query: { type, filter, page },
+    })
+    return {
+      ...empty,
+      ...res,
+      counts: { ...empty.counts, ...(res?.counts || {}) },
+      data: Array.isArray(res?.data) ? res.data : [],
+      error: '',
+    }
+  } catch (error) {
+    return {
+      ...empty,
+      error: apiErrorMessage(error, '通知加载失败，请稍后重试。'),
+    }
+  }
+}
+
+/**
+ * 单条通知标为已读
+ */
+export async function markNotificationRead(type, eventKey) {
+  try {
+    await postForm('/api/card/notifications/read', { type, eventKey })
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, message: apiErrorMessage(error, '标记已读失败，请稍后再试。') }
+  }
+}
+
+/**
+ * 全部通知标为已读
+ */
+export async function markAllNotificationsRead(type) {
+  try {
+    await postForm('/api/card/notifications/read', { type, all: '1' })
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, message: apiErrorMessage(error, '全部标为已读失败，请稍后再试。') }
+  }
+}
+
+/**
  * 分享链接落地：读取单个仓库与当前用户的帮点状态
  */
 export async function getSharedCard(type, cardId) {

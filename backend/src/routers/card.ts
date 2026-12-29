@@ -13,6 +13,13 @@ export const getCardMiddleware = () => {
   router.get('/activity', controller.getActivity)
   router.get('/received', controller.getReceivedActivity)
   router.get('/bookmarks', controller.getBookmarks)
+  router.get('/notifications', controller.getNotifications)
+  const notificationReadLimit = rateLimit({
+    name: 'card-notification-read',
+    windowMs: 60_000,
+    max: 120,
+  })
+  router.post('/notifications/read', notificationReadLimit, controller.markNotificationsRead)
   const bookmarkLimit = rateLimit({
     name: 'card-bookmark',
     windowMs: 60_000,

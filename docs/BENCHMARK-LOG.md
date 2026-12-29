@@ -59,6 +59,13 @@
 3. **帮助 / 公告 / 矩阵/文档**
    - 帮助 FAQ 新增收藏区别与显示密度问答；公告增至 27 条；README 新增第 29 节与接口表；`docs/BENCHMARK-MATRIX.md` 增加收藏与密度两行；Wave 4 三份笔记写入 `benchmarks/notes/`（不入公开仓）。
 
+### Wave 4 补齐：通知中心（Forem / Discourse）
+
+- 新增 `GET /api/card/notifications` 与 `POST /api/card/notifications/read`：基于现有 `user_star` / `user_fork` 事件聚合通知，不复制业务数据；支持 `all/unread/star/fork` 筛选、20 条/页分页、`counts` 与 `unreadCount`；不泄漏 `userId`。
+- 已读状态参考 Forem/Discourse：`notifications_seen_at` 记录全部已读时间，`user_notification_read` 复合主键记录单条已读，二者取并集；单条标已读校验事件归属，非法格式 400、非本人/不存在 404；写接口 120 次/分钟限流。
+- 前端 `NotificationCenter.vue`：桌面/移动铃铛按钮 + 未读角标、30 秒静默刷新（仅页面可见时）、筛选 tabs、单条/全部已读、加载更多，点开通知标已读并打开项目详情；帮助/公告/README/矩阵同步。
+- 仍留 P2：举报/审核后台、信任等级（Discourse 的治理重型模块）；Forem/Discourse 的多类型聚合通知（当前 StarBridge 事件类型只有 Star/Fork，已按类型筛选与计数，不强行造新事件）。
+
 ### 验证记录
 
 - Wave 1–3（提交 `22646e7`，已上线）：`npm run typecheck` / `build` / 严格未使用检查、`node --check smoke-test.mjs`、Eta 数据卡转义测试通过；前端构建 337.66 kB / gzip 118.84 kB；本地 Playwright 桌面/移动贡献入口、数据卡预览 420×196 与 Markdown、无溢出无 pageerror；CI run `52580460413` 通过；线上 `/card/7.svg`、`?theme=light`、404、公开页数据卡/贡献链接与 Playwright 验收通过。
