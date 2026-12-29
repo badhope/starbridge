@@ -25,6 +25,9 @@ import 'element-plus/es/components/message-box/style/css'
 import '@/assets/styles/app.scss'
 
 import AppIcon from '@/components/AppIcon.vue'
+import { initPwaInstall } from '@/lib/pwa.js'
+
+initPwaInstall()
 
 const app = createApp(App)
 app.component('AppIcon', AppIcon)

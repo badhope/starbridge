@@ -128,8 +128,12 @@ export default {
     bus.off('afterUpdated', this.fetchData)
   },
   methods: {
-    openPage() {
+    openPage(prefill) {
       this.type = getUserType()
+      if (prefill && typeof prefill.title === 'string') {
+        this.title = prefill.title
+        this.context = ''
+      }
       this.submitError = ''
       this.dialogVisible = true
     },

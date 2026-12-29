@@ -294,6 +294,13 @@ StarBridge（星桥）是一个基于 **EachStar** 改造而来的开源项目�
 - **体积收益**：前端构建主入口 `index-*.js` 从 399.07 kB（gzip 140.99 kB）降到 336.01 kB（gzip 118.32 kB），Workbox 预缓存总量从 1618.93 KiB 降到 1566.22 KiB（约减少 52.7 KiB），首屏与离线安装更轻。
 - **验证**：前端构建通过；本地 Playwright mock 验证搜索、回赞、登录态、复制、公告、新手引导，并专门验证 Star POST 表单 `type=GitHub&cardId=7`、429 `STAR_DAILY_LIMIT` 错误文案与按钮状态；线上部署后复验首页、详情、分享页与手机端。
 
+### 26. PWA 体验增强：安装引导、快捷方式与系统分享目标（2026-12-29）
+
+- **安装到桌面**：`lib/pwa.js` 监听 `beforeinstallprompt` / `appinstalled`（避免浏览器自动横幅干扰，统一在 `main.js` 早期注册），桌面页脚、手机页脚与移动端账户抽屉在可安装时显示「安装到桌面 / 安装星桥到桌面」按钮，独立窗口模式下自动隐藏；`AppIcon` 补 `download` 图标。
+- **应用快捷方式与系统分享**：`public/manifest.json` 增加 `shortcuts`（项目广场 `/`、我的仓库 `/#/mobile`）与 `share_target`（GET `/`，参数 `title / text / url`）；`lib/share_target.js` 负责从系统分享参数中提取 GitHub / Gitee 仓库链接并清理地址栏，`mixins/plaza.js` 在广场挂载后通过 `openPublish` 事件通知桌面侧栏发布按钮或移动端账户抽屉的发布弹窗；`RepoPublishDialog.openPage(prefill)` 支持预填仓库地址，未登录时把链接暂存 `sessionStorage`，完成 OAuth 登录回来自动继续打开发布框。
+- **帮助同步**：帮助 FAQ 的客户端问答补充「安装到桌面」和安卓系统分享仓库链接的说明。
+- **验证**：前端构建通过；本地 Playwright 验证桌面 / 手机安装按钮随 `beforeinstallprompt` 出现、点击触发 prompt 并隐藏，桌面与手机分享目标（已登录）自动打开预填发布框并清理地址栏，访客分享后登录自动继续预填，正常发布按钮仍可用，无页面报错；CI 全绿后部署线上。
+
 ## 下载客户端（Android / Windows / PWA）
 
 所有安装包发布在 [GitHub Releases](https://github.com/badhope/starbridge/releases/latest)：

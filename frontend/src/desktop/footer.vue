@@ -37,6 +37,17 @@
             下载 App
           </a>
         </template>
+        <template v-if="canInstallPwa">
+          <span class="footer-dot">·</span>
+          <button
+            class="footer-link footer-install-btn"
+            type="button"
+            @click="handleInstallPwa"
+          >
+            <AppIcon name="download" :size="14" />
+            安装到桌面
+          </button>
+        </template>
       </div>
     </div>
   </footer>
@@ -46,6 +57,7 @@
 import BrandMark from '@/components/BrandMark.vue'
 import bus from '@/lib/bus.js'
 import { siteConfig } from '@/config.js'
+import { pwaInstallState, promptPwaInstall } from '@/lib/pwa.js'
 
 export default {
   components: { BrandMark },
@@ -58,9 +70,17 @@ export default {
       version: siteConfig.version,
     }
   },
+  computed: {
+    canInstallPwa() {
+      return pwaInstallState.canInstall
+    },
+  },
   methods: {
     openPolicy() {
       bus.emit('openPolicy')
+    },
+    handleInstallPwa() {
+      promptPwaInstall()
     },
   },
 }
@@ -202,7 +222,8 @@ export default {
   color: #ffffff;
 }
 
-.footer-policy-btn {
+.footer-policy-btn,
+.footer-install-btn {
   padding: 0;
   border: 0;
   background: none;

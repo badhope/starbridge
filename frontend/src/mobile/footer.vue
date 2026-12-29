@@ -27,6 +27,15 @@
         <AppIcon name="github" :size="14" />
         开源仓库
       </a>
+      <button
+        v-if="canInstallPwa"
+        class="m-footer-link"
+        type="button"
+        @click="handleInstallPwa"
+      >
+        <AppIcon name="download" :size="14" />
+        安装到桌面
+      </button>
       <button class="m-footer-link" type="button" @click="openNotices">
         更新公告
       </button>
@@ -43,6 +52,7 @@ import BrandMark from '@/components/BrandMark.vue'
 import ShareButton from '@/components/ShareButton.vue'
 import bus from '@/lib/bus.js'
 import { siteConfig } from '@/config.js'
+import { pwaInstallState, promptPwaInstall } from '@/lib/pwa.js'
 
 export default {
   components: { BrandMark, ShareButton },
@@ -55,7 +65,15 @@ export default {
       version: siteConfig.version,
     }
   },
+  computed: {
+    canInstallPwa() {
+      return pwaInstallState.canInstall
+    },
+  },
   methods: {
+    handleInstallPwa() {
+      promptPwaInstall()
+    },
     openNotices() {
       bus.emit('openNotice')
     },

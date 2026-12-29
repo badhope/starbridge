@@ -92,6 +92,16 @@
           <span class="drawer-link-text">分享星桥给朋友</span>
           <AppIcon name="chevron-right" :size="16" class="drawer-chevron" />
         </button>
+        <button
+          v-if="canInstallPwa"
+          class="drawer-link"
+          type="button"
+          @click="installPwa"
+        >
+          <span class="drawer-link-icon"><AppIcon name="download" :size="18" /></span>
+          <span class="drawer-link-text">安装星桥到桌面</span>
+          <AppIcon name="chevron-right" :size="16" class="drawer-chevron" />
+        </button>
       </nav>
 
       <div class="drawer-foot">
@@ -129,10 +139,11 @@ import bus from '@/lib/bus.js'
 import BrandMark from '@/components/BrandMark.vue'
 import ShareDialog from '@/components/ShareDialog.vue'
 import PublicDialog from '@/components/RepoPublishDialog.vue'
-import { getUserType, getUser } from '@/api/login.js'
+import { getUserType, getUser, isLogin } from '@/api/login.js'
 import { userLogout } from '@/api/api'
 import { logoutConfirm } from '@/lib/confirm.js'
 import { siteConfig } from '@/config.js'
+import { pwaInstallState, promptPwaInstall } from '@/lib/pwa.js'
 import { getSiteShareMeta } from '@/lib/share.js'
 import { avatarUrl } from '@/lib/avatar.js'
 import { errorMessage } from '@/lib/msg.js'
@@ -158,12 +169,17 @@ export default {
     initial() {
       return (this.userName || 'S').trim().charAt(0).toUpperCase()
     },
+    canInstallPwa() {
+      return pwaInstallState.canInstall
+    },
   },
   mounted() {
     bus.on('afterUpdated', this.fetchData)
+    bus.on('openPublish', this.handleExternalPublish)
   },
   beforeUnmount() {
     bus.off('afterUpdated', this.fetchData)
+    bus.off('openPublish', this.handleExternalPublish)
   },
   methods: {
     open() {
@@ -199,10 +215,22 @@ export default {
       this.dialogVisible = false
       this.$refs.shareDialog.open(getSiteShareMeta())
     },
+    installPwa() {
+      this.dialogVisible = false
+      promptPwaInstall()
+    },
     openPublish() {
       this.dialogVisible = false
       this.$nextTick(() => {
         this.$refs.publishDialog?.openPage()
+      })
+    },
+    handleExternalPublish(payload) {
+      if (!isLogin()) return
+      this.dialogVisible = false
+      const title = payload && typeof payload.title === 'string' ? payload.title : ''
+      this.$nextTick(() => {
+        this.$refs.publishDialog?.openPage(title ? { title } : undefined)
       })
     },
   },

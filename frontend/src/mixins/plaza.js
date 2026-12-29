@@ -1,7 +1,14 @@
 import bus from '@/lib/bus.js'
 import { getGroupedCard, getMyCards } from '@/api/api'
-import { getUserType } from '@/api/login'
+import { getUserType, isLogin } from '@/api/login'
+import { nologinMessage } from '@/lib/msg'
 import { sharedLandingMixin } from '@/lib/shared_landing.js'
+import {
+  clearPendingPublish,
+  consumeShareTarget,
+  readPendingPublish,
+  savePendingPublish,
+} from '@/lib/share_target.js'
 
 /**
  * 项目广场桌面端 / 移动端共用的数据加载、筛选、排序、卡片状态同步逻辑。
@@ -30,6 +37,7 @@ export default {
   },
   mounted() {
     this.updateCard({})
+    this.handleShareTarget()
 
     bus.on('updateCard', this.updateCard)
     bus.on('updateUser', this.updateUser)
@@ -46,6 +54,29 @@ export default {
     bus.off('openHelp', this.openHelp)
   },
   methods: {
+    handleShareTarget() {
+      const sharedTitle = consumeShareTarget()
+      if (sharedTitle) {
+        if (isLogin()) {
+          this.openSharedPublish(sharedTitle)
+        } else {
+          savePendingPublish(sharedTitle)
+          nologinMessage()
+        }
+        return
+      }
+      if (!isLogin()) return
+      const pending = readPendingPublish()
+      if (pending) {
+        clearPendingPublish()
+        this.openSharedPublish(pending)
+      }
+    },
+    openSharedPublish(title) {
+      this.$nextTick(() => {
+        bus.emit('openPublish', { title })
+      })
+    },
     openHelp() {
       this.$refs.helpGuide?.open()
     },

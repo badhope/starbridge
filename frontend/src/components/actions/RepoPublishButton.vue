@@ -49,9 +49,11 @@ export default {
   },
   mounted() {
     bus.on('afterUpdated', this.syncLoginState)
+    if (!this.mobile) bus.on('openPublish', this.handleOpenPublish)
   },
   beforeUnmount() {
     bus.off('afterUpdated', this.syncLoginState)
+    if (!this.mobile) bus.off('openPublish', this.handleOpenPublish)
   },
   methods: {
     syncLoginState() {
@@ -63,6 +65,14 @@ export default {
       } else {
         nologinMessage()
       }
+    },
+    handleOpenPublish(payload) {
+      if (!isLogin()) {
+        nologinMessage()
+        return
+      }
+      const title = payload && typeof payload.title === 'string' ? payload.title : ''
+      this.$refs.dialog?.openPage(title ? { title } : undefined)
     },
   },
 }
