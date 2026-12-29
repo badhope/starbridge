@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="<%= it.notFound ? 96 : 196 %>" viewBox="0 0 420 <%= it.notFound ? 96 : 196 %>" role="img" aria-labelledby="sb-card-title sb-card-desc">
+  <title id="sb-card-title"><%= it.title %></title>
+  <desc id="sb-card-desc"><%= it.description %></desc>
+  <defs>
+    <linearGradient id="sb-card-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="<%= it.colors.bg1 %>"/>
+      <stop offset="1" stop-color="<%= it.colors.bg2 %>"/>
+    </linearGradient>
+  </defs>
+  <rect x=".75" y=".75" width="418.5" height="<%= it.notFound ? 94.5 : 194.5 %>" rx="14" fill="url(#sb-card-bg)" stroke="<%= it.colors.stroke %>" stroke-opacity="<%= it.colors.strokeOpacity %>"/>
+  <% if (it.notFound) { %>
+    <path d="M24 29 26 37 34 39 26 41 24 49 22 41 14 39 22 37Z" fill="<%= it.colors.accent %>"/>
+    <text x="42" y="44" fill="<%= it.colors.title %>" font-family="Songti SC, STSong, Noto Serif SC, Georgia, serif" font-size="15" font-weight="700">StarBridge 星桥</text>
+    <text x="398" y="44" fill="<%= it.colors.body %>" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Microsoft YaHei, sans-serif" font-size="13" text-anchor="end">项目不在广场 · 去星桥看看其他开源项目</text>
+  <% } else { %>
+    <path d="M22 14 24 22 32 24 24 26 22 34 20 26 12 24 20 22Z" fill="<%= it.colors.accent %>"/>
+    <text x="40" y="29" fill="<%= it.colors.title %>" font-family="Songti SC, STSong, Noto Serif SC, Georgia, serif" font-size="13" font-weight="700" letter-spacing=".3">StarBridge 星桥</text>
+    <rect x="338" y="14" width="62" height="22" rx="11" fill="<%= it.colors.panel %>" fill-opacity="<%= it.colors.panelOpacity %>" stroke="<%= it.colors.stroke %>" stroke-opacity=".35"/>
+    <text x="369" y="29" fill="<%= it.colors.body %>" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Microsoft YaHei, sans-serif" font-size="10.5" font-weight="700" text-anchor="middle"><%= it.typeLabel %></text>
+
+    <text x="22" y="60" fill="<%= it.colors.title %>" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" font-weight="700"><%= it.repoName %></text>
+    <% it.descLines.forEach(function (line, index) { %>
+    <text x="22" y="<%= 82 + index * 17 %>" fill="<%= it.colors.body %>" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Microsoft YaHei, sans-serif" font-size="11.5"><%= line %></text>
+    <% }) %>
+
+    <line x1="22" y1="120" x2="398" y2="120" stroke="<%= it.colors.divider %>" stroke-opacity=".22"/>
+    <% it.stats.forEach(function (stat, index) { %>
+    <text x="<%= 22 + index * 98 %>" y="142" fill="<%= it.colors.title %>" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Microsoft YaHei, sans-serif" font-size="16" font-weight="700"><%= stat.value %></text>
+    <text x="<%= 22 + index * 98 %>" y="159" fill="<%= it.colors.muted %>" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Microsoft YaHei, sans-serif" font-size="10"><%= stat.label %></text>
+    <% }) %>
+
+    <% if (it.language) { %>
+    <circle cx="27" cy="180" r="4" fill="<%= it.languageColor %>"/>
+    <text x="38" y="184" fill="<%= it.colors.muted %>" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Microsoft YaHei, sans-serif" font-size="10"><%= it.language %></text>
+    <% } else { %>
+    <text x="22" y="184" fill="<%= it.colors.muted %>" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Microsoft YaHei, sans-serif" font-size="10">来星桥，递一个认真做的项目</text>
+    <% } %>
+    <text x="398" y="184" fill="<%= it.colors.muted %>" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Microsoft YaHei, sans-serif" font-size="10" text-anchor="end"><%= it.siteLabel %></text>
+  <% } %>
+</svg>

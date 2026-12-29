@@ -2,6 +2,14 @@
 // 新公告请追加在数组最前面。
 export const notices = [
   {
+    date: '2026.12.30',
+    text: '分享弹窗新增「README 数据卡」：把项目名、简介、语言、本站帮点与 Fork、平台 Star 与 Fork 浓缩成一张 SVG 卡片，可复制 Markdown 挂回仓库；支持加 ?theme=light 换亮色',
+  },
+  {
+    date: '2026.12.30',
+    text: '项目详情与公开项目页新增「点完 Star，也可以顺手参与一下」：直达 good first issue、提 Issue 与提 PR 入口，鼓励用小贡献接住一颗星',
+  },
+  {
     date: '2026.12.29',
     text: '分享弹窗新增「二维码」，一键生成当前项目或整站分享链接的扫码入口；已安装的 PWA 应用图标会显示待回 Star 角标数，回完后自动清除',
   },

@@ -1,9 +1,9 @@
 {$SITE_ADDRESS::80} {
 	encode zstd gzip
 
-	# 用 route 固定执行顺序：先反代 /api 与 /oauth，其余请求走前端静态文件
+	# 用 route 固定执行顺序：先反代 /api、/oauth 与公开只读页/徽章/数据卡，其余请求走前端静态文件
 	route {
-		@backend path /api/* /oauth/*
+		@backend path /api/* /oauth/* /s/* /p/* /badge/* /card/* /robots.txt /sitemap.xml
 		reverse_proxy @backend backend:3050
 
 		root * /srv

@@ -1,0 +1,29 @@
+# StarBridge 功能差距矩阵（持续更新）
+
+> 仅记录对 StarBridge 定位有用的能力；拒收项单独标注。参考仓源码笔记在仓库外 `benchmarks/notes/`。
+
+| 模块 | 参考来源 | 参考做法 | StarBridge 现状 | 差距/决定 |
+| --- | --- | --- | --- | --- |
+| 登录/会话 | EachStar | GitHub/Gitee OAuth，明文 Cookie | 签名 HttpOnly Cookie + state + POST logout | 已超出；不学明文 Cookie |
+| 发布/编辑/删除 | EachStar | 发布、修改描述、删除 | 免费发布 + 归属校验 + 编辑/删除确认 | 已超出；不引入星币/悬赏 |
+| 广场列表 | EachStar / daily.dev（待） | 时间分页 / 信息流 | 按作者分组、折叠、搜索、语言/主题筛选、4 种排序 | 已超出 |
+| 一键 Star / Fork | EachStar | 一键 Star，前端冷却 | Star + Fork，服务端每日/分钟/间隔限额 + 1:1 回赞提醒 | 已超出 |
+| 项目详情 | EachStar | 无 | 站内详情弹窗 + 公开页 `/p/` + SEO/JSON-LD | 已超出 |
+| 分享 | EachStar | 无 | `/s/:id` 预览、二维码、PWA Share Target | 已超出 |
+| README 徽章 | EachStar | 无 | `/badge/:id.svg` + 分享弹窗复制 Markdown | 已具备；参数保持白名单 |
+| README 数据卡 | github-readme-stats / shields / star-history | 数据卡 SVG、错误占位、缓存、主题与可访问性 | **本轮新增** `/card/:id.svg` + `?theme=light` + 分享弹窗预览与 Markdown | 已补齐（本轮） |
+| 贡献入口 | first-contributions / codetriage | 降低第一次贡献门槛、good first issue、分诊引导 | **本轮新增** 项目详情 + 公开页 good first issue / 提 Issue / 提 PR | 已补齐（本轮） |
+| 贡献指南 | first-contributions / opensource.guide | 步骤化参与流程、行为准则、提交前后说明 | **本轮新增** `docs/CONTRIBUTING.md` + FAQ | 已补齐（本轮） |
+| 公告/帮助/公约 | EachStar / opensource.guide（待） | 更新公告；社区公约 | 时间线公告 + 帮助 FAQ + 《使用公约与免责声明》 | 已有；Wave 3 再按 opensource.guide 对照深化 |
+| 通知/回赞 | EachStar / Forem（待） | 无回赞概念 | 回赞提醒轮询 + 未读标记 + PWA 角标 + 收到帮助记录 | 已超出 |
+| 贡献历史趋势 | star-history | 星标历史曲线、OG 卡 | 无历史快照表 | P2：先设计口径，不伪造 |
+| 社区治理/审核 | Discourse（待） | 信任等级、举报、审核 | 公约 + 限额；举报/审核后台未做 | Wave 4 对照后决定 |
+| 客户端 | EachStar | 仅 Web | PWA + Android + Windows 客户端 | 已超出 |
+
+## 拒收项
+
+- EachStar 星币/云币/悬赏/交易币种：与纯互助定位冲突，永久不引入。
+- EachStar 明文身份 Cookie / 前端可读 OAuth token / 仓库内私钥：安全反模式，不学。
+- shields 多皮肤服务、任意 logo/CSS 颜色输入：当前不需要，保持品牌统一与输入白名单。
+- star-history 的 GitHub GraphQL 抓取与多仓对比排名：当前数据与需求不匹配，不引入。
+- 自动点星、批量回赞、买星、付费加权、机器人互赞：违反定位，不引入。

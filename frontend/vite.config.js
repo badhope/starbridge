@@ -29,6 +29,7 @@ export default defineConfig(({ mode }) => {
             /^\/s\//,
             /^\/p\//,
             /^\/badge\//,
+            /^\/card\//,
             /^\/robots\.txt$/,
             /^\/sitemap\.xml$/,
           ],

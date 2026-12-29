@@ -1,0 +1,54 @@
+# StarBridge 开源对标日志
+
+> 按《StarBridge 开源对标学习计划》逐个克隆、逐模块对照；只吸收做法，按 StarBridge 自己的命名、架构与品牌重写，不复制源码/文案/图标。参考仓统一浅克隆到仓库外的 `benchmarks/`，笔记见 `benchmarks/notes/*.md`（工作目录，不提交进公开仓）。
+
+## 总体约定
+
+- 参考仓只读，先记录 commit 与许可证，再读代码。
+- 每轮至少产出一份对照笔记、一组高价值补齐项、可复现验证与文档更新。
+- 参考仓有用但不适合当前定位的（例如 EachStar 的星币/悬赏、Star History 的 GitHub GraphQL 抓取），记录为「拒收/后续 P2」，不硬塞。
+- 不引入自动刷 Star、批量回赞、买星、付费加权等破坏社区定位的能力。
+
+## 2026-12-30 · Wave 1 + Wave 2 首批
+
+### 已克隆与对照
+
+| 参考仓 | Commit | 许可证 | 笔记 | 结论 |
+| --- | --- | --- | --- | --- |
+| `FTLIKON/EachStar` | `203600d` | GPL-3.0 | `benchmarks/notes/FTLIKON__EachStar.md` | StarBridge 已是其符合定位能力的超集；星币/悬赏/交易不重新引入；补齐 Wave 2 的数据卡与贡献入口 |
+| `anuraghazra/github-readme-stats` | `d650a91` | MIT | `benchmarks/notes/github-readme-stats.md` | 学 README 数据卡设计：上下文齐全、错误占位 SVG、缓存头、可访问性与主题参数 |
+| `badges/shields` | `b99489b` | MIT / Apache-2.0 | `benchmarks/notes/shields.md` | 学参数白名单、XML 转义、nosniff/noindex、错误占位与缓存语义；不引入它的多皮肤服务 |
+| `star-history/star-history` | `296d5c7` | MIT | `benchmarks/notes/star-history.md` | 学错误分类、缓存层次、历史图起点与 OG 信息密度；StarBridge 暂无历史快照，不伪造趋势曲线，记录为 P2 |
+| `firstcontributions/first-contributions` | `f158fd8` | MIT | `benchmarks/notes/first-contributions.md` | 学把第一次贡献拆成可照做的小步骤、提前写常见报错；落地 StarBridge 自己的 `docs/CONTRIBUTING.md` |
+| `codetriage/codetriage` | `b1041cb` | MIT | `benchmarks/notes/codetriage.md` | 学用复现/补充信息/review 等小任务接住新人；不做邮件派 issue 系统，补文档与外链直达 |
+| `github/opensource.guide` | `89d10cb` | CC-BY-4.0（只学结构） | `benchmarks/notes/opensource-guide.md` | 学贡献指南与行为准则分层；新增 `docs/CONTRIBUTING.md`，不复制原文 |
+
+### 本轮落地（StarBridge 自身）
+
+1. **README 项目数据卡 `GET /card/:id.svg`**
+   - 基于 Eta 模板 `project_card.eta` 自绘「子夜星图」品牌 SVG：星标 + `StarBridge 星桥`、GitHub/Gitee chip、仓库全名、两行推荐语/仓库简介、主语言色点、本站帮点、本站 Fork、平台 Star、平台 Fork、站点域名。
+   - 支持 `?theme=light` 亮色 README 版本；不开放任意颜色/URL/logo 参数。
+   - `role="img"` + `<title>` + `<desc>`；所有动态文本走 Eta 自动转义；`X-Content-Type-Options: nosniff`、`X-Robots-Tag: noindex, nofollow`；成功 120s + stale-while-revalidate 60s，404 占位 SVG 60s。
+   - 与 `/badge/:id.svg` 同属公开只读入口，共用公开页限流；不泄漏 userId / 邮箱 / token。
+2. **分享弹窗增加「README 数据卡」**
+   - 分享项目时展示数据卡预览与 Markdown（`[![项目名 的 StarBridge 星桥数据卡](/card/:id.svg)](/p/owner/repo)`），可一键复制；与徽章并列，链接旁标注 `?theme=light` 亮色用法。
+   - 分享弹窗桌面端补充 `max-height + overflow-y`，内容变高后小屏也能滚动到底。
+3. **贡献入口（学自 first-contributions / codetriage 思路）**
+   - 项目详情弹窗新增「点完 Star，也可以顺手参与一下」：GitHub 直达 good first issue 搜索结果、提 Issue、提 PR；Gitee 回退到 issues 列表，仍提供提 Issue / 提 PR 链接。
+   - `/p/:owner/:repo` 公开项目页同步展示贡献入口与 README 数据卡，搜索引擎/README 访客也能顺手参与；所有链接指向官方平台，不抓取、不代操作。
+4. **文档、公告与帮助同步**
+   - README 增加数据卡与贡献入口的接口/说明；帮助 FAQ 补充数据卡用法、「点完 Star 之后还能做什么」与「第一次参与开源从哪里开始」；公告新增本轮更新。
+   - 新增 `docs/CONTRIBUTING.md`：本地开发、测试、分支提交、PR、怎么写有用的 Issue、行为准则与安全，按 StarBridge 自己的流程写成，不复制参考仓库内容。
+
+### 验证记录
+
+- 后端：`npm run typecheck`、`npm run build`（含模板复制）、`tsc --noEmit --noUnusedLocals --noUnusedParameters` 通过；Eta 数据卡模板实测转义 `<script>` 为 `&lt;script&gt;`；`node --check backend/scripts/smoke-test.mjs` 通过。
+- 前端：`npm run build` 通过（主包 337.66 kB / gzip 118.84 kB，未新增依赖）。
+- 本地 Playwright（vite preview + 接口 Mock，桌面 1440）：项目详情贡献入口文案与 3 个外链正确、无横向溢出；分享弹窗显示徽章、数据卡预览（420×196 加载成功）与两份 Markdown、二维码入口仍在、无 pageerror；截图见本地临时 `/tmp/sb-bench-detail.png`、`/tmp/sb-bench-share.png`。
+- CI 冒烟测试新增公开项目页数据卡/贡献入口断言与 `/card/:id.svg`、`?theme=light`、404 占位断言（本地无 PostgreSQL，交由 GitHub Actions CI 执行）。
+
+### 仍缺 / 后续 P2
+
+- Star History 风格的项目帮点趋势图：需要先设计时间快照/日聚合口径与展示入口，当前不做假数据。
+- OG 分享图升级为 1200×630 数据卡（需评估服务端渲染成本与缓存）。
+- 继续 Wave 3（`first-contributions` / `codetriage` / `opensource.guide`）深化贡献引导与社区公约；Wave 4（`daily.dev` / `Forem` / `Discourse`）信息流、通知、治理。

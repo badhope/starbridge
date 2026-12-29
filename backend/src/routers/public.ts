@@ -10,5 +10,6 @@ export const getPublicMiddleware = () => {
   router.get('/sitemap.xml', limiter, controller.getSitemap)
   router.get('/p/:owner/:repo', limiter, controller.getProjectPage)
   router.get('/badge/:id', limiter, controller.getBadge)
+  router.get('/card/:id', limiter, controller.getProjectCard)
   return router.routes()
 }

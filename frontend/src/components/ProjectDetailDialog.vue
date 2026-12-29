@@ -229,6 +229,45 @@
           这是你发布的项目：把链接分享给朋友，他们登录后就能帮你点 Star 或 Fork。
         </p>
 
+        <section v-if="contributionLinks" class="detail-contrib" aria-label="顺手参与开源">
+          <div class="detail-contrib-head">
+            <div>
+              <h3>点完 Star，也可以顺手参与一下</h3>
+              <p>从小 issue、文档或一行改进开始，不必勉强；先看看仓库里有没有适合你的入口。</p>
+            </div>
+            <span class="detail-contrib-badge">开源不止一颗星</span>
+          </div>
+          <div class="detail-contrib-links">
+            <a
+              class="detail-contrib-link is-primary"
+              :href="contributionLinks.goodFirstUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {{ contributionLinks.goodFirstLabel }}
+              <AppIcon name="arrow-up-right" :size="13" />
+            </a>
+            <a
+              class="detail-contrib-link"
+              :href="contributionLinks.newIssueUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              提 Issue
+              <AppIcon name="arrow-up-right" :size="13" />
+            </a>
+            <a
+              class="detail-contrib-link"
+              :href="contributionLinks.pullsUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              提 PR
+              <AppIcon name="arrow-up-right" :size="13" />
+            </a>
+          </div>
+        </section>
+
         <section class="detail-section detail-helpers">
           <div class="detail-section-head">
             <h3>谁帮过这个项目</h3>
@@ -344,6 +383,7 @@ import RepoDeleteButton from '@/components/actions/RepoDeleteButton.vue'
 import { getSharedCard } from '@/api/api'
 import { goLogin, isLogin, getUserType } from '@/api/login'
 import { getRepoFullName } from '@/lib/share.js'
+import { getContributionLinks } from '@/lib/contrib.js'
 import { getPastTimeString } from '@/utils/time'
 import { avatarUrl } from '@/lib/avatar.js'
 
@@ -420,6 +460,9 @@ export default {
     homepageUrl() {
       const raw = String(this.card?.repo?.homepage || '').trim()
       return /^https?:\/\//i.test(raw) ? raw : ''
+    },
+    contributionLinks() {
+      return this.card ? getContributionLinks(this.card) : null
     },
     updatedLabel() {
       if (!this.card) return ''
@@ -1065,6 +1108,102 @@ export default {
   color: #6f6a62;
   font-size: 12px;
   line-height: 1.6;
+}
+
+.detail-contrib {
+  margin-top: 14px;
+  padding: 13px 14px;
+  border: 1px solid rgba(185, 138, 61, 0.28);
+  border-radius: 13px;
+  background: linear-gradient(150deg, #fcf7ec 0%, #f8f1e2 100%);
+}
+
+.detail-contrib-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.detail-contrib-head h3 {
+  margin: 0;
+  color: var(--sb-ink);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.detail-contrib-head p {
+  margin: 3px 0 0;
+  color: var(--sb-muted);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.detail-contrib-badge {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border: 1px solid rgba(185, 138, 61, 0.36);
+  border-radius: 999px;
+  color: var(--sb-star-ink);
+  background: rgba(255, 255, 255, 0.55);
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.detail-contrib-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 10px;
+}
+
+.detail-contrib-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--sb-line-strong);
+  border-radius: 9px;
+  color: var(--sb-ink);
+  background: rgba(255, 255, 255, 0.72);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease;
+}
+
+.detail-contrib-link.is-primary {
+  border-color: rgba(185, 138, 61, 0.55);
+  color: var(--sb-star-ink);
+  background: var(--sb-star-soft);
+}
+
+.detail-contrib-link:hover {
+  border-color: var(--sb-gold);
+  background: #fffaf0;
+  color: var(--sb-star-ink);
+}
+
+@media (max-width: 640px) {
+  .detail-contrib-head {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .detail-contrib-links {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .detail-contrib-link {
+    justify-content: center;
+    padding: 0 6px;
+    font-size: 11.5px;
+    text-align: center;
+  }
 }
 
 .detail-section {

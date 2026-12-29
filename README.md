@@ -308,6 +308,13 @@ StarBridge（星桥）是一个基于 **EachStar** 改造而来的开源项目�
 - **帮助 / 公告同步**：帮助 FAQ 补充分享弹窗二维码与安装后角标说明；公告增至 23 条。
 - **验证**：前端构建通过（二维码分包 10.57 kB min / gzip 4.03 kB，未点开二维码时不加载）；本地 Playwright 验证桌面 / 手机分享弹窗二维码正常生成显示、重开复位、无横向溢出，Badging API 在 pending=2 时调用 `setAppBadge(2)`、pending=0 时调用 `clearAppBadge()`；CI 全绿后部署线上。
 
+### 28. 开源对标首批：README 数据卡与贡献入口（2026-12-30）
+
+- **README 项目数据卡**：新增 `GET /card/:id.svg`（Eta 模板 `project_card.eta`），输出子夜星图品牌 SVG：仓库全名、两行推荐语/仓库简介、语言色点、本站帮点 / 本站 Fork / 平台 Star / 平台 Fork；支持 `?theme=light` 亮色卡片；404 返回占位 SVG；`nosniff`、`X-Robots-Tag: noindex, nofollow` 与短缓存。分享弹窗新增「README 数据卡」预览与 Markdown 复制，桌面端弹窗内容区可滚动。
+- **贡献入口**：项目详情弹窗与公开项目页 `/p/:owner/:repo` 新增「点完 Star，也可以顺手参与一下」：GitHub 直达 good first issue 搜索结果、提 Issue、提 PR；Gitee 提供 issues / 提 Issue / 提 PR 入口，所有链接只指向官方仓库页面，不抓取、不代操作。
+- **对标学习记录与贡献指南**：新增 `docs/BENCHMARK-LOG.md` 与 `docs/BENCHMARK-MATRIX.md`，记录 EachStar、github-readme-stats、shields、star-history、first-contributions、codetriage、opensource.guide 的逐模块对照、拒收项（星币/悬赏、明文 Cookie、仓库内私钥、多皮肤服务、GitHub 抓取等）与后续 P2（帮点历史趋势、OG 数据卡）；新增 `docs/CONTRIBUTING.md` 写清本地开发、测试、提 PR 与第一次贡献路径；帮助 FAQ 补充「第一次参与开源从哪里开始」。
+- **部署与验证**：香港入口/北京源站 Nginx 与 `Caddyfile` 同步把 `/card/` 纳入公开只读反代；PWA 导航回退排除 `/card/`，避免把 SVG 当页面缓存。后端 typecheck/build/严格未使用检查通过，Eta 数据卡实测转义；前端构建通过（未新增依赖）；本地 Playwright 验证桌面/移动详情贡献外链、分享弹窗数据卡预览（桌面 420×196、移动等比缩放）与两份 Markdown、无横向溢出；冒烟测试新增公开页与 `/card/:id.svg` 断言（CI 跑 PostgreSQL）。
+
 ## 下载客户端（Android / Windows / PWA）
 
 所有安装包发布在 [GitHub Releases](https://github.com/badhope/starbridge/releases/latest)：
@@ -460,8 +467,9 @@ npm run preview        # 本地预览构建产物（带 /api 代理）
 | GET | `/api/card/detail?type=GitHub&cardId=1` | 项目详情：完整项目信息、最近帮点 / Fork 伙伴（各最多 8 位）、同作者其他项目（最多展示最近 12 个，`ownerCardCount` 为真实总数）与当前登录者操作状态 |
 | POST | `/api/card` | 发布 / 修改卡片（`cardId` 存在即修改），只需要 `title` 与选填 `context`，需要登录 |
 | GET | `/s/:id?type=GitHub` | 项目分享预览页：输出项目级 OG / Twitter 元信息并跳转站内 `/#/?card=id`；失效链接返回品牌 404 页 |
-| GET | `/p/:owner/:repo?type=GitHub` | 可被抓取的项目公开页：服务端直出标题、简介、Canonical、OG、JSON-LD、同作者项目与帮点入口；未收录返回 404 |
+| GET | `/p/:owner/:repo?type=GitHub` | 可被抓取的项目公开页：服务端直出标题、简介、Canonical、OG、JSON-LD、同作者项目、贡献入口、README 徽章/数据卡与帮点入口；未收录返回 404 |
 | GET | `/badge/:id.svg?type=GitHub` | 动态 SVG README 徽章，显示本站帮点数并可点击跳转项目公开页 |
+| GET | `/card/:id.svg?type=GitHub&theme=light\|dark` | README 项目数据卡 SVG：仓库、简介、语言、本站帮点 / Fork 与平台 Star / Fork；支持 `theme=light` 亮色，404 返回占位 SVG |
 | GET | `/robots.txt` | 允许抓取公开页、屏蔽 `/api/` 与 `/oauth/`，声明 sitemap 地址 |
 | GET | `/sitemap.xml` | 动态站点地图：首页与所有已发布项目的 `/p/:owner/:repo` 公开页 |
 | GET | `/api/avatar?src=<url>` | 头像代理：只允许官方头像域名的 HTTPS 图片，带回退与内存缓存 |

@@ -45,9 +45,212 @@ function badgeUrl(base: string, card: Pick<Card, 'id' | 'type'>): string {
   return `${base}/badge/${encodeURIComponent(card.id.toString())}.svg${typeSuffix}`
 }
 
+function dataCardUrl(base: string, card: Pick<Card, 'id' | 'type'>): string {
+  const typeSuffix = card.type === 'Gitee' ? '?type=Gitee' : ''
+  return `${base}/card/${encodeURIComponent(card.id.toString())}.svg${typeSuffix}`
+}
+
+function contributionLinks(card: Card, fullName: string) {
+  const [owner, repo] = fullName.split('/')
+  if (!owner || !repo) return null
+  const isGitee = card.type === 'Gitee'
+  const host = isGitee ? 'https://gitee.com' : 'https://github.com'
+  const base = `${host}/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`
+  const issues = `${base}/issues`
+  return {
+    goodFirstLabel: isGitee ? '看看 issues' : '找 good first issue',
+    goodFirstUrl: isGitee
+      ? issues
+      : `${issues}?q=${encodeURIComponent('is:issue is:open label:"good first issue"')}`,
+    newIssueUrl: `${issues}/new`,
+    pullsUrl: `${base}/pulls`,
+  }
+}
+
 function safeJsonLd(value: unknown): string {
   // serialize-javascript 会转义 <、/、U+2028/U+2029，避免内联 JSON-LD 被脚本标签截断
   return serializeJavascript(value, { isJSON: true })
+}
+
+type CardTheme = 'dark' | 'light'
+
+const CARD_THEMES: Record<
+  CardTheme,
+  {
+    bg1: string
+    bg2: string
+    stroke: string
+    strokeOpacity: string
+    title: string
+    body: string
+    muted: string
+    accent: string
+    panel: string
+    panelOpacity: string
+    divider: string
+  }
+> = {
+  dark: {
+    bg1: '#0d2139',
+    bg2: '#061320',
+    stroke: '#b98a3d',
+    strokeOpacity: '.58',
+    title: '#fff4d7',
+    body: '#f1dfbf',
+    muted: '#9fb3c8',
+    accent: '#f3b54a',
+    panel: '#ffffff',
+    panelOpacity: '.07',
+    divider: '#f3b54a',
+  },
+  light: {
+    bg1: '#fffaf0',
+    bg2: '#f3e8d3',
+    stroke: '#b98a3d',
+    strokeOpacity: '.72',
+    title: '#172235',
+    body: '#2d3b4f',
+    muted: '#6c7686',
+    accent: '#9a6a1f',
+    panel: '#ffffff',
+    panelOpacity: '.74',
+    divider: '#9a6a1f',
+  },
+}
+
+const LANGUAGE_COLORS: Record<string, string> = {
+  TypeScript: '#3178c6',
+  JavaScript: '#f1e05a',
+  Python: '#3572a5',
+  Vue: '#41b883',
+  Go: '#00add8',
+  Rust: '#dea584',
+  Java: '#b07219',
+  'C++': '#f34b7d',
+  C: '#8b949e',
+  'C#': '#178600',
+  HTML: '#e34c26',
+  CSS: '#563d7c',
+  Shell: '#89e051',
+  PHP: '#4f5d95',
+  Ruby: '#701516',
+  Swift: '#f05138',
+  Kotlin: '#a97bff',
+  Dart: '#00b4ab',
+  Svelte: '#ff3e00',
+}
+
+function parseCardTheme(raw: unknown): CardTheme {
+  return raw === 'light' ? 'light' : 'dark'
+}
+
+function formatCardNumber(value: unknown): string {
+  if (value === null || value === undefined || value === '') return '—'
+  const number = Number(value)
+  if (!Number.isFinite(number)) return '—'
+  return Math.max(0, Math.trunc(number)).toLocaleString('en-US')
+}
+
+function svgTextWidth(char: string): number {
+  const codePoint = char.codePointAt(0) || 0
+  if (
+    (codePoint >= 0x2e80 && codePoint <= 0x9fff) ||
+    (codePoint >= 0xf900 && codePoint <= 0xfaff) ||
+    (codePoint >= 0xff00 && codePoint <= 0xffef)
+  ) {
+    return 2
+  }
+  return 1
+}
+
+function truncateSvgUnits(value: string, maxUnits: number): string {
+  let output = ''
+  let units = 0
+  for (const char of Array.from(value)) {
+    const width = svgTextWidth(char)
+    if (units + width > maxUnits) break
+    output += char
+    units += width
+  }
+  return output
+}
+
+function wrapSvgLines(value: unknown, maxUnits = 56, maxLines = 2): string[] {
+  const text = String(value ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!text) return []
+  const lines: string[] = []
+  let current = ''
+  let units = 0
+  let truncated = false
+  for (const char of Array.from(text)) {
+    const width = svgTextWidth(char)
+    if (units + width > maxUnits && current) {
+      lines.push(current.trimEnd())
+      if (lines.length === maxLines) {
+        truncated = true
+        break
+      }
+      current = ''
+      units = 0
+      if (char === ' ') continue
+    }
+    current += char
+    units += width
+  }
+  if (!truncated && current.trim()) {
+    if (lines.length < maxLines) {
+      lines.push(current.trimEnd())
+    } else if (lines.length > 0) {
+      truncated = true
+    }
+  }
+  if (truncated && lines.length > 0) {
+    const lastIndex = lines.length - 1
+    lines[lastIndex] = `${truncateSvgUnits(lines[lastIndex], Math.max(1, maxUnits - 2)).trimEnd()}…`
+  }
+  return lines
+}
+
+function renderProjectCardNotFound(theme: CardTheme): string {
+  return renderTemplate('project_card', {
+    notFound: true,
+    colors: CARD_THEMES[theme],
+    title: 'StarBridge 星桥 · 项目不在广场',
+    description: '这个项目不存在或已被删除，去星桥看看其他开源项目吧。',
+  })
+}
+
+function renderProjectCard(card: Card, theme: CardTheme, base: string): string {
+  const fullName = repoFullName(card.title)
+  const context = String(card.context || '').trim()
+  const repoDesc = String(card.repo?.description || '').trim()
+  const primaryText =
+    context || repoDesc || '来星桥看看这个开源项目，顺手帮它点一颗星。'
+  const language = String(card.repo?.language || '').trim()
+  const colors = CARD_THEMES[theme]
+  const siteLabel =
+    base.replace(/^https?:\/\//i, '').replace(/\/+$/, '') ||
+    'starbridge.badhope.top'
+  return renderTemplate('project_card', {
+    notFound: false,
+    colors,
+    title: `StarBridge 星桥 · ${fullName} · 本站帮点 ${card.starCount}`,
+    description: truncateText(primaryText, 140),
+    typeLabel: card.type === 'Gitee' ? 'Gitee' : 'GitHub',
+    repoName: truncateText(fullName, 34),
+    descLines: wrapSvgLines(primaryText, 56, 2),
+    stats: [
+      { value: formatCardNumber(card.starCount), label: '本站帮点' },
+      { value: formatCardNumber(card.forkCount), label: '本站 Fork' },
+      { value: formatCardNumber(card.repo?.stars), label: '平台 Star' },
+      { value: formatCardNumber(card.repo?.forks), label: '平台 Fork' },
+    ],
+    language: language ? truncateText(language, 14) : '',
+    languageColor: LANGUAGE_COLORS[language] || colors.accent,
+    siteLabel: truncateText(siteLabel, 34),
+  })
 }
 
 function renderProjectPage(
@@ -89,6 +292,8 @@ function renderProjectPage(
     desc: truncateText(item.context || item.repo?.description || '来看看这个仓库', 54),
   }))
 
+  const contrib = contributionLinks(card, fullName)
+
   const jsonLd = safeJsonLd({
     '@context': 'https://schema.org',
     '@type': 'SoftwareSourceCode',
@@ -122,6 +327,8 @@ function renderProjectPage(
     target: shareTarget(card),
     repoUrl: card.title,
     badgeUrl: badgeUrl(base, card),
+    cardUrl: dataCardUrl(base, card),
+    contrib,
     otherItems,
     base,
   })
@@ -201,6 +408,27 @@ Sitemap: ${base}/sitemap.xml
     ctx.set('Cache-Control', 'public, max-age=300')
     ctx.set('X-Robots-Tag', 'index, follow')
     ctx.body = renderProjectPage(card, ownerCards, siteBase(ctx))
+  }
+
+  async getProjectCard(ctx: Context) {
+    const raw = typeof ctx.params.id === 'string' ? ctx.params.id.trim() : ''
+    const idText = raw.toLowerCase().endsWith('.svg') ? raw.slice(0, -4) : raw
+    const cardId = parseCardId(idText)
+    const type = parsePublicType(ctx.query.type)
+    const theme = parseCardTheme(ctx.query.theme)
+    const card = cardId ? await repository.getCardById(type, cardId) : undefined
+    ctx.type = 'image/svg+xml; charset=utf-8'
+    ctx.set('X-Content-Type-Options', 'nosniff')
+    ctx.set('X-Robots-Tag', 'noindex, nofollow')
+    if (!card) {
+      ctx.status = 404
+      ctx.set('Cache-Control', 'public, max-age=60')
+      ctx.body = renderProjectCardNotFound(theme)
+      return
+    }
+    ctx.status = 200
+    ctx.set('Cache-Control', 'public, max-age=120, stale-while-revalidate=60')
+    ctx.body = renderProjectCard(card, theme, siteBase(ctx))
   }
 
   async getBadge(ctx: Context) {

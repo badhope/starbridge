@@ -31,9 +31,22 @@
           <a class="btn primary" href="<%= it.target %>">在星桥打开并点亮</a>
           <a class="btn" href="<%= it.repoUrl %>" target="_blank" rel="noopener noreferrer">去 <%= it.typeLabel %> 看仓库 ↗</a>
         </div>
+        <% if (it.contrib) { %><div class="contrib">
+          <h2>点完 Star，也可以顺手参与一下</h2>
+          <p>从小 issue、文档或一行改进开始，不必勉强；先看看仓库里有没有适合你的入口。</p>
+          <div class="contrib-links">
+            <a href="<%= it.contrib.goodFirstUrl %>" target="_blank" rel="noopener noreferrer"><%= it.contrib.goodFirstLabel %> ↗</a>
+            <a href="<%= it.contrib.newIssueUrl %>" target="_blank" rel="noopener noreferrer">提 Issue ↗</a>
+            <a href="<%= it.contrib.pullsUrl %>" target="_blank" rel="noopener noreferrer">提 PR ↗</a>
+          </div>
+        </div><% } %>
         <div class="badge-row">
           <span>README 徽章</span>
           <img src="<%= it.badgeUrl %>" alt="StarBridge 星桥徽章" width="236" height="32">
+        </div>
+        <div class="badge-row card-row">
+          <span>README 数据卡</span>
+          <img src="<%= it.cardUrl %>" alt="StarBridge 星桥项目数据卡" width="420" height="196" loading="lazy">
         </div>
       </section>
       <% if (it.otherItems.length) { %><section class="more"><h2><%= it.ownerName %> 的其他项目</h2><ul><% for (const item of it.otherItems) { %><li><a href="<%= item.path %>"><strong><%= item.name %></strong><small><%= item.desc %></small></a></li><% } %></ul></section>

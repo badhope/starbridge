@@ -70,6 +70,14 @@ export function getCardShareMeta(card) {
     projectUrl && badgeUrl
       ? `[![StarBridge 星桥 · 本站帮点](${badgeUrl})](${projectUrl})`
       : ''
+  const cardUrl =
+    id !== undefined && id !== null && id !== ''
+      ? `${origin}/card/${encodeURIComponent(id)}.svg${typeQuery}`
+      : ''
+  const cardMarkdown =
+    projectUrl && cardUrl
+      ? `[![${name} 的 StarBridge 星桥数据卡](${cardUrl})](${projectUrl})`
+      : ''
   return {
     isSite: false,
     kicker: '递一个项目',
@@ -83,6 +91,8 @@ export function getCardShareMeta(card) {
     projectUrl,
     badgeUrl,
     badgeMarkdown,
+    cardUrl,
+    cardMarkdown,
     shareText: `我在 StarBridge 星桥分享了「${name}」，帮我点个 Star 吧；你发项目我也会回你。`,
   }
 }

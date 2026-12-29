@@ -91,6 +91,31 @@
         </span>
       </div>
 
+      <div v-if="meta.cardMarkdown" class="share-field">
+        <span class="share-field-label">
+          README 数据卡
+          <small class="share-field-note">带本站帮点、Fork 与平台统计；链接末尾加 ?theme=light 可换亮色</small>
+        </span>
+        <span class="share-badge-preview share-card-preview">
+          <img
+            v-if="!cardBroken"
+            :src="meta.cardUrl"
+            :alt="`${meta.name} 的 StarBridge 星桥数据卡`"
+            width="420"
+            height="196"
+            loading="lazy"
+            @error="cardBroken = true"
+          />
+          <span v-else class="share-badge-fallback">StarBridge 星桥 · 项目数据卡</span>
+        </span>
+        <span class="share-link-row share-badge-code">
+          <span class="share-link-text">{{ meta.cardMarkdown }}</span>
+          <button class="share-copy-inline" type="button" @click="copyCard">
+            {{ cardCopied ? '已复制' : '复制' }}
+          </button>
+        </span>
+      </div>
+
       <div class="share-actions">
         <button
           v-if="canNativeShare"
@@ -141,6 +166,9 @@ export default {
       badgeCopied: false,
       badgeTimer: null,
       badgeBroken: false,
+      cardCopied: false,
+      cardTimer: null,
+      cardBroken: false,
       showQr: false,
       qrSvg: '',
       meta: getSiteShareMeta(),
@@ -156,6 +184,7 @@ export default {
   beforeUnmount() {
     if (this.copyTimer) clearTimeout(this.copyTimer)
     if (this.badgeTimer) clearTimeout(this.badgeTimer)
+    if (this.cardTimer) clearTimeout(this.cardTimer)
   },
   methods: {
     open(meta) {
@@ -163,6 +192,8 @@ export default {
       this.copied = false
       this.badgeCopied = false
       this.badgeBroken = false
+      this.cardCopied = false
+      this.cardBroken = false
       this.showQr = false
       this.qrSvg = ''
       this.canNativeShare = canUseNativeShare()
@@ -213,6 +244,19 @@ export default {
         this.badgeCopied = false
       }, 2400)
     },
+    async copyCard() {
+      if (!this.meta.cardMarkdown) return
+      const ok = await copyToClipboard(this.meta.cardMarkdown)
+      if (!ok) {
+        errorMessage('复制失败，请长按或选中 Markdown 手动复制。')
+        return
+      }
+      this.cardCopied = true
+      if (this.cardTimer) clearTimeout(this.cardTimer)
+      this.cardTimer = setTimeout(() => {
+        this.cardCopied = false
+      }, 2400)
+    },
     async handleNativeShare() {
       const res = await nativeShare({
         title: 'StarBridge · 星桥',
@@ -230,6 +274,13 @@ export default {
 <style>
 .el-dialog.share-dialog {
   max-width: calc(100vw - 24px);
+}
+
+.share-dialog .el-dialog__body {
+  max-height: calc(100vh - 118px);
+  max-height: calc(100dvh - 118px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .share-dialog .share-body {
@@ -474,6 +525,15 @@ export default {
   width: 236px;
   max-width: 100%;
   height: auto;
+}
+
+.share-dialog .share-card-preview {
+  padding: 10px;
+  background: var(--sb-ink);
+}
+
+.share-dialog .share-card-preview img {
+  width: 420px;
 }
 
 .share-dialog .share-badge-fallback {
