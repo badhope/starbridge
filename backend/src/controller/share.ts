@@ -1,8 +1,8 @@
+import escapeHtml from 'escape-html'
 import type { Context } from 'koa'
 import type { Card } from '../types'
 import { repository } from '../stores'
 import {
-  escapeHtml,
   parsePublicType,
   repoFullName,
   shareTarget,

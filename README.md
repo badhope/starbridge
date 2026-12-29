@@ -273,6 +273,14 @@ StarBridge（星桥）是一个基于 **EachStar** 改造而来的开源项目�
 - **自托管 / Docker 配置补缺**：`frontend/Dockerfile` 补 `COPY public`，并传入 `VITE_GITEE_ENABLED`；`docker-compose.yml` 补传 `PUBLIC_SITE_URL`、`GITHUB_PROXY_URL`、`GITHUB_HTTP_TIMEOUT_MS`、`STAR_*` 与 `VITE_GITEE_ENABLED`；`.env.example` 同步补充。
 - **验证**：前端构建通过；本地 Playwright 验证 Lucide 图标、移动端更新公告弹窗/抽屉入口、合并后的移动端 Star/Fork 按钮；PWA 验证注册、预缓存 19 项、清理旧缓存与断网后应用壳可打开；后端 typecheck / 严格未使用检查与构建通过；冒烟测试新增唯一索引、大小写重复发布、作者项目真实总数、删除仓库后回赞统计、POST 退出登录等断言，并在 CI 中运行。
 
+### 23. 深挖全模块：继续用成熟生态替换手写实现（2026-12-29）
+
+- **前端生态替换**：`lib/cookie.js` 手写 Cookie 读写改为 `js-cookie`（仍保留 `SameSite=Lax` 与 HTTPS `Secure`）；`lib/client.js` 手写设备 UA 正则改为 `is-mobile`（开启平板与 iPadOS 触控特征识别）；`utils/time.js` 手写相对时间差改为 `timeago.js`（中文 locale，保持「3 分钟前 / 刚刚」文案）；`lib/share.js` 手写的 `execCommand` 剪贴板兜底改为 `copy-to-clipboard`（优先 Async Clipboard API，自动回退）。
+- **后端生态替换**：公开页与分享页手写 HTML 转义改为 `escape-html`（消除安全关键的自维护转义表）；仓库元数据补全的手写并发池改为 `@supercharge/promise-pool`；列表等待预算的手写 `setTimeout` Promise 改回 Node 原生 `timers/promises`（`ref: false`，不拖住进程退出）。
+- **桌面 / 移动重复逻辑合并**：项目广场的数据加载、筛选、排序、卡片状态同步抽取到 `mixins/plaza.js`，桌面与移动视图只保留模板、组件注册和登录态差异；回赞提醒两份重复脚本合并到 `mixins/return_favorites.js`。
+- **刻意保留的手写部分**：Android 原生 WebView 外壳、Electron 主进程导航守卫与窗口状态、生产 CONNECT 白名单代理、PostgreSQL 仓储 SQL 与 `ensureSchema()` 都属于强定制 / 零依赖小体量实现，替换成框架会引入更大依赖与迁移风险，因此不强行套库。
+- **验证**：前端构建与本地 Playwright（桌面 1440 / 移动 390）通过，覆盖 js-cookie 登录态、is-mobile 路由、timeago 相对时间、剪贴板复制、帮助/分享/公告与回赞；后端 typecheck、严格未使用检查与构建通过；冒烟测试补充分享页 HTML 注入转义断言，CI 全绿后部署线上。
+
 ## 下载客户端（Android / Windows / PWA）
 
 所有安装包发布在 [GitHub Releases](https://github.com/badhope/starbridge/releases/latest)：
@@ -285,9 +293,8 @@ StarBridge（星桥）是一个基于 **EachStar** 改造而来的开源项目�
 
 ## 技术栈
 
-- 前端：Vue 3 + Vite 8 + Element Plus + Vue Router（hash 模式）+ axios + Lucide 图标（`lucide-vue-next`）；PWA 由 `vite-plugin-pwa`（Workbox）生成；按 UA 自动进入桌面版 / 移动版。
-- 后端：Koa 3 + PostgreSQL + `rate-limiter-flexible`（接口限流）+ `lru-cache`（头像缓存）；仓库元数据与 OAuth 通过 axios 访问 GitHub / Gitee。
-- 后端：Koa 3 + @koa/router + koa-body + TypeScript 5.9 + pg；Node 22+ 运行。
+- 前端：Vue 3 + Vite 8 + Element Plus + Vue Router（hash 模式）+ axios + Lucide 图标（`lucide-vue-next`）+ `js-cookie` / `is-mobile` / `timeago.js` / `copy-to-clipboard`；PWA 由 `vite-plugin-pwa`（Workbox）生成；按 UA 自动进入桌面版 / 移动版。
+- 后端：Koa 3 + @koa/router + koa-body + TypeScript 5.9 + pg + PostgreSQL + `escape-html` + `@supercharge/promise-pool` + `rate-limiter-flexible`（接口限流）+ `lru-cache`（头像缓存）；仓库元数据与 OAuth 通过 axios 访问 GitHub / Gitee；Node 22+ 运行。
 - 数据库：PostgreSQL（初始化脚本 `backend/createTables.sql`）。
 - 部署：线上采用 **香港 443 入口 → SSH 反向隧道 → 北京源站（Nginx 标准 HTTPS + 用户态 Node 后端 + PostgreSQL）**；仓库同时保留 Docker Compose（PostgreSQL + 后端 + Caddy）供自托管选用，详见 [`deploy/production/README.md`](deploy/production/README.md)。
 
@@ -467,7 +474,8 @@ npm run preview        # 本地预览构建产物（带 /api 代理）
 │   │   ├── views/           两个入口页
 │   │   ├── components/      品牌矢量标 BrandMark、品牌组合 BrandLogo、线性图标 AppIcon
 │   │   ├── api/             接口与登录态封装
-│   │   ├── lib/             工具（cookie、url、bus、消息提示、头像代理 avatar.js）
+│   │   ├── lib/             工具（bus、消息提示、分享与剪贴板、头像代理、设备判断）
+│   │   ├── mixins/          桌面 / 移动共用的广场与回赞逻辑
 │   │   ├── assets/          设计 token / 全局样式（styles/app.scss）、图片与基础文案
 │   ├── public/              静态资源（og-cover.png、manifest.json、icons/；sw.js 与 Workbox 运行时由 vite-plugin-pwa 构建生成到 dist/）
 │   │   ├── config.js        运行时配置（VITE_*）

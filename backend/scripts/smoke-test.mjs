@@ -922,6 +922,18 @@ async function main() {
   assert.match(res.text, /location\.replace\("\/#\/\?card=2"\)/)
   ok('分享页 /s/:id 输出项目级标题、简介、封面与 OG 元信息，并跳回站内项目页')
 
+  await pool.query('UPDATE cards SET context = $1 WHERE id = 2', [
+    '<script>alert("x")</script> & "quoted"',
+  ])
+  res = await api('GET', '/s/2')
+  assert.equal(res.text.includes('<script>alert("x")</script>'), false)
+  assert.match(
+    res.text,
+    /&lt;script&gt;alert\(&quot;x&quot;\)&lt;\/script&gt; &amp; &quot;quoted&quot;/,
+  )
+  await pool.query('UPDATE cards SET context = $1 WHERE id = 2', [''])
+  ok('分享页对推荐语做 HTML 转义，避免脚本注入')
+
   res = await api('GET', '/s/99999')
   assert.equal(res.status, 404)
   assert.match(res.text, /这个项目不在这里了/)

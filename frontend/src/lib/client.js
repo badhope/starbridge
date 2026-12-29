@@ -1,15 +1,9 @@
+import isMobileDevice from 'is-mobile'
+
 /**
  * 判断是否为手机 / 平板设备。
- * iPadOS 13+ 默认发送桌面 Macintosh UA，用触点数补充识别。
+ * 使用 is-mobile 维护的设备 UA 规则，并开启 iPadOS 13+ 触控特征识别。
  */
 export function isMobile() {
-  const ua = navigator.userAgent || ''
-  if (
-    /(phone|pad|pod|iPhone|iPod|iPad|Tablet|Android|Mobile|BlackBerry|IEMobile|MQQBrowser|JUC|Fennec|wOSBrowser|BrowserNG|WebOS|Symbian|Windows Phone)/i.test(
-      ua,
-    )
-  ) {
-    return true
-  }
-  return /Macintosh/i.test(ua) && navigator.maxTouchPoints > 1
+  return isMobileDevice({ tablet: true, featureDetect: true })
 }

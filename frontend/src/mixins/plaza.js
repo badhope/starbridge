@@ -1,0 +1,160 @@
+import bus from '@/lib/bus.js'
+import { getGroupedCard, getMyCards } from '@/api/api'
+import { getUserType } from '@/api/login'
+import { sharedLandingMixin } from '@/lib/shared_landing.js'
+
+/**
+ * 项目广场桌面端 / 移动端共用的数据加载、筛选、排序、卡片状态同步逻辑。
+ * 两端只在模板、导航组件和登录态展示上不同，行为统一收口在这里。
+ */
+export default {
+  mixins: [sharedLandingMixin],
+  data() {
+    return {
+      type: getUserType(),
+      myrepo: false,
+      page: 1,
+      query: '',
+      sort: 'active',
+      cardRequestSeq: 0,
+      cardCount: 0,
+      pageCount: 0,
+      mySummary: null,
+      cardData: [],
+      cardGroups: [],
+      cardLoading: true,
+      cardError: '',
+      starCooldown: false,
+      forkCooldown: false,
+    }
+  },
+  mounted() {
+    this.updateCard({})
+
+    bus.on('updateCard', this.updateCard)
+    bus.on('updateUser', this.updateUser)
+    bus.on('cardStarChanged', this.handleCardStarChanged)
+    bus.on('cardForkChanged', this.handleCardForkChanged)
+    bus.on('openHelp', this.openHelp)
+  },
+  beforeUnmount() {
+    this.cardRequestSeq += 1
+    bus.off('updateCard', this.updateCard)
+    bus.off('updateUser', this.updateUser)
+    bus.off('cardStarChanged', this.handleCardStarChanged)
+    bus.off('cardForkChanged', this.handleCardForkChanged)
+    bus.off('openHelp', this.openHelp)
+  },
+  methods: {
+    openHelp() {
+      this.$refs.helpGuide?.open()
+    },
+    openDetail(item) {
+      if (!item || item.id == null) return
+      this.$refs.projectDetail?.open(item.id, item.type || this.type)
+    },
+    handleCardStarChanged(info = {}) {
+      this.patchSharedCard(info)
+      const card = this.cardData.find((item) => item.id === info.cardId)
+      if (!card) return
+      if (info.starCount != undefined) card.starCount = info.starCount
+      if (info.starred) card.starred = true
+    },
+    handleCardForkChanged(info = {}) {
+      this.patchSharedCard(info)
+      const card = this.cardData.find((item) => item.id === info.cardId)
+      if (!card) return
+      if (info.forkCount != undefined) card.forkCount = info.forkCount
+      if (info.forked) card.forked = true
+      if (info.starCount != undefined) card.starCount = info.starCount
+      if (info.starred) card.starred = true
+    },
+    async updateCard(info = {}) {
+      this.cardLoading = true
+      this.type =
+        info.type != '' && info.type != null && info.type != undefined
+          ? info.type
+          : this.type
+      this.page =
+        info.page != undefined && info.page != null && info.page != 0
+          ? info.page
+          : 1
+      this.myrepo =
+        info.myrepo != undefined && info.myrepo != null
+          ? info.myrepo
+          : this.myrepo
+      if (info.q !== undefined && info.q !== null) {
+        this.query = String(info.q).trim().slice(0, 60)
+      }
+      if (info.sort !== undefined && info.sort !== null) {
+        this.sort = info.sort
+      }
+      const seq = ++this.cardRequestSeq
+      if (this.myrepo) {
+        const nowData = await getMyCards(this.type, (this.page - 1) * 10)
+        if (seq !== this.cardRequestSeq) return
+        this.cardCount = nowData.count
+        this.pageCount = Math.ceil(nowData.count / 10)
+        this.mySummary = nowData.summary || null
+        this.cardData = nowData.data
+        this.cardGroups = []
+        this.cardError = nowData.error || ''
+      } else {
+        const nowData = await getGroupedCard(this.type, this.page, {
+          q: this.query,
+          sort: this.sort,
+        })
+        if (seq !== this.cardRequestSeq) return
+        this.cardCount = nowData.count
+        this.pageCount = nowData.pageCount || 0
+        this.mySummary = null
+        this.cardGroups = nowData.data || []
+        this.cardData = this.cardGroups.flatMap((group) => group.cards || [])
+        this.cardError = nowData.error || ''
+      }
+      this.cardLoading = false
+      document.documentElement.scrollTop = 0
+    },
+    handleSearch(query) {
+      const next = String(query || '').trim().slice(0, 60)
+      this.query = next
+      bus.emit('updateCard', { q: next, page: 1, myrepo: false })
+    },
+    handleSortChange(sort) {
+      this.sort = sort
+      bus.emit('updateCard', { sort, page: 1 })
+    },
+    clearSearch() {
+      this.query = ''
+      bus.emit('updateCard', { q: '', page: 1, myrepo: false })
+    },
+    async updateUser(type = getUserType()) {
+      if (type != this.type) {
+        this.type = type
+        await this.updateCard({ type, myrepo: false })
+      }
+
+      bus.emit('afterUpdated')
+    },
+    async handleRepo(myrepo) {
+      if (this.myrepo === myrepo) return
+      this.myrepo = myrepo
+      await this.updateCard({ myrepo })
+    },
+    handleStar() {
+      this.starCooldown = true
+      setTimeout(() => {
+        this.starCooldown = false
+      }, 2000)
+    },
+    handleFork() {
+      this.forkCooldown = true
+      setTimeout(() => {
+        this.forkCooldown = false
+      }, 2000)
+    },
+    handleTotalPage() {
+      return this.pageCount
+    },
+  },
+}

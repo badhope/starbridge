@@ -1,5 +1,17 @@
 import api_server, { siteConfig } from "@/config";
-import { getCookie, setCookie } from "@/lib/cookie";
+import Cookies from "js-cookie";
+
+function setCookie(name, value) {
+  Cookies.set(name, value, {
+    path: "/",
+    sameSite: "Lax",
+    secure: typeof location !== "undefined" && location.protocol === "https:",
+  });
+}
+
+function getCookie(name) {
+  return Cookies.get(name) || "";
+}
 
 
 /**

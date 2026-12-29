@@ -1,4 +1,6 @@
+import { PromisePool } from '@supercharge/promise-pool'
 import axios from 'axios'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { repository } from '../stores'
 import type { AuthType, Card, RepoMeta } from '../types'
 import { normalizeRepoMeta } from '../utils/repo_meta'
@@ -145,22 +147,6 @@ export async function refreshCardMeta(
   return card
 }
 
-async function mapWithLimit<T>(
-  items: T[],
-  limit: number,
-  worker: (item: T) => Promise<void>,
-): Promise<void> {
-  let index = 0
-  const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (index < items.length) {
-      const current = items[index]
-      index += 1
-      await worker(current)
-    }
-  })
-  await Promise.all(runners)
-}
-
 /**
  * 为列表/详情补全仓库元数据：只处理缺数据或超过 12 小时的卡片，
  * 每页最多刷新 8 个，避免拖慢接口或消耗过多上游配额。
@@ -172,23 +158,18 @@ export async function hydrateCardsMeta(
   const now = Date.now()
   const stale = cards.filter((card) => !isFresh(card, now)).slice(0, MAX_HYDRATE_PER_REQUEST)
   if (!stale.length) return cards
-  const work = mapWithLimit(stale, FETCH_CONCURRENCY, async (card) => {
-    await refreshCardMeta(card, token)
-  })
-  await new Promise<void>((resolve) => {
-    let settled = false
-    const finish = () => {
-      if (settled) return
-      settled = true
-      clearTimeout(timer)
-      resolve()
-    }
-    const timer = setTimeout(finish, HYDRATE_WAIT_BUDGET_MS)
-    timer.unref?.()
-    work.then(finish, (err) => {
-      console.warn('[repo-meta] hydrate failed', err)
-      finish()
+  const work = PromisePool.for(stale)
+    .withConcurrency(FETCH_CONCURRENCY)
+    .process(async (card) => {
+      await refreshCardMeta(card, token)
     })
-  })
+  await Promise.race([
+    work.then(
+      () => undefined,
+      (err) => console.warn('[repo-meta] hydrate failed', err),
+    ),
+    // 超时后先返回旧快照，未完成的后台刷新继续执行；unref 避免计时器拖住进程退出。
+    sleep(HYDRATE_WAIT_BUDGET_MS, undefined, { ref: false }),
+  ])
   return cards
 }

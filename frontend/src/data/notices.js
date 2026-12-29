@@ -2,6 +2,10 @@
 // 新公告请追加在数组最前面。
 export const notices = [
   {
+    date: '2026.12.29',
+    text: '工程减负：Cookie、设备判断、相对时间与复制链接改用 js-cookie、is-mobile、timeago.js、copy-to-clipboard；后端 HTML 转义与并发池改用 escape-html、PromisePool；桌面与移动共用广场和回赞逻辑，减少重复代码',
+  },
+  {
     date: '2026.12.28',
     text: '质量打磨：全站图标升级为 Lucide，离线缓存改用 Workbox 自动更新；移动端新增「更新公告」入口；项目详情作者项目数、回赞统计与并发发布校验更准确；桌面与移动重复组件合并，退出登录改为更安全的 POST',
   },

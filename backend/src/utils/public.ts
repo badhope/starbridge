@@ -2,18 +2,6 @@ import type { Context } from 'koa'
 import serviceConfig from '../config'
 import type { AuthType, Card } from '../types'
 
-const ESCAPE_MAP: Record<string, string> = {
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;',
-}
-
-export function escapeHtml(value: unknown): string {
-  return String(value ?? '').replace(/[&<>"']/g, (ch) => ESCAPE_MAP[ch] || ch)
-}
-
 export function truncateText(value: unknown, max = 120): string {
   const chars = Array.from(String(value ?? '').replace(/\s+/g, ' ').trim())
   if (chars.length <= max) return chars.join('')

@@ -1,3 +1,5 @@
+import copy from 'copy-to-clipboard'
+
 /**
  * 分享链接、复制与系统分享的通用封装。
  * 项目分享使用哈希查询参数，移动端路由守卫会把 query 带到 /mobile。
@@ -104,38 +106,13 @@ export async function nativeShare(payload) {
   }
 }
 
-function fallbackCopy(text) {
-  try {
-    const textarea = document.createElement('textarea')
-    textarea.value = text
-    textarea.setAttribute('readonly', '')
-    textarea.style.position = 'fixed'
-    textarea.style.top = '0'
-    textarea.style.left = '-9999px'
-    textarea.style.opacity = '0'
-    textarea.style.fontSize = '16px'
-    document.body.appendChild(textarea)
-    textarea.focus()
-    textarea.select()
-    textarea.setSelectionRange(0, text.length)
-    const ok = document.execCommand('copy')
-    document.body.removeChild(textarea)
-    return ok
-  } catch (error) {
-    return false
-  }
-}
-
 export async function copyToClipboard(text) {
   const value = String(text || '')
   if (!value) return false
   try {
-    if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(value)
-      return true
-    }
+    // copy-to-clipboard 内部优先使用 Async Clipboard API，并自动回退到 execCommand
+    return await copy(value)
   } catch (error) {
-    // 某些内置浏览器会拒绝剪贴板权限，继续走 execCommand 兜底
+    return false
   }
-  return fallbackCopy(value)
 }
