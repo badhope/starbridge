@@ -815,7 +815,7 @@ async function main() {
   ok('新用户首次同步与再次登录都正常，且不涉及启动货币')
 
   // ---------- 回 Star 提醒与次数对等 ----------
-  await pool.query('TRUNCATE user_notification_read, user_bookmark, user_fork, user_star, cards, users RESTART IDENTITY')
+  await pool.query('TRUNCATE card_report, user_notification_read, user_bookmark, user_fork, user_star, cards, users RESTART IDENTITY')
   await pool.query(
     `INSERT INTO users (id, type, name, avatar, created_at, updated_at) VALUES
       (1001, 'GitHub', 'alice', 'https://example.com/alice.png', NOW(), NOW()),
@@ -1267,7 +1267,7 @@ async function main() {
       context: '用于验证趋势统计与举报治理的临时项目。',
     },
   })
-  assert.equal(res.status, 201)
+  assert.equal(res.status, 201, `创建治理测试项目失败: ${JSON.stringify(res.json)}`)
   const moderationCardId = res.json.id
 
   // 写入两条真实事件：2 天前 1 次帮点、1 天前 1 次 Fork
