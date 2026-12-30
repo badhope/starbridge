@@ -54,6 +54,28 @@
 - 线上 `/p/badhope/starbridge` 200；首页资源 `index-DrUlTXiK.js`；公开接口 `/api/card/activity/recent` 缓存头 `public, max-age=30, stale-while-revalidate=30`，不含任何用户 ID；未登录关注/关注列表均 401。
 
 
-## 5. Batch 5 线上真实状态复验（2026-12-31，版本 `1.0.0`）
+## 5. Batch 5 线上真实状态复验（2026-12-31，版本 `1.0.0` / commit `ba4e317`）
 
-> 本轮收口后补充：全站 CSP、通知按项目聚合、分组查询索引与真实线上状态复核记录；具体截图与数据见交付说明与项目记忆卡。
+> 全部为生产环境真实状态（`https://starbridge.badhope.top`，真实后端与 PostgreSQL；登录态验收使用生产签名会话，仅只读查看，不改动通知已读状态）。
+
+- **CSP 响应头实测**：
+  - `/`、`/index.html`、`/feed.xml`、`/robots.txt`、`/api/health` 均输出基线 `Content-Security-Policy`（`default-src 'self'`、`object-src 'none'`、`frame-ancestors 'none'`、`script-src 'self'`、头像白名单 GitHub/Gitee、`worker-src 'self' blob:`）。
+  - `/p/badhope/starbridge`：`script-src 'self' 'nonce-…'`，页面 1 个 JSON-LD 脚本 nonce 与响应头一致；`/u/badhope`：2 个内联脚本（JSON-LD + 关注脚本）nonce 均与响应头一致；`/s/8`：跳转内联脚本 nonce 与响应头一致，并在浏览器正确跳转至 `/#/?card=8`。
+- **Playwright 真实状态检查（9 个状态全部通过）**：
+
+| 状态 | 视口 | 登录 | axe（WCAG 2 A/AA + 2.1 AA） | 横向溢出 | CSP 违规 / console error / pageerror |
+| --- | --- | --- | --- | --- | --- |
+| 首页（真实广场数据） | 1440×1000 | 游客 | 0 | 无 | 无 |
+| 首页（移动 UA） | 390×844 / 320×700 | 游客 | — | 无 | 无 |
+| 公开项目页 `/p/badhope/starbridge` | 1440×1000 | 游客 | — | 无 | 无；JSON-LD nonce 校验通过 |
+| 公开作者页 `/u/badhope` | 1440×1000 | 游客 | — | 无 | 无；关注按钮存在 |
+| 分享页 `/s/8` 跳转落地 | 1440×1000 | 游客 | — | 无 | 无 |
+| 通知中心「按项目」 | 1440×1000 | 真实会话 | 0 | 无 | 无 |
+| 通知中心「按项目」移动 | 390×844 / 320×700 | 真实会话 | — | 无 | 无 |
+
+- **通知按项目聚合（真实数据）**：`GET /api/card/notifications?type=GitHub&group=card` 返回 `counts`（all 5 / star 4 / fork 1 / project 0 / unread 5）、`count 3`、`groups` 3 组：`badhope/starbridge`（3 条，2 位参与人 KyleCyaN、gdtiti，3 条未读）、`badhope/harbor`（1 条，gdtiti，1 条未读）、`badhope/augur`（1 条，gdtiti，1 条未读）；桌面 1440 与移动 390/320 的「逐条 / 按项目」切换、聚合卡片、未读标签与「标为已读」按钮正常展示。
+- **本轮发现并修复的无障碍/移动端问题**：
+  - 已登录头部 `notice-trigger`、`user-trigger` 与 `share-trigger` 可访问名称未包含可见文字，触发 `label-content-name-mismatch`；分别改为包含徽标数的通知标签、含用户名的账户菜单标签，分享按钮改为可见文字 + 视觉隐藏补充文本，修复后桌面 logged-in 通知中心 axe 0 违规（`61758e7`）。
+  - 390/320 通知聚合卡片项目名被截断：改为可换行完整显示、元信息不拆行，≤350px 操作按钮独立成行、351–640px 保持紧凑单行（`095900d` / `5533fd2` / `ba4e317`）。
+- **发布校验**：`verify-release.sh https://starbridge.badhope.top 1.0.0` 返回 `status=ok version=1.0.0 commit=ba4e317 db=0ms`，并追加到北京 `/home/ubuntu/starbridge-public/deploy.log`；线上部署后旧备份仅保留最近一次，上传暂存与临时脚本、本地临时 Cookie 文件与本轮验收脚本均已清理。
+- **已知测试环境说明**：Playwright 访问生产有效证书时因本机信任链走 `ignoreHTTPSErrors`，Service Worker 注册报一条 SSL 证书错误；该现象在上一轮已记录为测试环境告警，不属于站点代码错误，真实浏览器证书链正常（`curl` 与线上用户均正常）。

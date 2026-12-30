@@ -47,7 +47,7 @@
 | Batch 2（关注作者） | ST-B3 | 表/接口/按钮/列表/冒烟与截图完整；不泄漏 ID；跨平台与限流校验 | 已完成（`4ff6b72` / CI `52677008557`） |
 | Batch 3（通知与动态） | ST-B4 + ST-B5 | 通知类型扩展与最近互助流上线、隐私与空态检查 | 已完成（`4ff6b72` / CI `52677008557`） |
 | Batch 4（质量与运维） | ST-B6 + ST-B7 | 全站审计记录、性能/无障碍修复与健康信息收口 | 已完成（`4ff6b72` / CI `52677008557`） |
-| Batch 5（一次性收口） | ST-C1 + ST-C2 + ST-C3 + ST-C4 | 通知按项目聚合、全站 CSP、分组计数查询优化与索引、测试/文档/部署/真实状态验收全部完成 | 已完成（待填提交/CI） |
+| Batch 5（一次性收口） | ST-C1 + ST-C2 + ST-C3 + ST-C4 | 通知按项目聚合、全站 CSP、分组计数查询优化与索引、测试/文档/部署/真实状态验收全部完成 | 已完成（`ba4e317` / CI `52803343781`） |
 
 ## 4. 明确不做的不采纳边界
 
@@ -72,3 +72,4 @@
 | 2026-12-30 | Batch 2 | `4ff6b72` | `52677008557` success | ST-B3 关注作者：`user_follow` 表 + 关注/取关/状态/我的关注列表接口（幂等、自关注 400、跨平台 403、只 join 现存公开作者、不泄漏用户 ID）+ 作者主页/详情关注按钮与数量 + 桌面菜单/移动抽屉「关注的作者」弹窗；CI 修复关注数统计仅计仍存在的公开作者账号 |
 | 2026-12-30 | Batch 3 | `4ff6b72` | `52677008557` success | ST-B4 关注动态通知（`project:<cardId>` 实时派生、`counts.project`、筛选/单条与全部已读、通知中心「关注动态」页签）+ ST-B5 广场最近互助动态（公开真实 Star/Fork 接口缓存 30s、桌面侧栏、移动默认折叠、空态/刷新/点击详情） |
 | 2026-12-30 | Batch 4 | `4ff6b72` | `52677008557` success | ST-B6 全站质量审计（axe-core 4.14.1 全状态 0 违规、320/390/1440 无溢出无 pageerror、懒加载、焦点环、安全头、索引与缓存核对，`docs/QUALITY-AUDIT.zh-CN.md`）+ ST-B7 运维健康信息（`HEALTH_DETAILS=1` 只读聚合、GET/HEAD 探活 200、`Cache-Control: no-store`、`verify-release.sh` 版本校验并写入 `/home/ubuntu/starbridge-public/deploy.log`）；已部署北京源站并线上复验 `/u/badhope`、`/api/card/activity/recent`、`/api/health` 版本/提交 `4ff6b72`；另于 2026-12-30 完成**线上真实登录态**复验：生产会话直连真实后端/数据库，真实关注 KyleCyaN 并真实写入 `user_follow`、打开「我关注的作者」、取消关注恢复原状，通知中心真实 5 条通知，全部状态 axe 0 违规、无 console error/pageerror，临时验收数据已清理。 |
+| 2026-12-31 | Batch 5 | `ba4e317` | `52803343781` success | ST-C1 通知按项目聚合（`GET /api/card/notifications?group=card` 按仓库合并事件、去重参与人，`POST read { cardId }` 整组已读，前端「逐条 / 按项目」切换与聚合卡片）+ ST-C2 全站 CSP（后端基础策略 + `/p/` `/u/` `/s/` 每次渲染 nonce 精确匹配内联脚本/JSON-LD；香港入口、北京模板与 Caddyfile 为 SPA 静态页面输出基线策略）+ ST-C3 分组计数改聚合 `LEFT JOIN` 并补 `idx_user_star_type_card` / `idx_user_fork_type_card`（`createTables.sql`、`ensureSchema()`、冒烟断言）+ ST-C4 文档/帮助/公告/对标/质量审计同步、真实线上验收与清理。期间修复 3 个真实问题：通知聚合冒烟 `cardId` 序列化类型断言（`a06b568`）、已登录头部按钮 Label in Name 无障碍（`61758e7`，`notice-trigger`/`user-trigger`/`share-trigger`）、通知分组卡片 390/320 换行与整组已读排布（`095900d`/`5533fd2`/`ba4e317`）。线上真实数据：真实登录会话通知 3 组（badhope/starbridge 3 条未读 2 位伙伴、badhope/harbor 1、badhope/augur 1），1440/390/320 截图与 axe 均通过（0 违规、无横向溢出、无 CSP 违反/控制台错误），`/p/` `/u/` `/s/8` CSP 与 nonce 逐页校验匹配，`/api/health` 版本 1.0.0 / commit `ba4e317` 并写入 deploy.log。Gitee OAuth 因生产 Client ID/Secret 为空返回 503，属外部阻塞 |
