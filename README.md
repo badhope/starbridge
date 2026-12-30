@@ -370,7 +370,7 @@ StarBridge（星桥）是一个基于 **EachStar** 改造而来的开源项目�
 
 ### 36. 全站质量审计与运维健康信息（2026-12-30，Batch 4 / ST-B6 + ST-B7）
 
-- **质量审计**：使用 axe-core 4.14.1（WCAG 2 A/AA）与 Playwright Chromium 对线上公开作者页/项目页、本地游客桌面与移动首页、登录态拟真广场/项目详情/通知中心/关注作者弹窗/关注后 320px 页面共 10 个状态检查，**全部 0 项违规**；1440 / 390 / 320 无横向溢出、无 pageerror；列表/弹窗头像与作者页头像补齐 `loading="lazy"` / `decoding="async"`；公开页按钮、项目卡与导航补充 `:focus-visible` 焦点环；新增全局安全响应头 `X-Content-Type-Options: nosniff` 与 `Referrer-Policy: strict-origin-when-cross-origin`；完整记录见 [`docs/QUALITY-AUDIT.zh-CN.md`](docs/QUALITY-AUDIT.zh-CN.md)。
+- **质量审计**：使用 axe-core 4.14.1（WCAG 2 A/AA）与 Playwright Chromium 对**线上真实状态**检查：公开作者页/首页游客 1440 / 390、320px 溢出复核，以及真实登录会话下的首页、项目详情关注、我关注的作者弹窗、通知中心，**全部 0 项违规**；1440 / 390 / 320 无横向溢出、无 console error / pageerror；列表/弹窗头像与作者页头像补齐 `loading="lazy"` / `decoding="async"`；公开页按钮、项目卡与导航补充 `:focus-visible` 焦点环；新增全局安全响应头 `X-Content-Type-Options: nosniff` 与 `Referrer-Policy: strict-origin-when-cross-origin`；完整记录见 [`docs/QUALITY-AUDIT.zh-CN.md`](docs/QUALITY-AUDIT.zh-CN.md)。
 - **运维健康信息**：`/api/health` 保持原有 `{ status, service }` 兼容；配置 `HEALTH_DETAILS=1` 时追加 `version`、`commit`（非空时）、`startedAt`、`uptimeSeconds`、`database: { ok, latencyMs }` 只读聚合信息，异常时只返回 `status: degraded`，不输出内部错误；响应带 `Cache-Control: no-store`。新增 `deploy/production/verify-release.sh`（版本校验并把构建信息写入部署日志，默认 `RELEASE_LOG` 为空则不落盘），`.env.example` / `deploy/production/README.md` 同步 `HEALTH_DETAILS`、`APP_VERSION`、`APP_COMMIT` 与使用方式。
 
 ## 下载客户端（Android / Windows / PWA）
