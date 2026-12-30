@@ -543,6 +543,26 @@ function renderProjectPage(
   })
 }
 
+/** 作者头像走站内白名单代理，避免公网页面直连 GitHub 头像被浏览器策略拦截。 */
+function avatarProxySrc(raw: string): string {
+  const value = String(raw || '').trim()
+  if (!value || value.length > 600) return ''
+  try {
+    const url = new URL(value)
+    if (url.protocol !== 'https:' || url.username || url.password) return ''
+    if (url.port && url.port !== '443') return ''
+    if (
+      url.hostname !== 'avatars.githubusercontent.com' &&
+      url.hostname !== 'portrait.gitee.com'
+    ) {
+      return ''
+    }
+    return `/api/avatar?src=${encodeURIComponent(value)}`
+  } catch {
+    return ''
+  }
+}
+
 function renderAuthorPage(
   profile: {
     owner: CardOwner
@@ -617,7 +637,7 @@ function renderAuthorPage(
     style: PUBLIC_STYLE(),
     authorName,
     authorInitial,
-    authorAvatar: profile.owner.avatar,
+    authorAvatar: avatarProxySrc(profile.owner.avatar),
     typeLabel,
     itemCount: profile.totalCards,
     starTotal: profile.starTotal,
