@@ -44,3 +44,11 @@
 - 不引入粉丝排行榜、信任等级或任何游戏化分数，避免把关注/互助变成攀比。
 - 不添加全站 CSP：当前页面含公开作者页的极简关注脚本与 PWA 运行时，直接上严格 CSP 会牵涉构建内联脚本与 Element Plus 样式；已通过输出转义（Eta / serialize-javascript）、白名单头像代理、`X-Content-Type-Options` 与 `Referrer-Policy` 做基础防护，后续如需 CSP 可单独评估 nonce/hash 方案。
 - 图片 `loading="lazy"` 对首屏顶部账户头像、登录方式图标不做延迟，避免首屏闪烁；其余列表与弹窗头像均按需加载。
+
+
+## 4. 部署后线上复验（2026-12-30，版本 `1.0.0` / commit `4ff6b72`）
+
+- `/api/health` 返回 `status=ok`、`version=1.0.0`、`commit=4ff6b72`、`database.ok=true`，GET 与 HEAD 均 200，`Cache-Control: no-store`；`verify-release.sh` 版本核对通过并把构建信息写入线上部署日志。
+- 线上 `/u/badhope` 1440 / 390 / 320：关注按钮初始「关注作者」、`aria-pressed=false`，`/api/card/follow-state` 返回 200，无横向溢出、无 pageerror；axe 1440 / 390 均为 0 违规。
+- 线上首页游客 1440 / 390：`最近互助` 读取真实 `/api/card/activity/recent`（6 条），桌面侧栏卡片与移动默认折叠区正常展开，无横向溢出、无 pageerror；axe 均为 0 违规；320 首页与作者页无横向溢出。
+- 线上 `/p/badhope/starbridge` 200；首页资源 `index-DrUlTXiK.js`；公开接口 `/api/card/activity/recent` 缓存头 `public, max-age=30, stale-while-revalidate=30`，不含任何用户 ID；未登录关注/关注列表均 401。
