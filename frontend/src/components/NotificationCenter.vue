@@ -950,6 +950,20 @@ export default {
     height: 34px;
     padding: 0 8px;
   }
+
+  .notifications-dialog .notice-group-item {
+    gap: 6px;
+    padding-right: 9px;
+    padding-left: 9px;
+  }
+
+  .notifications-dialog .notice-group-item .notice-item-main {
+    gap: 8px;
+  }
+
+  .notifications-dialog .notice-group-repo {
+    font-size: 13px;
+  }
 }
 
 @media (max-width: 350px) {
