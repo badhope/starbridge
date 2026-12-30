@@ -1415,10 +1415,15 @@ export class RepositoryPostgres {
             ), 0)::bigint
             FROM cards c
             WHERE c.type = $1 AND c.user_id = $2) AS platform_fork_total,
-           (SELECT COUNT(*)::int FROM user_follow
-            WHERE type = $1 AND followee_id = $2::bigint) AS follower_count,
-           (SELECT COUNT(*)::int FROM user_follow
-            WHERE type = $1 AND follower_id = $2::bigint) AS following_count`,
+           (SELECT COUNT(*)::int FROM user_follow f
+            JOIN users u ON u.type = f.type AND u.id = f.follower_id
+            WHERE f.type = $1 AND f.followee_id = $2::bigint) AS follower_count,
+           (SELECT COUNT(*)::int FROM user_follow f
+            JOIN users u ON u.type = f.type AND u.id = f.followee_id
+            WHERE f.type = $1 AND f.follower_id = $2::bigint
+              AND EXISTS (
+                SELECT 1 FROM cards c WHERE c.type = u.type AND c.user_id = u.id
+              )) AS following_count`,
         [type, author.id],
       ),
     ])
@@ -2020,10 +2025,15 @@ export class RepositoryPostgres {
   ): Promise<AuthorFollowStats> {
     const result = await this.pool.query(
       `SELECT
-         (SELECT COUNT(*)::int FROM user_follow
-          WHERE type = $1 AND followee_id = $2::bigint) AS follower_count,
-         (SELECT COUNT(*)::int FROM user_follow
-          WHERE type = $1 AND follower_id = $2::bigint) AS following_count,
+         (SELECT COUNT(*)::int FROM user_follow f
+          JOIN users u ON u.type = f.type AND u.id = f.follower_id
+          WHERE f.type = $1 AND f.followee_id = $2::bigint) AS follower_count,
+         (SELECT COUNT(*)::int FROM user_follow f
+          JOIN users u ON u.type = f.type AND u.id = f.followee_id
+          WHERE f.type = $1 AND f.follower_id = $2::bigint
+            AND EXISTS (
+              SELECT 1 FROM cards c WHERE c.type = u.type AND c.user_id = u.id
+            )) AS following_count,
          CASE WHEN $3::bigint IS NULL THEN FALSE ELSE EXISTS (
            SELECT 1 FROM user_follow
            WHERE type = $1 AND follower_id = $3::bigint AND followee_id = $2::bigint
