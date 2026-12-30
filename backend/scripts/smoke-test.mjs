@@ -728,7 +728,8 @@ async function main() {
   )
   const groupedCardIds = new Set()
   for (const group of res.json.groups) {
-    assert.equal(typeof group.cardId, 'number')
+    assert.equal(typeof group.cardId, 'string')
+    assert.match(group.cardId, /^\d+$/)
     assert.equal(group.type, 'GitHub')
     assert.ok(group.title)
     assert.equal(typeof group.totalCount, 'number')
