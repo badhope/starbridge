@@ -952,7 +952,7 @@ export default {
   }
 }
 
-@media (max-width: 420px) {
+@media (max-width: 350px) {
   .notifications-dialog .notice-group-item {
     flex-wrap: wrap;
   }
