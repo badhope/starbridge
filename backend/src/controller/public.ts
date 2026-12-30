@@ -184,34 +184,79 @@ function truncateSvgUnits(value: string, maxUnits: number): string {
   return output
 }
 
+function svgTextUnits(value: string): number {
+  let total = 0
+  for (const char of Array.from(value)) total += svgTextWidth(char)
+  return total
+}
+
+/**
+ * 按「中文逐字 + 英文/数字/URL 整词」换行，避免把 Star、1:1 等英文词从中间截断；
+ * 超过 maxLines 时在最后一行末尾加省略号。
+ */
 function wrapSvgLines(value: unknown, maxUnits = 56, maxLines = 2): string[] {
   const text = String(value ?? '')
     .replace(/\s+/g, ' ')
     .trim()
   if (!text) return []
+  const tokens: string[] = text.match(/[\x21-\x7e]+|\s|[^\x21-\x7e\s]/g) || []
   const lines: string[] = []
   let current = ''
   let units = 0
   let truncated = false
-  for (const char of Array.from(text)) {
-    const width = svgTextWidth(char)
-    if (units + width > maxUnits && current) {
+  for (const token of tokens) {
+    if (token === ' ') {
+      if (!current) continue
+      if (units + 1 > maxUnits) {
+        lines.push(current.trimEnd())
+        current = ''
+        units = 0
+        if (lines.length >= maxLines) {
+          truncated = true
+          break
+        }
+        continue
+      }
+      current += ' '
+      units += 1
+      continue
+    }
+    const width = svgTextUnits(token)
+    if (units + width > maxUnits && current.trim()) {
       lines.push(current.trimEnd())
-      if (lines.length === maxLines) {
+      current = ''
+      units = 0
+      if (lines.length >= maxLines) {
         truncated = true
         break
       }
-      current = ''
-      units = 0
-      if (char === ' ') continue
     }
-    current += char
+    if (width > maxUnits) {
+      // 单个超长英文串（如长 URL）退化为按字符切分
+      for (const char of Array.from(token)) {
+        const charWidth = svgTextWidth(char)
+        if (units + charWidth > maxUnits && current) {
+          lines.push(current)
+          current = ''
+          units = 0
+          if (lines.length >= maxLines) {
+            truncated = true
+            break
+          }
+        }
+        current += char
+        units += charWidth
+      }
+      if (truncated) break
+      continue
+    }
+    current += token
     units += width
   }
   if (!truncated && current.trim()) {
     if (lines.length < maxLines) {
       lines.push(current.trimEnd())
-    } else if (lines.length > 0) {
+    } else {
       truncated = true
     }
   }
