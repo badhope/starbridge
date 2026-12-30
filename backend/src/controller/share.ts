@@ -3,6 +3,7 @@ import type { Card } from '../types'
 import { repository } from '../stores'
 import {
   parsePublicType,
+  projectOgImageUrl,
   repoFullName,
   shareTarget,
   siteBase,
@@ -37,7 +38,7 @@ function renderSharePage(ctx: Context, card: Card): string {
     title: `${fullName} · StarBridge 星桥`,
     description,
     canonical,
-    image: `${base}/og-cover.png`,
+    image: projectOgImageUrl(base, card),
     fullName,
     target,
     redirectScript: JSON.stringify(target).replace(/</g, '\\u003c'),

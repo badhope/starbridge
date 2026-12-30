@@ -338,6 +338,13 @@ StarBridge（星桥）是一个基于 **EachStar** 改造而来的开源项目�
 - **管理员治理台**：`GET /api/card/account` 仅返回当前登录者昵称与 `isAdmin`（不返回 ID）；管理员账号通过 `ADMIN_ACCOUNTS` 配置（格式 `Type:username`，逗号分隔，默认 `GitHub:badhope`），`GET /api/card/@me` 同步返回 `isAdmin`。`GET /api/card/admin/reports?type=GitHub&status=open&page=1` 返回举报队列（20 条/页、`counts` 四种状态计数、项目快照 / 作者昵称 / 举报人昵称，不返回任何用户 ID），`POST /api/card/admin/reports/:id/resolve` 支持 `dismiss`（驳回）与 `remove_card`（下架项目，并把同一项目的其他待处理举报一并结案，备注 ≤200 字）；仅管理员可访问，非管理员 403 `ADMIN_ONLY`，重复处理 409。桌面账户下拉与移动账户抽屉仅对管理员显示「举报治理台」入口，`AdminReportsDialog` 支持待处理 / 已下架 / 已驳回 / 全部筛选、查看项目、填写处理备注、驳回、下架与加载更多；下架后项目从广场、详情、公开页、数据卡和 sitemap 中消失。
 - **文档与测试**：帮助 FAQ 新增举报问答、使用公约新增「举报与处理」、公告增至 30 条、`.env.example` 新增 `ADMIN_ACCOUNTS`；`docs/BENCHMARK-LOG.md` / `docs/BENCHMARK-MATRIX.md` 更新；冒烟脚本扩展趋势 14 天聚合、数据卡 420×236 / 折线 / 亮色、账号角色、举报校验、管理员队列与下架流程断言。
 
+### 32. 动态 1200×630 OG 分享图（2026-12-30）
+
+- **新增 `GET /card/:id/og.png`**：把项目仓库名、作者、推荐语、四项统计（本站帮点 / Fork、平台 Star / Fork）与近 14 天真实帮点 / Fork 趋势渲染成 1200×630 PNG 分享图，供微信、X/Twitter、Telegram、Discord、Slack 等链接预览使用；支持 `?theme=light` 亮色主题与 `?type=Gitee`，不存在的项目返回 404 PNG 品牌占位图。
+- **实现方式**：新增 `backend/src/templates/og_card.eta` 用 Eta 转义生成 1200×630 SVG 版面，再通过 `@resvg/resvg-js` 在服务端渲染为 PNG（系统字体使用 Noto Serif / Sans CJK SC，Ubuntu 可安装 `fonts-noto-cjk`）；渲染成功缓存 `Cache-Control: public, max-age=300, stale-while-revalidate=300`，404 占位缓存 60 秒，响应带 `X-Content-Type-Options: nosniff` 与 `X-Robots-Tag: noindex, nofollow`；渲染异常时记录日志并 302 回退到通用 `/og-cover.png`，不影响公开页访问。
+- **页面接入**：`/p/:owner/:repo` 公开项目页与 `/s/:id` 分享预览页的 `og:image` / `twitter:image` 改为动态 `/card/:id/og.png`（1200×630），旧 `/og-cover.png` 保留给站点首页与兜底使用；Nginx / Caddy 现有 `/card/` 反代规则已覆盖新路径，PWA 导航回退也已排除 `/card/`，无需额外改配置。
+- **验证**：后端 typecheck / build / 严格未使用检查通过；冒烟新增 OG 图片 PNG 签名、IHDR 1200×630、亮色主题、404 占位、缓存/安全响应头及分享页/公开页动态 `og:image` 断言；本地以真实模板渲染并截图检查暗色/404 版式；线上 `/card/7/og.png`、`/p/badhope/starbridge` 与 `/s/6` 的 OG 元信息纳入部署验收。
+
 ## 下载客户端（Android / Windows / PWA）
 
 所有安装包发布在 [GitHub Releases](https://github.com/badhope/starbridge/releases/latest)：
@@ -351,7 +358,7 @@ StarBridge（星桥）是一个基于 **EachStar** 改造而来的开源项目�
 ## 技术栈
 
 - 前端：Vue 3 + Vite 8 + Element Plus + Vue Router（hash 模式）+ `ofetch` + Lucide 图标（`lucide-vue-next`）+ `js-cookie` / `is-mobile` / `timeago.js` / `copy-to-clipboard` / `@vueuse/core` / `es-toolkit` / `uqr`（分享二维码，按需加载）；PWA 由 `vite-plugin-pwa`（Workbox）生成；按 UA 自动进入桌面版 / 移动版。
-- 后端：Koa 3 + @koa/router + koa-body + TypeScript 5.9 + pg + PostgreSQL + `eta`（服务端模板自动转义）+ `serialize-javascript`（JSON-LD 安全序列化）+ `@supercharge/promise-pool` + `rate-limiter-flexible`（接口限流）+ `lru-cache`（头像缓存）；仓库元数据与 OAuth 通过 axios 访问 GitHub / Gitee；Node 22+ 运行。
+- 后端：Koa 3 + @koa/router + koa-body + TypeScript 5.9 + pg + PostgreSQL + `eta`（服务端模板自动转义）+ `serialize-javascript`（JSON-LD 安全序列化）+ `@resvg/resvg-js`（动态数据卡 / OG 图渲染 PNG）+ `@supercharge/promise-pool` + `rate-limiter-flexible`（接口限流）+ `lru-cache`（头像缓存）；仓库元数据与 OAuth 通过 axios 访问 GitHub / Gitee；Node 22+ 运行。
 - 数据库：PostgreSQL（初始化脚本 `backend/createTables.sql`）。
 - 部署：线上采用 **香港 443 入口 → SSH 反向隧道 → 北京源站（Nginx 标准 HTTPS + 用户态 Node 后端 + PostgreSQL）**；仓库同时保留 Docker Compose（PostgreSQL + 后端 + Caddy）供自托管选用，详见 [`deploy/production/README.md`](deploy/production/README.md)。
 
@@ -503,6 +510,7 @@ npm run preview        # 本地预览构建产物（带 /api 代理）
 | GET | `/p/:owner/:repo?type=GitHub` | 可被抓取的项目公开页：服务端直出标题、简介、Canonical、OG、JSON-LD、同作者项目、贡献入口、README 徽章/数据卡与帮点入口；未收录返回 404 |
 | GET | `/badge/:id.svg?type=GitHub` | 动态 SVG README 徽章，显示本站帮点数并可点击跳转项目公开页 |
 | GET | `/card/:id.svg?type=GitHub&theme=light\|dark` | README 项目数据卡 SVG（420×236）：仓库、简介、语言、本站帮点 / Fork、平台 Star / Fork 与近 14 天真实帮点 / Fork 趋势折线；支持 `theme=light` 亮色，404 返回占位 SVG |
+| GET | `/card/:id/og.png?type=GitHub&theme=light\|dark` | 动态 1200×630 OG 分享图 PNG：仓库、作者、推荐语、四项统计与近 14 天真实趋势；支持亮色，404 返回 404 PNG 占位图；缓存 300 秒 |
 | GET | `/robots.txt` | 允许抓取公开页、屏蔽 `/api/` 与 `/oauth/`，声明 sitemap 地址 |
 | GET | `/sitemap.xml` | 动态站点地图：首页与所有已发布项目的 `/p/:owner/:repo` 公开页 |
 | GET | `/api/avatar?src=<url>` | 头像代理：只允许官方头像域名的 HTTPS 图片，带回退与内存缓存 |
@@ -530,7 +538,7 @@ npm run preview        # 本地预览构建产物（带 /api 代理）
 │   │   ├── app.ts           入口、CORS、错误处理、健康检查
 │   │   ├── config.ts        环境变量加载
 │   │   ├── errors.ts        业务错误类型
-│   │   ├── templates/       Eta 服务端页面模板与样式（分享页、公开页、徽章、sitemap）
+│   │   ├── templates/       Eta 服务端页面模板与样式（分享页、公开页、徽章、数据卡、OG 图、sitemap）
 │   │   ├── utils/           公开页路径、站内链接与模板渲染工具
 │   │   └── types.ts         类型定义
 │   ├── scripts/smoke-test.mjs 与 copy-templates.mjs（构建时复制模板）

@@ -44,6 +44,12 @@ export function projectPath(card: Pick<Card, 'title' | 'type'>): string {
   return card.type === 'Gitee' ? `${path}?type=Gitee` : path
 }
 
+/** 动态 OG 分享图地址（1200×630 PNG，支持 ?theme=light|dark）。 */
+export function projectOgImageUrl(base: string, card: Pick<Card, 'id' | 'type'>): string {
+  const typeSuffix = card.type === 'Gitee' ? '?type=Gitee' : ''
+  return `${base}/card/${encodeURIComponent(card.id.toString())}/og.png${typeSuffix}`
+}
+
 /** 站内项目详情落地地址（hash 路由，保留现有入口）。 */
 export function shareTarget(card: Pick<Card, 'id' | 'type'>): string {
   const typeParam = card.type === 'Gitee' ? '&type=Gitee' : ''

@@ -72,6 +72,13 @@
 - **Discourse / Forem 举报治理落地**：新增 `card_report` 表（含项目标题快照、原因、说明、状态、处理备注、处理人；部分唯一索引保证同一用户同一项目仅一条待处理举报）与 `POST /api/card/report`（登录、原因白名单、`other` 必填说明、300 字上限、不能举报自己、重复 409、10 次/10 分钟限流）；仅管理员可用的 `GET /api/card/admin/reports` 与 `POST /api/card/admin/reports/:id/resolve`（`dismiss` 驳回 / `remove_card` 下架并结案同项目其他待处理举报），列表不返回用户 ID；`ADMIN_ACCOUNTS` 默认 `GitHub:badhope`；`GET /api/card/account` 与 `/@me` 返回 `isAdmin`。前端新增 `ReportCardDialog`（项目详情底部入口）与 `AdminReportsDialog`（桌面账户下拉 / 移动抽屉仅管理员可见入口，支持状态页签、备注、查看项目、驳回、下架、加载更多）。
 - **边界**：信任等级 / 徽章等级不引入（与 StarBridge 纯互助核心关联低，避免游戏化刷量）；举报只走人工管理员处理，不自动下架、不公开展示举报人。
 
+### Wave 2 收口：动态 1200×630 OG 分享图（star-history）
+
+- 新增 `GET /card/:id/og.png`（支持 `?theme=light` 与 `?type=Gitee`，不存在返回 404 PNG 占位图）：`og_card.eta` 在同源数据上绘制 1200×630 横向版式（品牌星标、仓库名、作者、推荐语两行、四项统计面板、近 14 天真实帮点/Fork 折线、语言与站点页脚），使用 `@resvg/resvg-js` 渲染 PNG；响应 300 秒缓存 + SWR 300 秒，404 缓存 60 秒，nosniff + noindex；渲染失败记录日志并 302 回退 `/og-cover.png`。
+- `/p/:owner/:repo` 与 `/s/:id` 的 `og:image` / `twitter:image` 改为动态图地址（`projectOgImageUrl`），尺寸声明保持 1200×630；Nginx / Caddy 现有 `/card/` 规则直接覆盖，无需改入口配置。
+- 学 star-history 的「同源数据 + 错误占位 + 缓存」；不复刻金箔印章、手绘字体或 GitHub GraphQL 抓取。部署后端需 `npm ci --omit=dev` 安装 `@resvg/resvg-js`，宿主机需 Noto CJK 字体（本地与北京源站均已确认存在）。
+- 验证：后端 typecheck/build/严格检查；冒烟新增 PNG 签名/IHDR 1200×630/亮色/404/缓存头/公开页与分享页动态 og:image 断言；模板渲染截图检查暗色与 404 版式。
+
 ### 验证记录
 
 - Wave 1–3（提交 `22646e7`，已上线）：`npm run typecheck` / `build` / 严格未使用检查、`node --check smoke-test.mjs`、Eta 数据卡转义测试通过；前端构建 337.66 kB / gzip 118.84 kB；本地 Playwright 桌面/移动贡献入口、数据卡预览 420×196 与 Markdown、无溢出无 pageerror；CI run `52580460413` 通过；线上 `/card/7.svg`、`?theme=light`、404、公开页数据卡/贡献链接与 Playwright 验收通过。
@@ -83,5 +90,4 @@
 ### 仍缺 / 后续 P2
 
 - Star History 风格的项目帮点趋势图：需要先设计时间快照/日聚合口径与展示入口，当前不做假数据。
-- OG 分享图升级为 1200×630 数据卡（需评估服务端渲染成本与缓存）。
 - Wave 4 剩余：Forem / Discourse 的多类型通知过滤、批量已读、通知聚合，以及举报/审核后台与信任等级，记录为 P2，不在当前阶段硬塞。

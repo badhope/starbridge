@@ -110,6 +110,12 @@ async function api(method, path, options = {}) {
   return { status: res.status, json, text, headers: res.headers }
 }
 
+async function binary(path) {
+  const res = await fetch(`${BASE_URL}${path}`)
+  const buffer = Buffer.from(await res.arrayBuffer())
+  return { status: res.status, headers: res.headers, buffer }
+}
+
 async function main() {
   console.log(`StarBridge smoke test -> ${BASE_URL}`)
 
@@ -1091,7 +1097,9 @@ async function main() {
   assert.match(res.text, /<meta property="og:title" content="octocat\/bob-demo · StarBridge 星桥">/)
   assert.match(res.text, /<meta name="description" content="[^"]+">/)
   assert.match(res.text, /<link rel="canonical" href="[^"]+\/s\/2">/)
-  assert.match(res.text, /<meta property="og:image" content="[^"]+\/og-cover\.png">/)
+  assert.match(res.text, /<meta property="og:image" content="[^"]+\/card\/2\/og\.png">/)
+  assert.match(res.text, /<meta property="og:image:width" content="1200">/)
+  assert.match(res.text, /<meta property="og:image:height" content="630">/)
   assert.match(res.text, /location\.replace\("\/#\/\?card=2"\)/)
   ok('分享页 /s/:id 输出项目级标题、简介、封面与 OG 元信息，并跳回站内项目页')
 
@@ -1153,6 +1161,7 @@ async function main() {
   assert.match(res.text, /href="\/p\/octocat\/bob-second"/)
   assert.match(res.text, /src="http:\/\/127\.0\.0\.1:3050\/badge\/2\.svg"/)
   assert.match(res.text, /src="http:\/\/127\.0\.0\.1:3050\/card\/2\.svg"/)
+  assert.match(res.text, /<meta property="og:image" content="http:\/\/127\.0\.0\.1:3050\/card\/2\/og\.png">/)
   assert.match(res.text, /找 good first issue/)
   assert.match(res.text, /github\.com\/octocat\/bob-demo\/issues\/new/)
   assert.match(res.text, /github\.com\/octocat\/bob-demo\/pulls/)
@@ -1201,6 +1210,28 @@ async function main() {
   assert.match(res.headers.get('content-type') || '', /image\/svg\+xml/)
   assert.match(res.text, /项目不在广场/)
   ok('README 项目数据卡 /card/:id.svg 输出品牌 SVG、支持亮色主题与 404 占位')
+
+  let og = await binary('/card/2/og.png')
+  assert.equal(og.status, 200)
+  assert.match(og.headers.get('content-type') || '', /image\/png/)
+  assert.match(og.headers.get('cache-control') || '', /max-age=300/)
+  assert.match(og.headers.get('x-robots-tag') || '', /noindex/)
+  assert.equal(og.buffer.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
+  assert.equal(og.buffer.readUInt32BE(16), 1200)
+  assert.equal(og.buffer.readUInt32BE(20), 630)
+  assert.ok(og.buffer.length > 20000)
+  og = await binary('/card/2/og.png?theme=light')
+  assert.equal(og.status, 200)
+  assert.equal(og.buffer.readUInt32BE(16), 1200)
+  assert.equal(og.buffer.readUInt32BE(20), 630)
+  og = await binary('/card/99999/og.png')
+  assert.equal(og.status, 404)
+  assert.match(og.headers.get('content-type') || '', /image\/png/)
+  assert.match(og.headers.get('cache-control') || '', /max-age=60/)
+  assert.equal(og.buffer.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
+  assert.equal(og.buffer.readUInt32BE(16), 1200)
+  assert.equal(og.buffer.readUInt32BE(20), 630)
+  ok('动态 OG 分享图 /card/:id/og.png 输出 1200×630 PNG，支持亮色主题与 404 占位')
 
   // ---------- 删除仓库后的历史 Star 不计入回赞次数 ----------
   await repository.deleteCard('GitHub', 1002n, 5n)

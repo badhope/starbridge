@@ -1,9 +1,12 @@
 import type { Context } from 'koa'
 import serializeJavascript from 'serialize-javascript'
+import { Resvg } from '@resvg/resvg-js'
+import { safeErrorSummary } from '../services/platform_http'
 import { repository } from '../stores'
 import type { AuthType, Card, CardOwner, CardTrend } from '../types'
 import {
   parsePublicType,
+  projectOgImageUrl,
   projectPath,
   repoFullName,
   repoOwnerName,
@@ -301,6 +304,110 @@ function renderProjectCard(
   })
 }
 
+function buildOgTrendChart(
+  trend: CardTrend | undefined,
+  colors: (typeof CARD_THEMES)[CardTheme],
+) {
+  const points = trend?.points || []
+  const days = trend?.days || 14
+  const stars = trend?.stars || 0
+  const forks = trend?.forks || 0
+  const maxDaily = Math.max(
+    1,
+    ...points.map((point) => Math.max(point.stars, point.forks)),
+  )
+  const x0 = 72
+  const x1 = 1128
+  const yBottom = 552
+  const height = 28
+  const chartPoints = points.map((point, index) => {
+    const x = points.length <= 1 ? x0 : x0 + (index * (x1 - x0)) / (points.length - 1)
+    const starY = yBottom - (Math.max(0, point.stars) / maxDaily) * height
+    const forkY = yBottom - (Math.max(0, point.forks) / maxDaily) * height
+    return {
+      x: x.toFixed(1),
+      starY: starY.toFixed(1),
+      forkY: forkY.toFixed(1),
+    }
+  })
+  return {
+    days,
+    stars,
+    forks,
+    hasData: stars + forks > 0,
+    summary:
+      stars + forks > 0
+        ? `近 ${days} 天 +${stars} 帮点 · +${forks} Fork`
+        : `近 ${days} 天暂无新增`,
+    starLine: chartPoints.map((point) => `${point.x},${point.starY}`).join(' '),
+    forkLine: chartPoints.map((point) => `${point.x},${point.forkY}`).join(' '),
+    last: chartPoints[chartPoints.length - 1] || null,
+    starColor: colors.starLine,
+    forkColor: colors.forkLine,
+  }
+}
+
+function renderOgSiteLabel(base: string): string {
+  return (
+    base.replace(/^https?:\/\//i, '').replace(/\/+$/, '') ||
+    'starbridge.badhope.top'
+  )
+}
+
+function renderProjectOgNotFound(theme: CardTheme, base: string): string {
+  return renderTemplate('og_card', {
+    notFound: true,
+    colors: CARD_THEMES[theme],
+    title: 'StarBridge 星桥 · 项目不在广场',
+    description: '这个项目不在星桥广场，去星桥看看其他开源项目吧。',
+    siteLabel: truncateText(renderOgSiteLabel(base), 34),
+  })
+}
+
+function renderProjectOgSvg(
+  card: Card,
+  theme: CardTheme,
+  base: string,
+  trend?: CardTrend,
+): string {
+  const fullName = repoFullName(card.title)
+  const owner = ownerOf(card)
+  const context = String(card.context || '').trim()
+  const repoDesc = String(card.repo?.description || '').trim()
+  const primaryText =
+    context || repoDesc || '来星桥看看这个开源项目，顺手帮它点一颗星。'
+  const language = String(card.repo?.language || '').trim()
+  const colors = CARD_THEMES[theme]
+  return renderTemplate('og_card', {
+    notFound: false,
+    colors,
+    title: `StarBridge 星桥 · ${fullName} · 本站帮点 ${card.starCount}`,
+    description: truncateText(primaryText, 120),
+    typeLabel: card.type === 'Gitee' ? 'Gitee' : 'GitHub',
+    repoName: truncateText(fullName, 30),
+    byline: `${truncateText(owner.name, 24)} 的作品 · 开源项目档案`,
+    descLines: wrapSvgLines(primaryText, 64, 2),
+    stats: [
+      { value: formatCardNumber(card.starCount), label: '本站帮点' },
+      { value: formatCardNumber(card.forkCount), label: '本站 Fork' },
+      { value: formatCardNumber(card.repo?.stars), label: '平台 Star' },
+      { value: formatCardNumber(card.repo?.forks), label: '平台 Fork' },
+    ],
+    language: language ? truncateText(language, 16) : '',
+    languageColor: LANGUAGE_COLORS[language] || colors.accent,
+    siteLabel: truncateText(renderOgSiteLabel(base), 36),
+    trend: buildOgTrendChart(trend, colors),
+  })
+}
+
+function renderSvgPng(svg: string): Buffer {
+  const resvg = new Resvg(svg, {
+    fitTo: { mode: 'width', value: 1200 },
+    font: { loadSystemFonts: true },
+  })
+  return Buffer.from(resvg.render().asPng())
+}
+
 function renderProjectPage(
   card: Card,
   ownerCards: Card[],
@@ -366,7 +473,7 @@ function renderProjectPage(
     title: `${fullName} · StarBridge 星桥`,
     description,
     canonical,
-    image: `${base}/og-cover.png`,
+    image: projectOgImageUrl(base, card),
     ogType: 'website',
     jsonLd,
     style: PUBLIC_STYLE(),
@@ -488,6 +595,44 @@ Sitemap: ${base}/sitemap.xml
     ctx.status = 200
     ctx.set('Cache-Control', 'public, max-age=120, stale-while-revalidate=60')
     ctx.body = renderProjectCard(card, theme, siteBase(ctx), trend)
+  }
+
+  /** 1200×630 动态 OG 分享图：把项目名、简介、四项统计与近 14 天趋势渲染成 PNG。 */
+  async getProjectOgImage(ctx: Context) {
+    let cardId: bigint | null = null
+    let card: Card | undefined
+    const type = parsePublicType(ctx.query.type)
+    const theme = parseCardTheme(ctx.query.theme)
+    const base = siteBase(ctx)
+    try {
+      cardId = parseCardId(ctx.params.id)
+      card = cardId ? await repository.getCardById(type, cardId) : undefined
+      const svg = card
+        ? renderProjectOgSvg(
+            card,
+            theme,
+            base,
+            await repository.getCardTrend(type, card.id, 14),
+          )
+        : renderProjectOgNotFound(theme, base)
+      const png = renderSvgPng(svg)
+      ctx.set('X-Content-Type-Options', 'nosniff')
+      ctx.set('X-Robots-Tag', 'noindex, nofollow')
+      ctx.type = 'image/png'
+      if (!card) {
+        ctx.status = 404
+        ctx.set('Cache-Control', 'public, max-age=60')
+      } else {
+        ctx.status = 200
+        ctx.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=300')
+      }
+      ctx.body = png
+    } catch (err) {
+      console.error('[og] dynamic image render failed:', safeErrorSummary(err))
+      ctx.status = 302
+      ctx.set('Cache-Control', 'public, max-age=60')
+      ctx.redirect('/og-cover.png')
+    }
   }
 
   async getBadge(ctx: Context) {

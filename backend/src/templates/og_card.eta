@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="sb-og-title sb-og-desc">
+  <title id="sb-og-title"><%= it.title %></title>
+  <desc id="sb-og-desc"><%= it.description %></desc>
+  <defs>
+    <linearGradient id="sb-og-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="<%= it.colors.bg1 %>"/>
+      <stop offset="1" stop-color="<%= it.colors.bg2 %>"/>
+    </linearGradient>
+    <radialGradient id="sb-og-glow1" cx="86%" cy="4%" r="62%">
+      <stop offset="0" stop-color="<%= it.colors.accent %>" stop-opacity=".24"/>
+      <stop offset="1" stop-color="<%= it.colors.accent %>" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="sb-og-glow2" cx="6%" cy="98%" r="58%">
+      <stop offset="0" stop-color="#3f7bb6" stop-opacity=".25"/>
+      <stop offset="1" stop-color="#3f7bb6" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1200" height="630" fill="url(#sb-og-bg)"/>
+  <rect width="1200" height="630" fill="url(#sb-og-glow1)"/>
+  <rect width="1200" height="630" fill="url(#sb-og-glow2)"/>
+
+  <g fill="#f3d79b" opacity=".55">
+    <circle cx="136" cy="72" r="2.2"/>
+    <circle cx="236" cy="44" r="1.6"/>
+    <circle cx="332" cy="92" r="1.8"/>
+    <circle cx="470" cy="52" r="1.4"/>
+    <circle cx="606" cy="82" r="2"/>
+    <circle cx="742" cy="46" r="1.5"/>
+    <circle cx="882" cy="86" r="1.8"/>
+    <circle cx="1018" cy="42" r="2.1"/>
+    <circle cx="1112" cy="114" r="1.5"/>
+    <circle cx="1146" cy="330" r="1.8"/>
+    <circle cx="1022" cy="470" r="1.5"/>
+    <circle cx="1130" cy="566" r="2"/>
+    <circle cx="92" cy="476" r="1.7"/>
+    <circle cx="46" cy="334" r="1.4"/>
+    <circle cx="158" cy="598" r="1.5"/>
+  </g>
+  <circle cx="1026" cy="232" r="208" fill="none" stroke="<%= it.colors.stroke %>" stroke-opacity=".14" stroke-width="1.5"/>
+  <circle cx="1026" cy="232" r="152" fill="none" stroke="<%= it.colors.stroke %>" stroke-opacity=".1" stroke-width="1.2" stroke-dasharray="3 10"/>
+  <path d="M798 330 C 890 250 972 220 1040 230 C 1100 239 1150 282 1182 340" fill="none" stroke="<%= it.colors.stroke %>" stroke-opacity=".12" stroke-width="2" stroke-linecap="round"/>
+  <rect x="26" y="26" width="1148" height="578" rx="32" fill="none" stroke="<%= it.colors.stroke %>" stroke-opacity=".5" stroke-width="1.5"/>
+
+  <% if (it.notFound) { %>
+    <path d="M78 68 86 94 112 102 86 110 78 136 70 110 44 102 70 94Z" fill="<%= it.colors.accent %>"/>
+    <text x="130" y="112" fill="<%= it.colors.title %>" font-family="Noto Serif CJK SC, Songti SC, STSong, Georgia, serif" font-size="31" font-weight="700">StarBridge 星桥</text>
+    <text x="76" y="316" fill="<%= it.colors.title %>" font-family="Noto Serif CJK SC, Songti SC, STSong, Georgia, serif" font-size="62" font-weight="700">这个项目不在星桥广场</text>
+    <text x="78" y="378" fill="<%= it.colors.body %>" font-family="Noto Sans CJK SC, PingFang SC, Microsoft YaHei, sans-serif" font-size="26">也许作者已经收起它，去广场看看其他正在认真做的项目。</text>
+    <rect x="78" y="444" width="430" height="52" rx="26" fill="<%= it.colors.panel %>" fill-opacity="<%= it.colors.panelOpacity %>" stroke="<%= it.colors.stroke %>" stroke-opacity=".36"/>
+    <text x="106" y="478" fill="<%= it.colors.body %>" font-family="Noto Sans CJK SC, PingFang SC, Microsoft YaHei, sans-serif" font-size="21">星点成桥 · 让认真做的项目被看见</text>
+    <text x="1128" y="584" fill="<%= it.colors.muted %>" font-family="Noto Sans CJK SC, PingFang SC, Microsoft YaHei, sans-serif" font-size="20" text-anchor="end"><%= it.siteLabel %></text>
+  <% } else { %>
+    <path d="M78 64 85 87 108 94 85 101 78 124 71 101 48 94 71 87Z" fill="<%= it.colors.accent %>"/>
+    <text x="126" y="104" fill="<%= it.colors.title %>" font-family="Noto Serif CJK SC, Songti SC, STSong, Georgia, serif" font-size="30" font-weight="700" letter-spacing=".5">StarBridge 星桥</text>
+    <rect x="1036" y="62" width="94" height="42" rx="21" fill="<%= it.colors.panel %>" fill-opacity="<%= it.colors.panelOpacity %>" stroke="<%= it.colors.stroke %>" stroke-opacity=".36"/>
+    <text x="1083" y="90" fill="<%= it.colors.body %>" font-family="Noto Sans CJK SC, PingFang SC, Microsoft YaHei, sans-serif" font-size="20" font-weight="700" text-anchor="middle"><%= it.typeLabel %></text>
+
+    <text x="72" y="204" fill="<%= it.colors.title %>" font-family="Noto Sans CJK SC, PingFang SC, Microsoft YaHei, sans-serif" font-size="58" font-weight="700"><%= it.repoName %></text>
+    <text x="74" y="244" fill="<%= it.colors.muted %>" font-family="Noto Sans CJK SC, PingFang SC, Microsoft YaHei, sans-serif" font-size="22"><%= it.byline %></text>
+    <% it.descLines.forEach(function (line, index) { %>
+    <text x="72" y="<%= 304 + index * 40 %>" fill="<%= it.colors.body %>" font-family="Noto Sans CJK SC, PingFang SC, Microsoft YaHei, sans-serif" font-size="26"><%= line %></text>
+    <% }) %>
+
+    <rect x="72" y="368" width="1056" height="118" rx="22" fill="<%= it.colors.panel %>" fill-opacity="<%= it.colors.panelOpacity %>" stroke="<%= it.colors.stroke %>" stroke-opacity=".2"/>
+    <line x1="340" y1="392" x2="340" y2="462" stroke="<%= it.colors.divider %>" stroke-opacity=".16"/>
+    <line x1="604" y1="392" x2="604" y2="462" stroke="<%= it.colors.divider %>" stroke-opacity=".16"/>
+    <line x1="868" y1="392" x2="868" y2="462" stroke="<%= it.colors.divider %>" stroke-opacity=".16"/>
+    <% it.stats.forEach(function (stat, index) { %>
+    <text x="<%= 104 + index * 264 %>" y="420" fill="<%= it.colors.title %>" font-family="Noto Sans CJK SC, PingFang SC, Microsoft YaHei, sans-serif" font-size="38" font-weight="700"><%= stat.value %></text>
+    <text x="<%= 104 + index * 264 %>" y="452" fill="<%= it.colors.muted %>" font-family="Noto Sans CJK SC, PingFang SC, Microsoft YaHei, sans-serif" font-size="18"><%= stat.label %></text>
+    <% }) %>
+
+    <text x="72" y="516" fill="<%= it.colors.muted %>" font-family="Noto Sans CJK SC, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">近 <%= it.trend.days %> 天站内新增</text>
+    <text x="1128" y="516" fill="<%= it.colors.muted %>" font-family="Noto Sans CJK SC, PingFang SC, Microsoft YaHei, sans-serif" font-size="19" text-anchor="end"><%= it.trend.summary %></text>
+    <path d="M72 552 H1128" stroke="<%= it.colors.muted %>" stroke-opacity=".18" stroke-width="1.2"/>
+    <% if (it.trend.hasData) { %>
+    <polyline points="<%= it.trend.starLine %>" fill="none" stroke="<%= it.trend.starColor %>" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <polyline points="<%= it.trend.forkLine %>" fill="none" stroke="<%= it.trend.forkColor %>" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <% if (it.trend.last) { %>
+    <circle cx="<%= it.trend.last.x %>" cy="<%= it.trend.last.starY %>" r="3.4" fill="<%= it.trend.starColor %>"/>
+    <circle cx="<%= it.trend.last.x %>" cy="<%= it.trend.last.forkY %>" r="3.4" fill="<%= it.trend.forkColor %>"/>
+    <% } %>
+    <% } %>
+
+    <% if (it.language) { %>
+    <circle cx="78" cy="581" r="5" fill="<%= it.languageColor %>"/>
+    <text x="94" y="587" fill="<%= it.colors.muted %>" font-family="Noto Sans CJK SC, PingFang SC, Microsoft YaHei, sans-serif" font-size="19"><%= it.language %></text>
+    <% } else { %>
+    <text x="72" y="587" fill="<%= it.colors.muted %>" font-family="Noto Sans CJK SC, PingFang SC, Microsoft YaHei, sans-serif" font-size="19">来星桥，递一个认真做的项目</text>
+    <% } %>
+    <text x="600" y="587" fill="<%= it.colors.muted %>" fill-opacity=".86" font-family="Noto Sans CJK SC, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" text-anchor="middle">星点成桥 · 点完 Star，也欢迎去提个小 PR</text>
+    <text x="1128" y="587" fill="<%= it.colors.muted %>" font-family="Noto Sans CJK SC, PingFang SC, Microsoft YaHei, sans-serif" font-size="19" text-anchor="end"><%= it.siteLabel %></text>
+  <% } %>
+</svg>
