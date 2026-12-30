@@ -87,7 +87,8 @@
   - 前端：`npm run build` 通过（主包 338.26 kB / gzip 119.06 kB，precache 20 entries 1607.49 KiB，未新增依赖）。
   - 本地 Playwright（vite preview + 接口 Mock，桌面 1440 / 移动 390）：密度切换 cozy → compact 生效、localStorage 持久化、刷新后保持；详情收藏按钮切换 已收藏、`POST/DELETE /api/card/bookmark` 调用正确；「我的仓库」总览「我的收藏」计数同步，收藏列表可打开详情与取消收藏，取消后空态与总览计数归零；桌面/移动无横向溢出、无 pageerror；截图 `/tmp/sb-wave4-compact.png`、`/tmp/sb-wave4-bookmarks.png`、`/tmp/sb-wave4-mobile-compact.png`。
 
-### 仍缺 / 后续 P2
+### 仍缺 / 明确不引入 / 后续可选
 
-- Star History 风格的项目帮点趋势图：需要先设计时间快照/日聚合口径与展示入口，当前不做假数据。
-- Wave 4 剩余：Forem / Discourse 的多类型通知过滤、批量已读、通知聚合，以及举报/审核后台与信任等级，记录为 P2，不在当前阶段硬塞。
+- 已全部补齐的早期 P2：Star History 风格趋势图（已落地为近 14 天真实帮点/Fork 折线数据卡 + 详情 `trend` + 公开页 chip）、动态 1200×630 OG 分享图（`/card/:id/og.png`）、Forem / Discourse 通知中心（筛选、未读计数、单条/全部已读、角标）与站内举报 + 管理员治理台（`card_report` + `card-report` 流程）。
+- 明确不引入（按 StarBridge 纯互助定位与安全边界）：信任等级/游戏化等级、星币/悬赏/付费加权、GitHub GraphQL 抓取与多仓对比排名、satori/金箔印章等重型 OG 资产、多租户与邮件通知偏好、自动刷 Star/批量回赞。
+- 仍保留为后续可选（非缺口）：更细的作者主页/关注流、通知聚合（当前真实事件类型只有 Star/Fork）、对象存储离线导出等，只有出现明确需求再做。
