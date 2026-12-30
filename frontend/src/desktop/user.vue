@@ -9,7 +9,7 @@
         popper-class="sb-dropdown"
         @command="handleCommand"
       >
-        <button class="user-trigger" type="button" aria-label="账户菜单">
+        <button class="user-trigger" type="button" :aria-label="userName ? `账户菜单 ${userName}` : '账户菜单'">
           <img
             v-if="userIcon"
             class="user-avatar"

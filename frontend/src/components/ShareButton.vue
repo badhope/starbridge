@@ -4,11 +4,11 @@
     :class="{ 'share-trigger-icon': iconOnly }"
     type="button"
     :title="title"
-    :aria-label="title"
     @click="openShare"
   >
     <AppIcon name="share" :size="15" />
     <span v-if="!iconOnly">{{ label }}</span>
+    <span class="share-sr">{{ srText }}</span>
   </button>
 
   <ShareDialog ref="dialog" />
@@ -42,6 +42,11 @@ export default {
       }
       return '分享 StarBridge 星桥'
     },
+    srText() {
+      if (this.iconOnly) return this.title
+      const rest = this.title.replace(/^分享\s*/, '')
+      return rest || this.label
+    },
   },
   methods: {
     openShare() {
@@ -60,5 +65,17 @@ export default {
 .share-trigger-icon {
   width: 38px;
   padding: 0;
+}
+
+.share-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 </style>

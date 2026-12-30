@@ -4,7 +4,7 @@
       class="sb-btn sb-btn-ghost sb-btn-sm notice-trigger"
       :class="{ 'is-mobile': mobile }"
       type="button"
-      :aria-label="unreadCount > 0 ? `通知中心，${unreadCount} 条未读` : '通知中心'"
+      :aria-label="noticeAriaLabel"
       :title="unreadCount > 0 ? `${unreadCount} 条未读通知` : '通知中心'"
       @click="openDialog"
     >
@@ -276,6 +276,13 @@ export default {
   computed: {
     hasItems() {
       return this.groupMode === 'card' ? this.groups.length > 0 : this.items.length > 0
+    },
+    noticeAriaLabel() {
+      if (this.unreadCount <= 0) return '通知'
+      const badge = String(this.badgeText ?? '').trim()
+      return badge
+        ? `通知 ${badge}，${this.unreadCount} 条未读`
+        : `通知，${this.unreadCount} 条未读`
     },
     badgeText() {
       return this.unreadCount > 99 ? '99+' : String(this.unreadCount)
