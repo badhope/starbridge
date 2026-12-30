@@ -26,6 +26,8 @@
             class="return-avatar"
             :src="avatarUrl(item.claimer.avatar)"
             alt=""
+            loading="lazy"
+            decoding="async"
             referrerpolicy="no-referrer"
             @error="item.claimer.avatar = ''"
           />

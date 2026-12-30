@@ -86,6 +86,21 @@
 - **路由配置**：仓库内 `deploy/production/nginx-starbridge*.conf` 公开只读正则加入 `/u/`、`/feed.xml`，`frontend/Caddyfile` 与 `frontend/vite.config.js` 的 Workbox `navigateFallbackDenylist` 同步排除；香港入口 Nginx 实际配置同步并 reload。
 - **对比与拒绝**：学 Forem/daily.dev 的作者聚合页与 Rubbish/Forem 的订阅源；不引入粉丝数攀比、不让 Atom 输出未转义 HTML；关注/取关（ST-B3）留到 Batch 2。
 
+### Batch 2：关注作者（Forem follows / daily.dev follow）
+
+- **落地**：`user_follow` 表（幂等关注/取关、禁止自关注、CHECK `follower_id <> followee_id`）、`/api/card/follow-state`、`POST/DELETE /api/card/follow`、`GET /api/card/following`（10 位/页，只 join 有现存项目的作者）；作者主页关注数/关注按钮与项目详情 `authorFollow`；桌面账户菜单与移动账户抽屉的「关注的作者」入口与 `FollowingAuthorsDialog`。
+- **学习与拒绝**：学 Forem/daily.dev 的关注关系与列表，不引入粉丝排行榜、不改变 1:1 Star 语义、不返回任何用户 ID；关注状态公开、点击关注需要登录。
+
+### Batch 3：关注动态通知 + 最近互助动态（Forem 通知 / daily.dev 信息流）
+
+- **落地**：通知类型 `project` 由 `user_follow` 与卡片创建时间实时派生（`project:<cardId>`，取消关注自动收起），`counts.project` 与 `project` 筛选、单条/全部已读兼容；公开最近互助接口 `GET /api/card/activity/recent` + `RecentActivity.vue`（桌面侧栏、移动默认折叠、空态/错误/懒刷新）。
+- **边界**：只输出真实 Star/Fork 事件与公开昵称，不展示用户 ID；不复制业务数据。
+
+### Batch 4：全站质量审计与运维健康信息
+
+- **审计**：axe-core 4.14.1 检查 10 个状态 0 项 WCAG 2 A/AA 违规；320/390/1440 无横向溢出与 pageerror；补充懒加载、焦点环、全局安全头、公开页/通知/作者动态查询索引；记录见 `docs/QUALITY-AUDIT.zh-CN.md`。
+- **运维**：`/api/health` 可配置 `HEALTH_DETAILS=1` 只读聚合，`verify-release.sh` 版本核对并记录部署日志。
+
 ### 验证记录
 
 - Wave 1–3（提交 `22646e7`，已上线）：`npm run typecheck` / `build` / 严格未使用检查、`node --check smoke-test.mjs`、Eta 数据卡转义测试通过；前端构建 337.66 kB / gzip 118.84 kB；本地 Playwright 桌面/移动贡献入口、数据卡预览 420×196 与 Markdown、无溢出无 pageerror；CI run `52580460413` 通过；线上 `/card/7.svg`、`?theme=light`、404、公开页数据卡/贡献链接与 Playwright 验收通过。

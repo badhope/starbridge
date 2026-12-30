@@ -77,6 +77,11 @@
           <span class="drawer-link-text">我的仓库</span>
           <AppIcon name="chevron-right" :size="16" class="drawer-chevron" />
         </button>
+        <button class="drawer-link" type="button" @click="openFollowingAuthors">
+          <span class="drawer-link-icon"><AppIcon name="user" :size="18" /></span>
+          <span class="drawer-link-text">关注的作者</span>
+          <AppIcon name="chevron-right" :size="16" class="drawer-chevron" />
+        </button>
         <button v-if="isAdmin" class="drawer-link" type="button" @click="openAdminReports">
           <span class="drawer-link-icon"><AppIcon name="shield" :size="18" /></span>
           <span class="drawer-link-text">举报治理台</span>
@@ -220,6 +225,10 @@ export default {
     handleMyRepo() {
       bus.emit('updateCard', { myrepo: true })
       this.dialogVisible = false
+    },
+    openFollowingAuthors() {
+      this.dialogVisible = false
+      bus.emit('openFollowingAuthors')
     },
     openAdminReports() {
       this.dialogVisible = false

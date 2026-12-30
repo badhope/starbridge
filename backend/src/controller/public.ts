@@ -572,6 +572,8 @@ function renderAuthorPage(
     forkTotal: number
     platformStarTotal: number
     platformForkTotal: number
+    followerCount: number
+    followingCount: number
   },
   type: AuthType,
   base: string,
@@ -644,6 +646,10 @@ function renderAuthorPage(
     forkTotal: profile.forkTotal,
     platformStarTotal: profile.platformStarTotal,
     platformForkTotal: profile.platformForkTotal,
+    followerCount: profile.followerCount,
+    followingCount: profile.followingCount,
+    followType: type,
+    followName: authorName,
     intro,
     feedUrl: `${base}/feed.xml`,
     items,

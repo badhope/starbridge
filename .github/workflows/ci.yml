@@ -44,6 +44,9 @@ jobs:
       GITHUB_CLIENT_SECRET: ci-placeholder
       GITHUB_CALLBACK_PATH: http://127.0.0.1:3050/oauth/github/callback
       GITHUB_REDIRECT_PATH: http://127.0.0.1:5173
+      HEALTH_DETAILS: '1'
+      APP_VERSION: 1.0.0-ci
+      APP_COMMIT: ci-smoke
 
     steps:
       - uses: actions/checkout@v4

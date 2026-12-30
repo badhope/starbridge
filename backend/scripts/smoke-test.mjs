@@ -119,7 +119,7 @@ async function binary(path) {
 async function main() {
   console.log(`StarBridge smoke test -> ${BASE_URL}`)
 
-  await pool.query('TRUNCATE card_report, user_notification_read, user_bookmark, user_fork, user_star, cards, users RESTART IDENTITY')
+  await pool.query('TRUNCATE card_report, user_notification_read, user_bookmark, user_follow, user_fork, user_star, cards, users RESTART IDENTITY')
 
   // ---------- 数据库结构 ----------
   const userColumns = await tableColumns('users')
@@ -139,7 +139,25 @@ async function main() {
      WHERE schemaname = current_schema() AND indexname = 'uniq_cards_type_user_title_lower'`,
   )
   assert.equal(uniqueIndex.rowCount, 1)
-  ok('数据库具备仓库元数据列、user_fork 互助表与重复仓库唯一索引')
+  const followColumns = await tableColumns('user_follow')
+  for (const field of ['type', 'follower_id', 'followee_id', 'created_at']) {
+    assert.equal(followColumns.includes(field), true)
+  }
+  for (const indexName of [
+    'idx_user_follow_followee',
+    'idx_user_follow_follower_created',
+    'idx_user_star_author_created',
+    'idx_user_fork_author_created',
+    'idx_cards_type_created_at',
+    'idx_cards_type_user_updated_at',
+  ]) {
+    const indexRes = await pool.query(
+      `SELECT 1 FROM pg_indexes WHERE schemaname = current_schema() AND indexname = $1`,
+      [indexName],
+    )
+    assert.equal(indexRes.rowCount, 1, `missing index ${indexName}`)
+  }
+  ok('数据库具备仓库元数据列、user_fork/user_follow 表、公开页/关注查询索引与重复仓库唯一索引')
 
   await pool.query(
     `INSERT INTO users (id, type, name, avatar, created_at, updated_at) VALUES
@@ -159,7 +177,17 @@ async function main() {
   let res = await api('GET', '/api/health')
   assert.equal(res.status, 200)
   assert.equal(res.json.status, 'ok')
-  ok('健康检查')
+  assert.equal(res.json.service, 'starbridge-backend')
+  assert.equal(res.headers.get('x-content-type-options'), 'nosniff')
+  if (process.env.HEALTH_DETAILS === '1') {
+    assert.equal(res.json.version, process.env.APP_VERSION || '1.0.0')
+    if (process.env.APP_COMMIT) assert.equal(res.json.commit, process.env.APP_COMMIT)
+    assert.equal(typeof res.json.uptimeSeconds, 'number')
+    assert.equal(typeof res.json.startedAt, 'string')
+    assert.equal(res.json.database.ok, true)
+    assert.equal(typeof res.json.database.latencyMs, 'number')
+  }
+  ok('健康检查（含可配置只读聚合信息与安全响应头）')
 
   res = await api('GET', '/api/card/grouped?type=GitHub')
   assert.equal(res.status, 200)
@@ -730,6 +758,183 @@ async function main() {
   assert.equal(res.json.data.every((item) => item.read === true), true)
   ok('全部标为已读后未读列表清空、各类型通知仍保留并标记已读')
 
+
+  // ---------- 关注作者：幂等、自关注/跨平台拒绝、关注列表与作者统计 ----------
+  res = await api('POST', '/api/card/follow', { body: { type: 'GitHub', name: 'bob' } })
+  assert.equal(res.status, 401)
+  res = await api('POST', '/api/card/follow', {
+    cookie: alice,
+    body: { type: 'Gitee', name: 'bob' },
+  })
+  assert.equal(res.status, 403)
+  assert.equal(res.json.code, 'TYPE_MISMATCH')
+  res = await api('POST', '/api/card/follow', {
+    cookie: alice,
+    body: { type: 'GitHub', name: 'alice' },
+  })
+  assert.equal(res.status, 400)
+  assert.equal(res.json.code, 'CANNOT_FOLLOW_SELF')
+  res = await api('POST', '/api/card/follow', {
+    cookie: alice,
+    body: { type: 'GitHub', name: 'not-exist-author' },
+  })
+  assert.equal(res.status, 404)
+  assert.equal(res.json.code, 'AUTHOR_NOT_FOUND')
+  res = await api('POST', '/api/card/follow', {
+    cookie: alice,
+    body: { type: 'GitHub', name: 'bad name!' },
+  })
+  assert.equal(res.status, 400)
+  assert.equal(res.json.code, 'INVALID_AUTHOR_NAME')
+  res = await api('POST', '/api/card/follow', {
+    cookie: alice,
+    body: { type: 'GitHub', name: 'bob' },
+  })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.following, true)
+  assert.equal(res.json.followerCount, 1)
+  assert.equal(res.json.followingCount, 0)
+  res = await api('POST', '/api/card/follow', {
+    cookie: alice,
+    body: { type: 'GitHub', name: 'bob' },
+  })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.following, true)
+  assert.equal(res.json.followerCount, 1)
+  ok('关注作者幂等，拒绝未登录、跨平台、自关注、不存在作者与非法昵称')
+
+  res = await api('GET', '/api/card/follow-state?type=GitHub&name=bob')
+  assert.equal(res.status, 200)
+  assert.equal(res.json.following, false)
+  assert.equal(res.json.followerCount, 1)
+  assert.equal(res.json.followingCount, 0)
+  assert.equal('id' in res.json, false)
+  res = await api('GET', '/api/card/follow-state?type=GitHub&name=bob', { cookie: alice })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.following, true)
+  assert.equal(res.json.followerCount, 1)
+  assert.equal('userId' in res.json, false)
+  res = await api('GET', '/api/card/follow-state?type=Gitee&name=bob')
+  assert.equal(res.status, 404)
+  ok('关注状态接口公开返回关注数、登录后返回 following，不泄漏用户 ID，跨平台查不到作者')
+
+  res = await api('GET', '/api/card/following?type=GitHub')
+  assert.equal(res.status, 401)
+  res = await api('GET', '/api/card/following?type=GitHub', { cookie: dave })
+  assert.equal(res.status, 403)
+  assert.equal(res.json.code, 'TYPE_MISMATCH')
+  res = await api('GET', '/api/card/following?type=GitHub', { cookie: alice })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.count, 1)
+  assert.equal(res.json.data.length, 1)
+  assert.equal(res.json.data[0].name, 'bob')
+  assert.equal(res.json.data[0].cardCount, 1)
+  assert.equal(res.json.data[0].followerCount, 1)
+  assert.equal('id' in res.json.data[0], false)
+  assert.equal('userId' in res.json.data[0], false)
+  // 直接插入一条指向不存在用户的关注记录，列表应 join 现存作者后过滤掉。
+  await pool.query(
+    `INSERT INTO user_follow (type, follower_id, followee_id) VALUES ('GitHub', 1001, 9999)
+     ON CONFLICT DO NOTHING`,
+  )
+  res = await api('GET', '/api/card/following?type=GitHub', { cookie: alice })
+  assert.equal(res.json.count, 1)
+  assert.equal(res.json.data.length, 1)
+  ok('关注列表分页只返回仍有公开项目的作者，跨平台 403，不泄漏用户 ID')
+
+  res = await api('GET', `/api/card/detail?type=GitHub&cardId=${bobCardId}`, { cookie: alice })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.authorFollow.following, true)
+  assert.equal(res.json.authorFollow.followerCount, 1)
+  assert.equal('userId' in res.json.authorFollow, false)
+  res = await api('GET', `/api/card/detail?type=GitHub&cardId=${bobCardId}`)
+  assert.equal(res.status, 200)
+  assert.equal(res.json.authorFollow.following, false)
+  assert.equal(res.json.authorFollow.followerCount, 1)
+  res = await api('GET', `/api/card/detail?type=GitHub&cardId=${bobCardId}`, { cookie: bob })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.isOwner, true)
+  assert.equal(res.json.authorFollow.following, false)
+  ok('项目详情返回作者关注数、登录者 following 状态，作者本人不会被标成关注自己')
+
+  res = await api('GET', '/api/card/@me?type=GitHub&start=0', { cookie: alice })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.followingCount, 1)
+  assert.equal(res.json.followerCount, 0)
+  ok('我的仓库总览返回关注数与粉丝数聚合')
+
+  // ---------- 关注作者新项目通知（Batch 3） ----------
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  res = await api('POST', '/api/card', {
+    cookie: bob,
+    body: {
+      type: 'GitHub',
+      title: 'https://github.com/bob/follow-project',
+      context: '关注后发布的新项目',
+    },
+  })
+  assert.equal(res.status, 201)
+  const followCardId = res.json.id
+  res = await api('GET', '/api/card/notifications?type=GitHub&filter=project', { cookie: alice })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.counts.project, 1)
+  assert.equal(res.json.count, 1)
+  assert.equal(res.json.data.length, 1)
+  assert.equal(res.json.data[0].eventKey, `project:${followCardId}`)
+  assert.equal(res.json.data[0].eventType, 'project')
+  assert.equal(res.json.data[0].actor.name, 'bob')
+  assert.equal(res.json.data[0].read, false)
+  assert.equal('userId' in res.json.data[0], false)
+  assert.equal('userId' in res.json.data[0].actor, false)
+  ok('关注作者后发布新项目会生成关注动态通知，不复制 Star/Fork 数据、不泄漏用户 ID')
+
+  res = await api('POST', '/api/card/notifications/read', {
+    cookie: alice,
+    body: { type: 'GitHub', eventKey: `project:${followCardId}` },
+  })
+  assert.equal(res.status, 200)
+  res = await api('GET', '/api/card/notifications?type=GitHub&filter=unread', { cookie: alice })
+  assert.equal(res.json.count, 0)
+  res = await api('POST', '/api/card/notifications/read', {
+    cookie: bob,
+    body: { type: 'GitHub', eventKey: `project:${followCardId}` },
+  })
+  assert.equal(res.status, 404)
+  ok('关注动态通知支持单条标为已读，非接收人无法操作')
+
+  // ---------- 广场最近互助动态（Batch 3） ----------
+  res = await api('GET', '/api/card/activity/recent?type=GitHub&limit=5')
+  assert.equal(res.status, 200)
+  assert.equal(Array.isArray(res.json.data), true)
+  assert.equal(res.json.count, res.json.data.length)
+  assert.ok(res.json.count > 0 && res.json.count <= 5)
+  assert.match(res.headers.get('cache-control') || '', /max-age=30/)
+  for (const item of res.json.data) {
+    assert.ok(item.eventType === 'star' || item.eventType === 'fork')
+    assert.equal(typeof item.title, 'string')
+    assert.equal('userId' in item, false)
+    assert.equal('userId' in item.actor, false)
+  }
+  res = await api('GET', '/api/card/activity/recent?type=Invalid')
+  assert.equal(res.status, 400)
+  ok('最近互助动态公开返回真实 Star/Fork 事件、限制条数、缓存 30 秒且不泄漏用户 ID')
+
+  // 取消关注：幂等，关注动态与列表同步收起。
+  res = await api('DELETE', '/api/card/follow?type=Gitee&name=bob', { cookie: alice })
+  assert.equal(res.status, 403)
+  assert.equal(res.json.code, 'TYPE_MISMATCH')
+  res = await api('DELETE', '/api/card/follow?type=GitHub&name=bob', { cookie: alice })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.following, false)
+  assert.equal(res.json.followerCount, 0)
+  res = await api('DELETE', '/api/card/follow?type=GitHub&name=bob', { cookie: alice })
+  assert.equal(res.status, 200)
+  res = await api('GET', '/api/card/following?type=GitHub', { cookie: alice })
+  assert.equal(res.json.count, 0)
+  res = await api('GET', '/api/card/notifications?type=GitHub&filter=project', { cookie: alice })
+  assert.equal(res.json.count, 0)
+  ok('取消关注幂等，关注列表与关注动态同步清理')
+
   res = await api('GET', '/api/card/@me?type=GitHub&start=0', { cookie: dave })
   assert.equal(res.status, 403)
   ok('Gitee 会话访问 GitHub 我的仓库被拒绝')
@@ -821,7 +1026,7 @@ async function main() {
   ok('新用户首次同步与再次登录都正常，且不涉及启动货币')
 
   // ---------- 回 Star 提醒与次数对等 ----------
-  await pool.query('TRUNCATE card_report, user_notification_read, user_bookmark, user_fork, user_star, cards, users RESTART IDENTITY')
+  await pool.query('TRUNCATE card_report, user_notification_read, user_bookmark, user_follow, user_fork, user_star, cards, users RESTART IDENTITY')
   await pool.query(
     `INSERT INTO users (id, type, name, avatar, created_at, updated_at) VALUES
       (1001, 'GitHub', 'alice', 'https://example.com/alice.png', NOW(), NOW()),

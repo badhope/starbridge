@@ -97,6 +97,8 @@
               v-if="isReceived && actorAvatar(item)"
               :src="actorAvatar(item)"
               alt=""
+              loading="lazy"
+              decoding="async"
               referrerpolicy="no-referrer"
               @error="clearActorAvatar(item)"
             />

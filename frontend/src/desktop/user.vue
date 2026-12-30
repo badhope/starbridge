@@ -43,6 +43,10 @@
               <AppIcon name="user" :size="16" />
               我的仓库
             </el-dropdown-item>
+            <el-dropdown-item command="following">
+              <AppIcon name="user" :size="16" />
+              关注的作者
+            </el-dropdown-item>
             <el-dropdown-item v-if="isAdmin" command="admin">
               <AppIcon name="shield" :size="16" />
               举报治理台
@@ -114,6 +118,8 @@ export default {
     handleCommand(command) {
       if (command === 'myrepo') {
         bus.emit('updateCard', { myrepo: true })
+      } else if (command === 'following') {
+        bus.emit('openFollowingAuthors')
       } else if (command === 'admin') {
         bus.emit('openAdminReports')
       } else if (command === 'help') {

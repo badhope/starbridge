@@ -132,6 +132,7 @@
       </section>
 
       <GuideBanner v-if="!myrepo" @open="openHelp" />
+      <RecentActivity :mobile="true" />
       <ReturnFavorites />
 
       <Card
@@ -227,6 +228,7 @@
     <HelpGuide ref="helpGuide" />
     <ProjectDetailDialog ref="projectDetail" variant="mobile" />
     <AdminReportsDialog ref="adminReports" />
+    <FollowingAuthorsDialog ref="followingAuthors" />
     <ReturnNotifier />
     <NoticeDialog ref="noticeDialog" :mobile="true" />
     <PolicyDialog />
@@ -254,6 +256,8 @@ import PlazaTools from '@/components/PlazaTools.vue'
 import MyOverview from '@/components/MyOverview.vue'
 import ProjectDetailDialog from '@/components/ProjectDetailDialog.vue'
 import AdminReportsDialog from '@/components/AdminReportsDialog.vue'
+import FollowingAuthorsDialog from '@/components/FollowingAuthorsDialog.vue'
+import RecentActivity from '@/components/RecentActivity.vue'
 import ReturnNotifier from '@/components/ReturnNotifier.vue'
 import NoticeDialog from '@/components/NoticeDialog.vue'
 import PolicyDialog from '@/components/PolicyDialog.vue'
@@ -288,7 +292,8 @@ export default {
   components: {
     Navi, Card, Star, Fork, Edit, Delete, Footer, Login, ReturnFavorites, Public,
     ShareButton, SharedSpotlight, GuideBanner, HelpGuide, PlazaTools, MyOverview,
-    ProjectDetailDialog, AdminReportsDialog, ReturnNotifier, NoticeDialog, PolicyDialog,
+    ProjectDetailDialog, AdminReportsDialog, FollowingAuthorsDialog, RecentActivity,
+    ReturnNotifier, NoticeDialog, PolicyDialog,
   },
 }
 </script>

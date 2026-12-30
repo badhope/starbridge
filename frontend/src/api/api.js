@@ -190,6 +190,8 @@ export async function getMyCards(type, start = 0) {
       data: [],
       summary: null,
       bookmarkCount: 0,
+      followingCount: 0,
+      followerCount: 0,
       error: apiErrorMessage(error, '仓库列表加载失败，请稍后重试。'),
     }
   }
@@ -303,7 +305,7 @@ export async function getNotifications(type, { filter = 'all', page = 1 } = {}) 
   const empty = {
     count: 0,
     unreadCount: 0,
-    counts: { all: 0, star: 0, fork: 0, unread: 0 },
+    counts: { all: 0, star: 0, fork: 0, project: 0, unread: 0 },
     page: 1,
     pageSize: 20,
     pageCount: 0,
@@ -437,6 +439,130 @@ export async function resolveAdminReport(type, reportId, action, note = '') {
       ok: false,
       code: apiErrorCode(error),
       message: apiErrorMessage(error, '处理失败，请稍后再试。'),
+    }
+  }
+}
+
+/**
+ * 关注作者状态与公开关注数（未登录时 following=false）
+ */
+export async function getFollowState(type, name) {
+  try {
+    const res = await http('/api/card/follow-state', { query: { type, name } })
+    return {
+      ok: true,
+      following: Boolean(res?.following),
+      followerCount: Number(res?.followerCount) || 0,
+      followingCount: Number(res?.followingCount) || 0,
+    }
+  } catch (error) {
+    return {
+      ok: false,
+      following: false,
+      followerCount: 0,
+      followingCount: 0,
+      message: apiErrorMessage(error, '关注状态加载失败，请稍后再试。'),
+    }
+  }
+}
+
+/**
+ * 关注作者（幂等）
+ */
+export async function followAuthor(type, name) {
+  try {
+    const res = await postForm('/api/card/follow', { type, name })
+    return {
+      ok: true,
+      following: Boolean(res?.following),
+      followerCount: Number(res?.followerCount) || 0,
+      followingCount: Number(res?.followingCount) || 0,
+    }
+  } catch (error) {
+    return {
+      ok: false,
+      code: apiErrorCode(error),
+      following: false,
+      followerCount: 0,
+      followingCount: 0,
+      message: apiErrorMessage(error, '关注失败，请稍后再试。'),
+    }
+  }
+}
+
+/**
+ * 取消关注作者（幂等）
+ */
+export async function unfollowAuthor(type, name) {
+  try {
+    const res = await http('/api/card/follow', {
+      method: 'DELETE',
+      query: { type, name },
+    })
+    return {
+      ok: true,
+      following: Boolean(res?.following),
+      followerCount: Number(res?.followerCount) || 0,
+      followingCount: Number(res?.followingCount) || 0,
+    }
+  } catch (error) {
+    return {
+      ok: false,
+      code: apiErrorCode(error),
+      following: true,
+      followerCount: 0,
+      followingCount: 0,
+      message: apiErrorMessage(error, '取消关注失败，请稍后再试。'),
+    }
+  }
+}
+
+/**
+ * 我关注的作者（分页，只包含仍有公开项目的作者）
+ */
+export async function getFollowingAuthors(type, page = 1) {
+  const empty = {
+    count: 0,
+    page: 1,
+    pageSize: 10,
+    pageCount: 0,
+    data: [],
+    error: '',
+  }
+  try {
+    const res = await http('/api/card/following', { query: { type, page } })
+    return {
+      ...empty,
+      ...res,
+      data: Array.isArray(res?.data) ? res.data : [],
+      error: '',
+    }
+  } catch (error) {
+    return {
+      ...empty,
+      error: apiErrorMessage(error, '关注的作者加载失败，请稍后再试。'),
+    }
+  }
+}
+
+/**
+ * 广场最近互助动态（公开真实 Star / Fork 事件，不要求登录）
+ */
+export async function getRecentActivity(type, limit = 12) {
+  try {
+    const res = await http('/api/card/activity/recent', {
+      query: { type, limit },
+    })
+    return {
+      count: Number(res?.count) || 0,
+      data: Array.isArray(res?.data) ? res.data : [],
+      error: '',
+    }
+  } catch (error) {
+    return {
+      count: 0,
+      data: [],
+      error: apiErrorMessage(error, '最近互助动态加载失败，请稍后再试。'),
     }
   }
 }

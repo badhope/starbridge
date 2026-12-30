@@ -88,6 +88,12 @@ const serviceConfig = {
     item.toLowerCase(),
   ),
   publicSiteUrl: (process.env.PUBLIC_SITE_URL || '').trim().replace(/\/+$/, ''),
+  // 运维健康信息（只读聚合：版本、提交、运行时长、数据库探活耗时），默认关闭避免公开暴露
+  healthDetailsEnabled: ['1', 'true', 'yes'].includes(
+    (process.env.HEALTH_DETAILS || '').trim().toLowerCase(),
+  ),
+  buildVersion: (process.env.APP_VERSION || '').trim() || '1.0.0',
+  buildCommit: (process.env.APP_COMMIT || process.env.GIT_COMMIT || '').trim().slice(0, 40),
   githubProxy: parseHttpProxy(process.env.GITHUB_PROXY_URL),
   githubHttpTimeoutMs: Math.max(3000, Number(process.env.GITHUB_HTTP_TIMEOUT_MS) || 15_000),
   // Star 风控护栏：每人每个自然日（北京时间）最多帮点 15 个，每分钟最多 5 次，两次之间至少隔 3 秒

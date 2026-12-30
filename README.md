@@ -354,6 +354,25 @@ StarBridge（星桥）是一个基于 **EachStar** 改造而来的开源项目�
 - **路由与部署配置同步**：仓库内 `deploy/production/nginx-starbridge*.conf` 的公开只读正则加入 `/u/` 与 `/feed.xml`，`frontend/Caddyfile` 与 PWA `navigateFallbackDenylist` 同步排除 `/u/`、`/feed.xml`；香港入口 Nginx 已 reload 并线上验收。
 - **持续迭代总计划**：新增 [`docs/BACKLOG.zh-CN.md`](docs/BACKLOG.zh-CN.md) 作为唯一真源，记录已交付基线、剩余待办（ST-B3 关注作者、ST-B4 关注作者新项目通知、ST-B5 最近互助动态、ST-B6 无障碍/性能复核、ST-B7 运维健康信息）、自主执行队列与 DoD；Batch 1 完成后按队列继续推进。
 
+### 34. 关注作者：关注列表、关注者统计与入口打通（2026-12-30，Batch 2 / ST-B3）
+
+- **数据表**：新增 `user_follow (type, follower_id, followee_id, created_at)`，主键 `(type, follower_id, followee_id)` 并限制 `follower_id <> followee_id`，附 `idx_user_follow_followee` 与 `idx_user_follow_follower_created`；`createTables.sql` 与 `ensureSchema()` 同步。
+- **接口**：新增 `GET /api/card/follow-state`、`POST /api/card/follow`、`DELETE /api/card/follow`、`GET /api/card/following`（10 位/页）。关注/取关幂等；不能关注自己（400 `CANNOT_FOLLOW_SELF`）；只能关注同平台有现存公开项目的作者（404 `AUTHOR_NOT_FOUND`）；跨平台请求返回 403 `TYPE_MISMATCH`；写接口 60 次/分钟限流；任何响应都不返回用户 ID。
+- **公开统计与页面**：`/u/:name` 作者主页新增「N 位关注者 · 关注了 M 位作者」、服务端渲染的关注按钮与极简渐进增强脚本（加载关注状态、点击关注/取消关注、未登录点击跳 OAuth 并保留返回路径）；项目详情返回 `authorFollow`，弹窗作者行新增「关注作者 / 已关注」按钮与关注者数量；作者本人不显示关注按钮。
+- **我关注的作者**：桌面账户下拉与移动账户抽屉新增「关注的作者」入口与 `FollowingAuthorsDialog`，支持查看作者主页链接、公开项目数、关注者数、关注时间、取消关注与分页加载；取消关注同步更新全局与本地列表。
+- **语义边界**：关注作者只用于发现与后续新项目通知，不改变 1:1 帮点 / 回赞规则，也不引入粉丝排行。
+
+### 35. 关注作者新项目通知与广场最近互助动态（2026-12-30，Batch 3 / ST-B4 + ST-B5）
+
+- **关注动态通知**：通知事件类型扩展为 `star / fork / project`，`project:<cardId>` 通知在 `user_follow` 关联下实时派生（仅卡片创建时间晚于关注时间的现存项目，不复制业务表）；`counts` 新增 `project`，筛选支持 `all/unread/star/fork/project`，单条已读 `eventKey` 白名单加入 `project:<id>` 并校验接收人；通知中心新增「关注动态」页签，点击直达项目详情；取消关注后对应关注动态自动收起。
+- **最近互助动态**：新增公开接口 `GET /api/card/activity/recent?type=GitHub&limit=12` 与 `RecentActivity.vue`：输出最近真实 Star / Fork 事件（最多 50 条，join 现存卡片，只返回公开昵称、仓库名、动作、时间、卡片 ID，不含用户 ID），缓存 `public, max-age=30, stale-while-revalidate=30`；桌面侧栏新增卡片，移动端新增默认折叠区，支持点击打开项目详情、事件后 700ms 内刷新、每 60 秒静默刷新、空态/错误态与重试。
+- **索引**：新增 `idx_user_star_author_created`、`idx_user_fork_author_created`、`idx_cards_type_created_at`、`idx_cards_type_user_updated_at`，覆盖作者通知、最近动态与作者主页查询。
+
+### 36. 全站质量审计与运维健康信息（2026-12-30，Batch 4 / ST-B6 + ST-B7）
+
+- **质量审计**：使用 axe-core 4.14.1（WCAG 2 A/AA）与 Playwright Chromium 对线上公开作者页/项目页、本地游客桌面与移动首页、登录态拟真广场/项目详情/通知中心/关注作者弹窗/关注后 320px 页面共 10 个状态检查，**全部 0 项违规**；1440 / 390 / 320 无横向溢出、无 pageerror；列表/弹窗头像与作者页头像补齐 `loading="lazy"` / `decoding="async"`；公开页按钮、项目卡与导航补充 `:focus-visible` 焦点环；新增全局安全响应头 `X-Content-Type-Options: nosniff` 与 `Referrer-Policy: strict-origin-when-cross-origin`；完整记录见 [`docs/QUALITY-AUDIT.zh-CN.md`](docs/QUALITY-AUDIT.zh-CN.md)。
+- **运维健康信息**：`/api/health` 保持原有 `{ status, service }` 兼容；配置 `HEALTH_DETAILS=1` 时追加 `version`、`commit`（非空时）、`startedAt`、`uptimeSeconds`、`database: { ok, latencyMs }` 只读聚合信息，异常时只返回 `status: degraded`，不输出内部错误；响应带 `Cache-Control: no-store`。新增 `deploy/production/verify-release.sh`（版本校验并把构建信息写入部署日志，默认 `RELEASE_LOG` 为空则不落盘），`.env.example` / `deploy/production/README.md` 同步 `HEALTH_DETAILS`、`APP_VERSION`、`APP_COMMIT` 与使用方式。
+
 ## 下载客户端（Android / Windows / PWA）
 
 所有安装包发布在 [GitHub Releases](https://github.com/badhope/starbridge/releases/latest)：
@@ -423,6 +442,8 @@ docker compose logs -f web # 看 Caddy 是否成功签发证书
 | `GITHUB_HTTP_TIMEOUT_MS` | 单次 GitHub 请求超时（毫秒），默认 `15000` |
 | `STAR_DAILY_LIMIT` / `STAR_PER_MINUTE_LIMIT` / `STAR_MIN_INTERVAL_MS` | Star 风控护栏：每日上限 / 每分钟频率 / 最小间隔，默认 `15` / `5` / `3000` |
 | `ADMIN_ACCOUNTS` | 站点治理管理员账号，格式 `Type:username`，逗号分隔；默认 `GitHub:badhope`，仅这些账号能看到举报治理台 |
+| `HEALTH_DETAILS` | 设为 `1` 时 `/api/health` 追加只读聚合信息（`version`、`commit`、`startedAt`、`uptimeSeconds`、`database.ok/latencyMs`），默认关闭；失败时仍只返回 `degraded`，不泄漏内部错误 |
+| `APP_VERSION` / `APP_COMMIT` | 构建版本与提交，写入健康检查供 `deploy/production/verify-release.sh` 核对并记录部署日志；版本默认 `1.0.0` |
 | `VITE_SITE_NAME` | 站点名，默认 `StarBridge` |
 | `VITE_REPO_URL` | 页脚/公告“本站已开源”链接；官方构建未设置时默认 `https://github.com/badhope/starbridge`，自托管显式留空可隐藏图标 |
 | `VITE_GITEE_ENABLED` | 是否展示 Gitee 登录入口，默认 `false`；需后端同时配置 `GITEE_*` |
@@ -489,7 +510,7 @@ npm run preview        # 本地预览构建产物（带 /api 代理）
 
 仓库内置 GitHub Actions（`.github/workflows/ci.yml`）：在带 PostgreSQL 16 服务的 Ubuntu runner 上安装并构建前后端，启动后端执行完整冒烟测试。
 
-`backend/scripts/smoke-test.mjs` 覆盖以下检查：数据库已移除货币字段、Cookie 签名与伪造防护、账号类型越权、免费发布、改卡 / 删卡归属校验与历史互助保留、帮点 Star、多人帮点、重复帮点与并发重复约束、按作者分组列表（不泄漏 userId、`isOwner` / `starred` 状态）、按作者分组搜索与排序、仓库元数据与 Fork、我的互助总览与互助记录、项目详情（帮点伙伴与同作者其他项目且不泄漏 userId）、CORS 白名单、分享预览页 `/s/:id` 的 OG 元信息与 404 处理、`robots.txt`、`sitemap.xml`、项目公开页 `/p/:owner/:repo` 的标题 / OG / JSON-LD / 同作者项目 / 404、动态 SVG 徽章、头像代理域名/协议白名单、写接口限流 429，以及按次数 1:1 对等的回 Star 提醒（含对方暂无可回仓库、新发布仓库后立刻可回等边界）。**真实 GitHub / Gitee 一键 Star 需要配置你自己的 OAuth App 并用真实账号登录测试**；冒烟测试里对「外部 Star 失败」路径做了验证（返回 502 且不写 `user_star`）。
+`backend/scripts/smoke-test.mjs` 覆盖以下检查：数据库已移除货币字段、Cookie 签名与伪造防护、账号类型越权、免费发布、改卡 / 删卡归属校验与历史互助保留、帮点 Star、多人帮点、重复帮点与并发重复约束、按作者分组列表（不泄漏 userId、`isOwner` / `starred` 状态）、按作者分组搜索与排序、仓库元数据与 Fork、我的互助总览与互助记录、项目详情（帮点伙伴与同作者其他项目且不泄漏 userId）、CORS 白名单、分享预览页 `/s/:id` 的 OG 元信息与 404 处理、`robots.txt`、`sitemap.xml`、项目公开页 `/p/:owner/:repo` 的标题 / OG / JSON-LD / 同作者项目 / 404、公开作者主页与 Atom 订阅源、关注作者（幂等/自关注/跨平台/列表过滤/不泄漏 ID）、关注动态通知、最近互助动态、健康信息只读聚合、动态 SVG 徽章、头像代理域名/协议白名单、写接口限流 429，以及按次数 1:1 对等的回 Star 提醒（含对方暂无可回仓库、新发布仓库后立刻可回等边界）。**真实 GitHub / Gitee 一键 Star 需要配置你自己的 OAuth App 并用真实账号登录测试**；冒烟测试里对「外部 Star 失败」路径做了验证（返回 502 且不写 `user_star`）。
 
 ## 接口一览
 
@@ -499,10 +520,15 @@ npm run preview        # 本地预览构建产物（带 /api 代理）
 | GET | `/oauth/github/callback` | OAuth 回调，写签名会话并跳回前端 |
 | POST | `/oauth/:type/logout` | 退出登录，清空会话 Cookie（状态变更接口，旧的 GET 入口已移除） |
 | GET | `/api/card/grouped?type=GitHub&page=1&sort=active` | 发现页按作者分组的仓库列表（4 位作者/页，同一作者的全部仓库放在同一组不跨页），含作者 `name/avatar`、`isOwner` 与卡片 `starred`；`sort` 支持 `active`（最近活跃）、`newest`（最新发布）、`stars`（帮点最多）、`forks`（Fork 最多） |
-| GET | `/api/card/@me?type=GitHub&start=0` | 我的卡片、互助总览 `summary` 与收藏数 `bookmarkCount` |
+| GET | `/api/card/@me?type=GitHub&start=0` | 我的卡片、互助总览 `summary`、收藏数 `bookmarkCount`、关注数 `followingCount` 与关注者数 `followerCount` |
 | GET | `/api/card/bookmarks?type=GitHub&page=1` | 我的收藏（稍后再看）：按收藏时间倒序分页（10 条/页），只返回仍存在的仓库，含作者与 `bookmarked: true` |
-| GET | `/api/card/notifications?type=GitHub&filter=all&page=1` | 通知中心：收到的 Star / Fork 事件（20 条/页），`filter` 支持 `all/unread/star/fork`；返回 `counts`（all/star/fork/unread）、`unreadCount` 与每条通知的 `read` 状态 |
-| POST | `/api/card/notifications/read` | 通知已读：`{ type, eventKey: "star:123" }` 标单条（校验归属），或 `{ type, all: true }` 全部已读；120 次/分钟限流 |
+| GET | `/api/card/notifications?type=GitHub&filter=all&page=1` | 通知中心：收到的 Star / Fork 事件与关注作者新项目通知（20 条/页），`filter` 支持 `all/unread/star/fork/project`；返回 `counts`（all/star/fork/project/unread）、`unreadCount` 与每条通知的 `read` 状态；关注动态由 `user_follow` 实时派生，不复制业务数据 |
+| POST | `/api/card/notifications/read` | 通知已读：`{ type, eventKey: "star:123" }` 或 `"project:123"` 标单条（校验接收人归属），或 `{ type, all: true }` 全部已读；120 次/分钟限流 |
+| GET | `/api/card/follow-state?type=GitHub&name=bob` | 公开作者关注状态：返回 `following`（未登录为 false）、`followerCount`、`followingCount`，不返回用户 ID |
+| POST | `/api/card/follow` | 关注作者：`{ type, name }`，幂等、不能关注自己、只能关注同平台有公开项目的作者；60 次/分钟限流 |
+| DELETE | `/api/card/follow?type=GitHub&name=bob` | 取消关注作者：幂等，返回最新关注数；60 次/分钟限流 |
+| GET | `/api/card/following?type=GitHub&page=1` | 我关注的作者：10 位/页，只返回仍有公开项目的作者及公开项目数/关注者数/关注时间，不泄漏用户 ID |
+| GET | `/api/card/activity/recent?type=GitHub&limit=12` | 广场最近互助动态：公开最近真实 Star / Fork 事件流（最多 50 条，仅公开昵称、仓库、动作、时间，不含用户 ID），缓存 30 秒 |
 | POST | `/api/card/bookmark` | 收藏仓库（`type`、`cardId`），幂等写入，返回 `bookmarked` 与最新 `count`；需要登录 |
 | DELETE | `/api/card/bookmark?type=GitHub&cardId=1` | 取消收藏自己的记录，返回 `bookmarked: false` 与最新 `count`；需要登录 |
 | GET | `/api/card/return-favorites?type=GitHub` | 回 Star 提醒：谁帮过我、帮点次数、我已回次数、对方可回 Star 的仓库；只统计当前仍存在的仓库，已删除仓库上的历史 Star 不再计入；`pending` 为还差回 Star 且有仓库可回的人数；`unseen` / `unseenData` 为未读新帮点；`quota` 为今日 Star 配额 |
@@ -510,7 +536,7 @@ npm run preview        # 本地预览构建产物（带 /api 代理）
 | GET | `/api/card/activity?type=GitHub` | 我的互助记录：我帮点过的 Star 与我 Fork 过的仓库（最近 50 条） |
 | GET | `/api/card/received?type=GitHub` | 我收到的帮助：谁帮点 / Fork 了我的哪个仓库与时间（最近各 50 条，不泄漏 userId） |
 | GET | `/api/card/account?type=GitHub` | 当前登录者昵称与 `isAdmin` 治理标记（不返回任何用户 ID） |
-| GET | `/api/card/detail?type=GitHub&cardId=1` | 项目详情：完整项目信息、近 14 天帮点 / Fork 趋势 `trend`、最近帮点 / Fork 伙伴（各最多 8 位）、同作者其他项目（最多展示最近 12 个，`ownerCardCount` 为真实总数）与当前登录者操作状态 |
+| GET | `/api/card/detail?type=GitHub&cardId=1` | 项目详情：完整项目信息、近 14 天帮点 / Fork 趋势 `trend`、最近帮点 / Fork 伙伴（各最多 8 位）、同作者其他项目（最多展示最近 12 个，`ownerCardCount` 为真实总数）、作者关注状态 `authorFollow` 与当前登录者操作状态 |
 | POST | `/api/card/report` | 举报项目：`{ type, cardId, reason, details? }`，原因支持 `spam/fake_repo/wrong_owner/abuse/other`；需登录、不能举报自己的项目、同一项目同时只保留一条待处理举报；10 次 / 10 分钟限流 |
 | GET | `/api/card/admin/reports?type=GitHub&status=open&page=1` | 管理员举报队列（20 条/页），`status` 支持 `open/resolved/dismissed/all`；仅管理员可见，不返回用户 ID |
 | POST | `/api/card/admin/reports/:id/resolve` | 管理员处理举报：`{ type, action: "dismiss" \| "remove_card", note? }`；下架项目时同项目其他待处理举报一并结案；仅管理员可见 |

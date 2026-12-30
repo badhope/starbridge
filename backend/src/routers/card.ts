@@ -11,6 +11,7 @@ export const getCardMiddleware = () => {
   router.get('/detail', controller.getCardDetail)
   router.get('/@me', controller.getSelfCards)
   router.get('/account', controller.getAccount)
+  router.get('/activity/recent', controller.getRecentActivity)
   router.get('/activity', controller.getActivity)
   router.get('/received', controller.getReceivedActivity)
   router.get('/bookmarks', controller.getBookmarks)
@@ -28,6 +29,15 @@ export const getCardMiddleware = () => {
   })
   router.post('/bookmark', bookmarkLimit, controller.bookmarkCard)
   router.delete('/bookmark', bookmarkLimit, controller.unbookmarkCard)
+  router.get('/follow-state', controller.getFollowState)
+  router.get('/following', controller.getFollowingAuthors)
+  const followLimit = rateLimit({
+    name: 'card-follow',
+    windowMs: 60_000,
+    max: 60,
+  })
+  router.post('/follow', followLimit, controller.followAuthor)
+  router.delete('/follow', followLimit, controller.unfollowAuthor)
   router.get('/return-favorites', controller.getReturnFavorites)
   const reportLimit = rateLimit({
     name: 'card-report',

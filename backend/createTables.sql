@@ -27,7 +27,10 @@ CREATE TABLE IF NOT EXISTS cards (
 );
 
 CREATE INDEX IF NOT EXISTS idx_cards_type_updated_at ON cards (type, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_cards_type_created_at ON cards (type, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_cards_user ON cards (type, user_id);
+CREATE INDEX IF NOT EXISTS idx_cards_type_user_updated_at
+  ON cards (type, user_id, updated_at DESC);
 -- 同一用户不能重复发布同一仓库（GitHub / Gitee 仓库名大小写不敏感），并发下由唯一索引兜底。
 CREATE UNIQUE INDEX IF NOT EXISTS uniq_cards_type_user_title_lower
   ON cards (type, user_id, lower(title));
@@ -45,6 +48,7 @@ CREATE TABLE IF NOT EXISTS user_star (
 
 CREATE INDEX IF NOT EXISTS idx_user_star_user ON user_star (type, user_id);
 CREATE INDEX IF NOT EXISTS idx_user_star_card ON user_star (card_id);
+CREATE INDEX IF NOT EXISTS idx_user_star_author_created ON user_star (type, author_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS user_fork (
   id BIGSERIAL PRIMARY KEY,
@@ -59,6 +63,7 @@ CREATE TABLE IF NOT EXISTS user_fork (
 
 CREATE INDEX IF NOT EXISTS idx_user_fork_user ON user_fork (type, user_id);
 CREATE INDEX IF NOT EXISTS idx_user_fork_card ON user_fork (card_id);
+CREATE INDEX IF NOT EXISTS idx_user_fork_author_created ON user_fork (type, author_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS user_bookmark (
   type TEXT NOT NULL CHECK (type IN ('GitHub', 'Gitee')),
@@ -99,3 +104,18 @@ CREATE UNIQUE INDEX IF NOT EXISTS uniq_card_report_open
   WHERE status = 'open';
 CREATE INDEX IF NOT EXISTS idx_card_report_status ON card_report (status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_card_report_card ON card_report (type, card_id);
+
+
+CREATE TABLE IF NOT EXISTS user_follow (
+  type TEXT NOT NULL CHECK (type IN ('GitHub', 'Gitee')),
+  follower_id BIGINT NOT NULL,
+  followee_id BIGINT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (type, follower_id, followee_id),
+  CHECK (follower_id <> followee_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_follow_followee
+  ON user_follow (type, followee_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_user_follow_follower_created
+  ON user_follow (type, follower_id, created_at DESC);

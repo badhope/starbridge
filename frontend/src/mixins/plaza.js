@@ -55,6 +55,7 @@ export default {
     bus.on('openProjectDetail', this.handleOpenProjectDetail)
     bus.on('openHelp', this.openHelp)
     bus.on('openAdminReports', this.openAdminReports)
+    bus.on('openFollowingAuthors', this.openFollowingAuthors)
   },
   beforeUnmount() {
     this.cardRequestSeq += 1
@@ -66,6 +67,7 @@ export default {
     bus.off('openProjectDetail', this.handleOpenProjectDetail)
     bus.off('openHelp', this.openHelp)
     bus.off('openAdminReports', this.openAdminReports)
+    bus.off('openFollowingAuthors', this.openFollowingAuthors)
   },
   methods: {
     handleShareTarget() {
@@ -96,6 +98,9 @@ export default {
     },
     openAdminReports() {
       this.$refs.adminReports?.open()
+    },
+    openFollowingAuthors() {
+      this.$refs.followingAuthors?.open()
     },
     openDetail(item) {
       if (!item || item.id == null) return

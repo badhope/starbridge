@@ -160,7 +160,7 @@ export interface ReceivedActivity {
   forks: ReceivedActivityItem[]
 }
 
-export type NotificationEventType = 'star' | 'fork'
+export type NotificationEventType = 'star' | 'fork' | 'project'
 export type NotificationFilter = 'all' | 'unread' | NotificationEventType
 
 export interface NotificationItem {
@@ -182,6 +182,7 @@ export interface NotificationFeed {
     all: number
     star: number
     fork: number
+    project: number
     unread: number
   }
   page: number
@@ -244,4 +245,42 @@ export interface CardReportFeed {
   pageSize: number
   pageCount: number
   data: CardReportItem[]
+}
+
+
+export interface AuthorFollowStats {
+  followerCount: number
+  followingCount: number
+  following: boolean
+}
+
+export interface FollowingAuthorItem {
+  name: string
+  avatar: string
+  cardCount: number
+  followerCount: number
+  followedAt: Date
+}
+
+export interface FollowingAuthorsPage {
+  count: number
+  page: number
+  pageSize: number
+  pageCount: number
+  data: FollowingAuthorItem[]
+}
+
+export interface RecentActivityItem {
+  eventType: 'star' | 'fork'
+  cardId: bigint
+  type: AuthType
+  title: string
+  context: string
+  actor: CardOwner
+  createdAt: Date
+}
+
+export interface RecentActivityFeed {
+  count: number
+  data: RecentActivityItem[]
 }

@@ -3,23 +3,29 @@ import serviceConfig from '../config'
 import { badRequest, conflict, forbidden, notFound } from '../errors'
 import type {
   ActivityItem,
+  AuthorFollowStats,
   AuthType,
   Card,
   CardHelper,
   CardHelpers,
   CardOwner,
   GroupedCardsPage,
+  FollowingAuthorItem,
+  FollowingAuthorsPage,
   CardReportFeed,
   CardReportItem,
   CardReportReason,
   CardReportStatus,
   CardTrend,
+  NotificationEventType,
   NotificationFeed,
   NotificationFilter,
   NotificationItem,
   RepoMeta,
   ReceivedActivity,
   ReceivedActivityItem,
+  RecentActivityFeed,
+  RecentActivityItem,
   ReturnFavoriteItem,
   ReturnFavoritesPage,
   StarQuota,
@@ -100,7 +106,7 @@ interface ReceivedActivityRow {
 
 interface NotificationRow {
   event_key: string
-  event_type: 'star' | 'fork'
+  event_type: NotificationEventType
   type: AuthType
   card_id: string
   title: string
@@ -109,6 +115,25 @@ interface NotificationRow {
   actor_avatar: string | null
   created_at: Date
   read: boolean
+}
+
+interface FollowingAuthorRow {
+  name: string
+  avatar: string
+  card_count: number | string
+  follower_count: number | string
+  followed_at: Date
+}
+
+interface RecentActivityRow {
+  event_type: 'star' | 'fork'
+  card_id: string
+  type: AuthType
+  title: string
+  context: string | null
+  actor_name: string | null
+  actor_avatar: string | null
+  created_at: Date
 }
 
 interface ReturnFavoriteRow {
@@ -291,6 +316,25 @@ const NOTIFICATION_EVENTS_SELECT = `
   JOIN cards c ON c.type = uf.type AND c.id = uf.card_id
   LEFT JOIN users actor ON actor.type = uf.type AND actor.id = uf.user_id
   WHERE uf.type = $1 AND c.user_id = $2 AND uf.user_id <> c.user_id
+  UNION ALL
+  SELECT 'project:' || c.id AS event_key,
+         'project' AS event_type,
+         c.id AS card_id,
+         c.type,
+         c.title,
+         c.context,
+         c.created_at,
+         c.user_id AS actor_id,
+         COALESCE(actor.name, '匿名作者') AS actor_name,
+         COALESCE(actor.avatar, '') AS actor_avatar,
+         $2::bigint AS owner_id
+  FROM user_follow f
+  JOIN cards c ON c.type = f.type AND c.user_id = f.followee_id
+  LEFT JOIN users actor ON actor.type = c.type AND actor.id = c.user_id
+  WHERE f.type = $1
+    AND f.follower_id = $2::bigint
+    AND c.user_id <> $2::bigint
+    AND c.created_at > f.created_at
 `
 
 const NOTIFICATION_PAGE_SIZE = 20
@@ -427,6 +471,26 @@ export class RepositoryPostgres {
         ON card_report (status, created_at DESC);
       CREATE INDEX IF NOT EXISTS idx_card_report_card
         ON card_report (type, card_id);
+      CREATE INDEX IF NOT EXISTS idx_user_star_author_created
+        ON user_star (type, author_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_user_fork_author_created
+        ON user_fork (type, author_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_cards_type_created_at
+        ON cards (type, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_cards_type_user_updated_at
+        ON cards (type, user_id, updated_at DESC);
+      CREATE TABLE IF NOT EXISTS user_follow (
+        type TEXT NOT NULL CHECK (type IN ('GitHub', 'Gitee')),
+        follower_id BIGINT NOT NULL,
+        followee_id BIGINT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        PRIMARY KEY (type, follower_id, followee_id),
+        CHECK (follower_id <> followee_id)
+      );
+      CREATE INDEX IF NOT EXISTS idx_user_follow_followee
+        ON user_follow (type, followee_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_user_follow_follower_created
+        ON user_follow (type, follower_id, created_at DESC);
     `)
   }
 
@@ -1161,6 +1225,7 @@ export class RepositoryPostgres {
     const filter: NotificationFilter =
       options.filter === 'star' ||
       options.filter === 'fork' ||
+      options.filter === 'project' ||
       options.filter === 'unread'
         ? options.filter
         : 'all'
@@ -1186,6 +1251,7 @@ export class RepositoryPostgres {
          SELECT COUNT(*)::int AS all_count,
            COUNT(*) FILTER (WHERE event_type = 'star')::int AS star_count,
            COUNT(*) FILTER (WHERE event_type = 'fork')::int AS fork_count,
+           COUNT(*) FILTER (WHERE event_type = 'project')::int AS project_count,
            COUNT(*) FILTER (WHERE NOT read)::int AS unread_count
          FROM marked`,
         params,
@@ -1208,6 +1274,7 @@ export class RepositoryPostgres {
       all: Number(row?.all_count ?? 0),
       star: Number(row?.star_count ?? 0),
       fork: Number(row?.fork_count ?? 0),
+      project: Number(row?.project_count ?? 0),
       unread: Number(row?.unread_count ?? 0),
     }
     const count =
@@ -1215,9 +1282,11 @@ export class RepositoryPostgres {
         ? counts.star
         : filter === 'fork'
           ? counts.fork
-          : filter === 'unread'
-            ? counts.unread
-            : counts.all
+          : filter === 'project'
+            ? counts.project
+            : filter === 'unread'
+              ? counts.unread
+              : counts.all
     return {
       count,
       unreadCount: counts.unread,
@@ -1264,6 +1333,30 @@ export class RepositoryPostgres {
   }
 
   /**
+   * 按公开昵称（大小写不敏感）找到当前有现存公开项目的作者；只在内部使用，不直接对外返回 id。
+   */
+  async resolvePublicAuthor(
+    type: AuthType,
+    name: string,
+  ): Promise<{ id: string; name: string; avatar: string } | undefined> {
+    const authorResult = await this.pool.query(
+      `SELECT u.id, u.name, u.avatar
+       FROM users u
+       WHERE u.type = $1
+         AND lower(u.name) = lower($2)
+         AND EXISTS (
+           SELECT 1 FROM cards c WHERE c.type = u.type AND c.user_id = u.id
+         )
+       ORDER BY CASE WHEN u.name = $2 THEN 0 ELSE 1 END, u.id ASC
+       LIMIT 1`,
+      [type, name],
+    )
+    return authorResult.rows[0] as
+      | { id: string; name: string; avatar: string }
+      | undefined
+  }
+
+  /**
    * 公开作者主页：按公开昵称大小写不敏感找到有现存卡片的作者，返回作者公开资料、
    * 最近 100 个公开项目与全量聚合统计（不返回 userId）。
    */
@@ -1278,22 +1371,10 @@ export class RepositoryPostgres {
     forkTotal: number
     platformStarTotal: number
     platformForkTotal: number
+    followerCount: number
+    followingCount: number
   } | undefined> {
-    const authorResult = await this.pool.query(
-      `SELECT u.id, u.name, u.avatar
-       FROM users u
-       WHERE u.type = $1
-         AND lower(u.name) = lower($2)
-         AND EXISTS (
-           SELECT 1 FROM cards c WHERE c.type = u.type AND c.user_id = u.id
-         )
-       ORDER BY CASE WHEN u.name = $2 THEN 0 ELSE 1 END, u.id ASC
-       LIMIT 1`,
-      [type, name],
-    )
-    const author = authorResult.rows[0] as
-      | { id: string; name: string; avatar: string }
-      | undefined
+    const author = await this.resolvePublicAuthor(type, name)
     if (!author) return undefined
     const [cardsResult, statsResult] = await Promise.all([
       this.pool.query(
@@ -1333,7 +1414,11 @@ export class RepositoryPostgres {
                 THEN (c.repo_meta->>'forks')::bigint ELSE 0 END
             ), 0)::bigint
             FROM cards c
-            WHERE c.type = $1 AND c.user_id = $2) AS platform_fork_total`,
+            WHERE c.type = $1 AND c.user_id = $2) AS platform_fork_total,
+           (SELECT COUNT(*)::int FROM user_follow
+            WHERE type = $1 AND followee_id = $2::bigint) AS follower_count,
+           (SELECT COUNT(*)::int FROM user_follow
+            WHERE type = $1 AND follower_id = $2::bigint) AS following_count`,
         [type, author.id],
       ),
     ])
@@ -1350,6 +1435,8 @@ export class RepositoryPostgres {
       forkTotal: Number(stats?.fork_total ?? 0),
       platformStarTotal: Number(stats?.platform_star_total ?? 0),
       platformForkTotal: Number(stats?.platform_fork_total ?? 0),
+      followerCount: Number(stats?.follower_count ?? 0),
+      followingCount: Number(stats?.following_count ?? 0),
     }
   }
 
@@ -1923,5 +2010,175 @@ export class RepositoryPostgres {
     )
     const seenAt = result.rows[0]?.return_reminder_seen_at as Date | string | undefined
     return seenAt ? new Date(seenAt) : new Date()
+  }
+
+  /** 作者公开关注统计 + 当前登录者是否已关注（不返回用户 ID）。 */
+  async getAuthorFollowState(
+    type: AuthType,
+    authorId: bigint,
+    viewerId?: bigint,
+  ): Promise<AuthorFollowStats> {
+    const result = await this.pool.query(
+      `SELECT
+         (SELECT COUNT(*)::int FROM user_follow
+          WHERE type = $1 AND followee_id = $2::bigint) AS follower_count,
+         (SELECT COUNT(*)::int FROM user_follow
+          WHERE type = $1 AND follower_id = $2::bigint) AS following_count,
+         CASE WHEN $3::bigint IS NULL THEN FALSE ELSE EXISTS (
+           SELECT 1 FROM user_follow
+           WHERE type = $1 AND follower_id = $3::bigint AND followee_id = $2::bigint
+         ) END AS following`,
+      [type, authorId.toString(), viewerId ? viewerId.toString() : null],
+    )
+    const row = result.rows[0] as Record<string, number | boolean | string | null>
+    return {
+      followerCount: Number(row?.follower_count ?? 0),
+      followingCount: Number(row?.following_count ?? 0),
+      following: Boolean(row?.following),
+    }
+  }
+
+  /** 幂等关注作者；关注关系只按平台内账号 ID 保存，不改变 1:1 Star 语义。 */
+  async followAuthor(
+    type: AuthType,
+    followerId: bigint,
+    followeeId: bigint,
+  ): Promise<AuthorFollowStats> {
+    await this.pool.query(
+      `INSERT INTO user_follow (type, follower_id, followee_id)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (type, follower_id, followee_id) DO NOTHING`,
+      [type, followerId.toString(), followeeId.toString()],
+    )
+    return this.getAuthorFollowState(type, followeeId, followerId)
+  }
+
+  /** 幂等取消关注作者。 */
+  async unfollowAuthor(
+    type: AuthType,
+    followerId: bigint,
+    followeeId: bigint,
+  ): Promise<AuthorFollowStats> {
+    await this.pool.query(
+      `DELETE FROM user_follow
+       WHERE type = $1 AND follower_id = $2 AND followee_id = $3`,
+      [type, followerId.toString(), followeeId.toString()],
+    )
+    return this.getAuthorFollowState(type, followeeId, followerId)
+  }
+
+  /**
+   * 我关注的作者：只返回当前仍有公开项目的作者，按关注时间倒序分页；
+   * 不返回任何用户 ID，附带作者公开项目数与关注者数量。
+   */
+  async getFollowingAuthors(
+    type: AuthType,
+    followerId: bigint,
+    page = 1,
+  ): Promise<FollowingAuthorsPage> {
+    const pageSize = 10
+    const safePage = Math.max(1, Math.floor(page) || 1)
+    const offset = (safePage - 1) * pageSize
+    const params = [type, followerId.toString()]
+    const [listResult, countResult] = await Promise.all([
+      this.pool.query(
+        `SELECT u.name,
+           u.avatar,
+           (SELECT COUNT(*)::int FROM cards c
+            WHERE c.type = u.type AND c.user_id = u.id) AS card_count,
+           (SELECT COUNT(*)::int FROM user_follow fc
+            WHERE fc.type = u.type AND fc.followee_id = u.id) AS follower_count,
+           f.created_at AS followed_at
+         FROM user_follow f
+         JOIN users u ON u.type = f.type AND u.id = f.followee_id
+         WHERE f.type = $1
+           AND f.follower_id = $2::bigint
+           AND EXISTS (
+             SELECT 1 FROM cards c WHERE c.type = u.type AND c.user_id = u.id
+           )
+         ORDER BY f.created_at DESC, u.name ASC
+         LIMIT $3 OFFSET $4`,
+        [...params, pageSize, offset],
+      ),
+      this.pool.query(
+        `SELECT COUNT(*)::int AS count
+         FROM user_follow f
+         JOIN users u ON u.type = f.type AND u.id = f.followee_id
+         WHERE f.type = $1
+           AND f.follower_id = $2::bigint
+           AND EXISTS (
+             SELECT 1 FROM cards c WHERE c.type = u.type AND c.user_id = u.id
+           )`,
+        params,
+      ),
+    ])
+    const count = Number(countResult.rows[0]?.count ?? 0)
+    const data: FollowingAuthorItem[] = (listResult.rows as FollowingAuthorRow[]).map((row) => ({
+      name: String(row.name || '').trim() || '匿名作者',
+      avatar: String(row.avatar || '').trim(),
+      cardCount: Number(row.card_count ?? 0),
+      followerCount: Number(row.follower_count ?? 0),
+      followedAt: row.followed_at,
+    }))
+    return {
+      count,
+      page: safePage,
+      pageSize,
+      pageCount: Math.ceil(count / pageSize),
+      data,
+    }
+  }
+
+  /**
+   * 广场最近互助动态：公开最近真实 Star / Fork 事件（按时间倒序，只含公开昵称与项目信息）。
+   */
+  async getRecentActivity(type: AuthType, limit = 20): Promise<RecentActivityFeed> {
+    const safeLimit = Math.min(50, Math.max(1, Math.floor(limit) || 20))
+    const result = await this.pool.query(
+      `SELECT *
+       FROM (
+         SELECT 'star'::text AS event_type,
+                us.card_id,
+                us.type,
+                c.title,
+                c.context,
+                us.created_at,
+                COALESCE(actor.name, '匿名伙伴') AS actor_name,
+                COALESCE(actor.avatar, '') AS actor_avatar
+         FROM user_star us
+         JOIN cards c ON c.type = us.type AND c.id = us.card_id
+         LEFT JOIN users actor ON actor.type = us.type AND actor.id = us.user_id
+         WHERE us.type = $1 AND c.user_id <> us.user_id
+         UNION ALL
+         SELECT 'fork'::text AS event_type,
+                uf.card_id,
+                uf.type,
+                c.title,
+                c.context,
+                uf.created_at,
+                COALESCE(actor.name, '匿名伙伴') AS actor_name,
+                COALESCE(actor.avatar, '') AS actor_avatar
+         FROM user_fork uf
+         JOIN cards c ON c.type = uf.type AND c.id = uf.card_id
+         LEFT JOIN users actor ON actor.type = uf.type AND actor.id = uf.user_id
+         WHERE uf.type = $1 AND c.user_id <> uf.user_id
+       ) events
+       ORDER BY created_at DESC, card_id DESC, event_type DESC
+       LIMIT $2`,
+      [type, safeLimit],
+    )
+    const data: RecentActivityItem[] = (result.rows as RecentActivityRow[]).map((row) => ({
+      eventType: row.event_type,
+      cardId: BigInt(row.card_id),
+      type: row.type,
+      title: row.title,
+      context: row.context ?? '',
+      actor: {
+        name: (row.actor_name || '').trim() || '匿名伙伴',
+        avatar: (row.actor_avatar || '').trim(),
+      },
+      createdAt: row.created_at,
+    }))
+    return { count: data.length, data }
   }
 }

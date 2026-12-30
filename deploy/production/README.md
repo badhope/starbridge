@@ -7,9 +7,9 @@
 国内访问采用「香港 443 入口 → SSH 反向隧道 → 北京源站」结构。`badhope.top` 未备案，大陆服务器直接暴露 443 存在按 SNI 拦截的风险，因此由香港节点承接标准 443，源站和数据仍留在北京。
 
 - **域名**：`starbridge.badhope.top` 的 A 记录指向香港入口 `83.229.127.54`（TTL 600）。`_acme-challenge.starbridge` 的 acme-dns CNAME 保留给北京源站的 DNS-01 续期。
-- **香港入口**：Nginx 监听 `80` / `443`。`80` 将 HTTP 跳转到 HTTPS，并保留 `/.well-known/acme-challenge/`（webroot `/var/www/certbot`）给 HTTP-01 续期；`443` 终结 TLS 后，普通请求反代到 `https://127.0.0.1:18444`（`proxy_ssl_name starbridge.badhope.top`），`/s/` 分享预览、`/p/` 公开项目页、`/badge/` 徽章、`/card/` 数据卡、`/robots.txt` 与 `/sitemap.xml` 经 `127.0.0.1:18445` 直连北京后端 `3051`，`/index.html` 在入口覆盖 `Cache-Control: no-cache, must-revalidate`。
+- **香港入口**：Nginx 监听 `80` / `443`。`80` 将 HTTP 跳转到 HTTPS，并保留 `/.well-known/acme-challenge/`（webroot `/var/www/certbot`）给 HTTP-01 续期；`443` 终结 TLS 后，普通请求反代到 `https://127.0.0.1:18444`（`proxy_ssl_name starbridge.badhope.top`），`/s/` 分享预览、`/p/` 公开项目页、`/u/` 作者主页、`/feed.xml`、`/badge/` 徽章、`/card/` 数据卡、`/robots.txt` 与 `/sitemap.xml` 经 `127.0.0.1:18445` 直连北京后端 `3051`，`/index.html` 在入口覆盖 `Cache-Control: no-cache, must-revalidate`。
 - **反向隧道**：北京源站 `ubuntu` 用户的 `starbridge-hk-tunnel.service`（`systemd --user`）使用 `/home/ubuntu/.ssh/id_ed25519_starbridge_hk` 连接香港 `root@83.229.127.54:53631`，同时建立 `-R 127.0.0.1:18444:127.0.0.1:443`（香港回环 `18444` → 北京 Nginx `443`）与 `-R 127.0.0.1:18445:127.0.0.1:3051`（香港回环 `18445` → 北京后端 `3051`）；`Restart=always` 断线自动重连。
-- **北京源站**：`152.136.227.85`（Ubuntu 24.04，2GB）。Nginx 仍监听 `80` / `443`，`443` 提供静态前端，并把 `/api`、`/oauth`、`/s/`、`/p/`、`/badge/`、`/card/`、`robots.txt`、`sitemap.xml` 反代到 `127.0.0.1:3051`，`index.html` 使用 `Cache-Control: no-cache, must-revalidate`；它同时作为香港入口普通请求的回源和 DNS 缓存过渡期的直连后备。同机 `8080` 端口的 `vehicle-management` 站点保持不变。
+- **北京源站**：`152.136.227.85`（Ubuntu 24.04，2GB）。Nginx 仍监听 `80` / `443`，`443` 提供静态前端，并把 `/api`、`/oauth`、`/s/`、`/p/`、`/u/`、`/feed.xml`、`/badge/`、`/card/`、`robots.txt`、`sitemap.xml` 反代到 `127.0.0.1:3051`，`index.html` 使用 `Cache-Control: no-cache, must-revalidate`；它同时作为香港入口普通请求的回源和 DNS 缓存过渡期的直连后备。同机 `8080` 端口的 `vehicle-management` 站点保持不变。
 - **后端**：`/home/ubuntu/starbridge-public/backend`，`starbridge-public-backend.service`（ubuntu `systemd --user`），监听 `3051`，连接本机 PostgreSQL `127.0.0.1:5432`。
 - **前端静态文件**：`/home/ubuntu/starbridge-public/frontend`。
 - **证书**：
@@ -36,6 +36,17 @@
 - `nginx-starbridge-hk.conf` → `/etc/nginx/sites-available/starbridge-hk`，软链到 `/etc/nginx/sites-enabled/starbridge-hk`
 - `github-connect-proxy.py` → `/usr/local/lib/starbridge/github-connect-proxy.py`
 - `starbridge-github-proxy.service` → `/etc/systemd/system/starbridge-github-proxy.service`
+
+## 健康信息与发布校验
+
+生产 `.env.production` 可配置 `HEALTH_DETAILS=1`、`APP_VERSION=1.0.0`、`APP_COMMIT=<提交>`，`/api/health` 会返回只读聚合信息（版本、提交、运行时长、数据库探活耗时），不输出内部错误。发布后用仓库脚本核对版本并记录到部署日志：
+
+```bash
+RELEASE_LOG=/home/ubuntu/starbridge-public/deploy.log \
+  bash deploy/production/verify-release.sh https://starbridge.badhope.top 1.0.0
+# 或仅校验不落盘
+bash deploy/production/verify-release.sh https://starbridge.badhope.top 1.0.0
+```
 
 ## 检查
 

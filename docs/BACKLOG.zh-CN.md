@@ -29,20 +29,20 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | ST-B1 | P1 | Forem 作者页 / daily.dev 创作者主页 | **公开作者主页** `/u/:owner`：服务端渲染作者头像/昵称、公开项目列表（带平台与本站统计）、汇总帮点/Fork、SEO/OG/JSON-LD，项目详情与公开页可点击作者进入，sitemap 收录，Gitee `?type=Gitee` | `backend/src/controller/public.ts`、新模板 `author_page.eta` + `public.css`、`repository.getPublicAuthorProfile`、`utils/public.ts`、`frontend ProjectDetailDialog.vue`、`project_page.eta`、Nginx/Caddy/PWA 路由 | 200 HTML 含作者、项目链接、canonical、OG、JSON-LD；不存在/非法返回 404 品牌页；sitemap 含作者页；公开项目页与详情有作者主页链接；桌面/移动无溢出、截图通过；冒烟断言 | [x]
 | ST-B2 | P1 | Rubbish/Forem Atom 订阅 | **公开 Atom 订阅源** `/feed.xml`：最新 30 个公开项目（标题、链接、更新时间、推荐语摘要、作者、语言），XML 正确转义；自动发现 `<link rel="alternate" type="application/atom+xml">`，robots/sitemap 兼容，缓存 300 秒 | `backend/src/controller/public.ts`、`feed.eta`、`repository.getPublicFeedCards`、`partials/head_meta.eta`、`frontend/index.html`、Nginx/Caddy/PWA、README | 200 `application/atom+xml`、XML 可解析、条目链接指向 `/p/:owner/:repo`、不输出原始 HTML/脚本；缓存与安全头；冒烟断言；线上可访问 | [x]
-| ST-B3 | P1 | daily.dev 关注 / Forem follows | **关注作者**：`user_follow (type, follower_id, followee_id)` 幂等关注/取消、不能关注自己、关注数/粉丝数公开聚合不泄漏 ID；作者主页与项目详情显示关注按钮/数量；「我的仓库」或账户入口可看「我关注的作者」列表；关注作者不改变 1:1 Star 语义 | `backend/createTables.sql`、`ensureSchema()`、types/repository/controller/router、`frontend` 关注按钮与对话框、help/公告 | 冒烟覆盖幂等、自关注 403/400、跨平台 403、列表只 join 现存作者、分页、不泄漏 ID；桌面/移动截图验收 | [ ] |
-| ST-B4 | P2 | Forem/Discourse 通知类型 | **关注作者新项目通知**：扩展通知中心类型（关注作者发布新仓库），与现有 Star/Fork 通知共存，不复制业务数据；未读计数/筛选/已读兼容 | `user_notification_read`、通知查询、`NotificationCenter.vue` | 新项目事件只对关注者生成、不泄漏 ID、筛选/已读正常、冒烟与截图验收 | [ ] |
-| ST-B5 | P2 | daily.dev 信息流 / Forem 活动流 | **广场「最近互助」动态**：公开最近真实 Star/Fork 事件流（仅公开昵称、目标仓库、动作、时间，不泄漏 ID），可点击进详情；空态与缓存；桌面侧栏/移动折叠区 | repository 新查询、`GET /api/card/activity/recent`、前端组件 | 只含真实事件、join 现存卡片、限制条数/分页、隐私检查、截图验收 | [ ] |
-| ST-B6 | P2 | 全站质量审计 | **无障碍、性能与移动端复核**：键盘焦点/ARIA/对比度、320px 关键页、图片懒加载、接口 N+1 与慢查询索引检查、缓存头核对 | 前后端 + 公开页模板 | axe/人工检查、关键页无横向溢出/无 pageerror、慢查询有索引/上限；记录审计结果 | [ ] |
-| ST-B7 | P2 | Astra/Rubbish 运维 | **结构化运维健康信息**：`/api/health` 支持可配置的只读聚合信息（不泄内部错误），发布脚本版本校验/构建信息记录到部署日志 | `backend/src/app.ts`、deploy 文档 | 不改变现有健康响应兼容性，错误不泄漏，文档同步 | [ ] |
+| ST-B3 | P1 | daily.dev 关注 / Forem follows | **关注作者**：`user_follow (type, follower_id, followee_id)` 幂等关注/取消、不能关注自己、关注数/粉丝数公开聚合不泄漏 ID；作者主页与项目详情显示关注按钮/数量；「我的仓库」或账户入口可看「我关注的作者」列表；关注作者不改变 1:1 Star 语义 | `backend/createTables.sql`、`ensureSchema()`、types/repository/controller/router、`frontend` 关注按钮与对话框、help/公告 | 冒烟覆盖幂等、自关注 403/400、跨平台 403、列表只 join 现存作者、分页、不泄漏 ID；桌面/移动截图验收 | [x]
+| ST-B4 | P2 | Forem/Discourse 通知类型 | **关注作者新项目通知**：扩展通知中心类型（关注作者发布新仓库），与现有 Star/Fork 通知共存，不复制业务数据；未读计数/筛选/已读兼容 | `user_notification_read`、通知查询、`NotificationCenter.vue` | 新项目事件只对关注者生成、不泄漏 ID、筛选/已读正常、冒烟与截图验收 | [x]
+| ST-B5 | P2 | daily.dev 信息流 / Forem 活动流 | **广场「最近互助」动态**：公开最近真实 Star/Fork 事件流（仅公开昵称、目标仓库、动作、时间，不泄漏 ID），可点击进详情；空态与缓存；桌面侧栏/移动折叠区 | repository 新查询、`GET /api/card/activity/recent`、前端组件 | 只含真实事件、join 现存卡片、限制条数/分页、隐私检查、截图验收 | [x]
+| ST-B6 | P2 | 全站质量审计 | **无障碍、性能与移动端复核**：键盘焦点/ARIA/对比度、320px 关键页、图片懒加载、接口 N+1 与慢查询索引检查、缓存头核对 | 前后端 + 公开页模板 | axe/人工检查、关键页无横向溢出/无 pageerror、慢查询有索引/上限；记录审计结果 | [x]
+| ST-B7 | P2 | Astra/Rubbish 运维 | **结构化运维健康信息**：`/api/health` 支持可配置的只读聚合信息（不泄内部错误），发布脚本版本校验/构建信息记录到部署日志 | `backend/src/app.ts`、deploy 文档 | 不改变现有健康响应兼容性，错误不泄漏，文档同步 | [x]
 
 ## 3. 执行队列（按批推进）
 
 | 批次 | 对应条目 | 完成定义（DoD） | 状态 |
 | --- | --- | --- | --- |
 | Batch 1（公开页与订阅） | ST-B1 + ST-B2 | 后端/前端测试与 CI 通过；本地模板/线上真实截图验收；公告/帮助/README/对标文档同步；三端同步并部署 | 已完成（`9353a57` / CI `52661845803`） |
-| Batch 2（关注作者） | ST-B3 | 表/接口/按钮/列表/冒烟与截图完整；不泄漏 ID；跨平台与限流校验 | 待开始 |
-| Batch 3（通知与动态） | ST-B4 + ST-B5 | 通知类型扩展与最近互助流上线、隐私与空态检查 | 待开始 |
-| Batch 4（质量与运维） | ST-B6 + ST-B7 | 全站审计记录、性能/无障碍修复与健康信息收口 | 待开始 |
+| Batch 2（关注作者） | ST-B3 | 表/接口/按钮/列表/冒烟与截图完整；不泄漏 ID；跨平台与限流校验 | 已完成（本次提交，待 CI） |
+| Batch 3（通知与动态） | ST-B4 + ST-B5 | 通知类型扩展与最近互助流上线、隐私与空态检查 | 已完成（本次提交，待 CI） |
+| Batch 4（质量与运维） | ST-B6 + ST-B7 | 全站审计记录、性能/无障碍修复与健康信息收口 | 已完成（本次提交，待 CI） |
 
 ## 4. 明确不做的不采纳边界
 

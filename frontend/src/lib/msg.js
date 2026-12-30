@@ -106,3 +106,15 @@ export function reportSubmittedMessage() {
 export function adminReportDoneMessage(text = '已处理完成。') {
   show(text)
 }
+
+/**
+ * 关注 / 取消关注作者
+ */
+export function followMessage(following) {
+  show(
+    following
+      ? '已关注作者。之后作者在星桥发布新项目，会在通知中心提醒你。'
+      : '已取消关注。',
+    following ? 'success' : 'info',
+  )
+}

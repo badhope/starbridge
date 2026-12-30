@@ -33,10 +33,16 @@
           <div><strong><%= it.platformStarTotal %></strong><span>项目平台 Star</span></div>
         </div>
         <p class="context"><%= it.intro %></p>
+        <p class="author-follow-meta">
+          <span id="author-follower-count"><%= it.followerCount %></span> 位关注者
+          · 关注了 <span id="author-following-count"><%= it.followingCount %></span> 位作者
+        </p>
         <div class="actions">
-          <a class="btn primary" href="/">去星桥看看其他项目</a>
+          <button class="btn primary author-follow-btn" type="button" id="author-follow-btn" data-type="<%= it.followType %>" data-name="<%= it.followName %>" data-following="0" aria-pressed="false">关注作者</button>
+          <a class="btn" href="/">去星桥看看其他项目</a>
           <a class="btn" href="<%= it.feedUrl %>" target="_blank" rel="noopener">Atom 订阅更新 ↗</a>
         </div>
+        <p class="author-follow-status" id="author-follow-status" role="status" aria-live="polite"></p>
       </section>
       <section class="more author-projects">
         <h2><%= it.authorName %> 的公开项目</h2>
@@ -68,5 +74,59 @@
     </article>
   </main>
   <footer>星点成桥 · 开源项目互助社区 · <a href="<%= it.base %>/">starbridge.badhope.top</a></footer>
+  <script>
+    (function () {
+      var btn = document.getElementById('author-follow-btn');
+      if (!btn || !window.fetch) return;
+      var type = btn.getAttribute('data-type') || 'GitHub';
+      var name = btn.getAttribute('data-name') || '';
+      var followerEl = document.getElementById('author-follower-count');
+      var followingEl = document.getElementById('author-following-count');
+      var statusEl = document.getElementById('author-follow-status');
+      function setStatus(text) { if (statusEl) statusEl.textContent = text || ''; }
+      function render(data) {
+        var following = Boolean(data && data.following);
+        btn.setAttribute('data-following', following ? '1' : '0');
+        btn.setAttribute('aria-pressed', following ? 'true' : 'false');
+        btn.classList.toggle('is-following', following);
+        btn.textContent = following ? '已关注' : '关注作者';
+        if (followerEl && data && typeof data.followerCount === 'number') followerEl.textContent = String(data.followerCount);
+        if (followingEl && data && typeof data.followingCount === 'number') followingEl.textContent = String(data.followingCount);
+      }
+      function loginHref() {
+        var next = location.pathname + location.search;
+        return '/oauth/' + type.toLowerCase() + '/login?next=' + encodeURIComponent(next);
+      }
+      fetch('/api/card/follow-state?type=' + encodeURIComponent(type) + '&name=' + encodeURIComponent(name), { credentials: 'include' })
+        .then(function (res) { return res.ok ? res.json() : null; })
+        .then(function (data) { if (data) render(data); })
+        .catch(function () {});
+      btn.addEventListener('click', function () {
+        if (btn.disabled) return;
+        btn.disabled = true;
+        setStatus('');
+        var following = btn.getAttribute('data-following') === '1';
+        var options = following
+          ? { method: 'DELETE', credentials: 'include' }
+          : { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ type: type, name: name }).toString() };
+        var url = following ? '/api/card/follow?type=' + encodeURIComponent(type) + '&name=' + encodeURIComponent(name) : '/api/card/follow';
+        fetch(url, options)
+          .then(function (res) {
+            if (res.status === 401) {
+              document.cookie = 'usingType=' + type + '; path=/; SameSite=Lax';
+              location.href = loginHref();
+              return null;
+            }
+            return res.json().catch(function () { return {}; }).then(function (data) {
+              if (!res.ok) { setStatus((data && data.message) || '操作没有成功，请稍后再试。'); return; }
+              render(data);
+              setStatus(following ? '已取消关注。' : '已关注，之后作者发布新项目会在通知中心提醒你。');
+            });
+          })
+          .catch(function () { setStatus('网络不太稳，请稍后再试。'); })
+          .then(function () { btn.disabled = false; });
+      });
+    })();
+  </script>
 </body>
 </html>

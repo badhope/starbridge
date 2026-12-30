@@ -59,6 +59,20 @@ function parsePositiveBigInt(value: unknown, field: string, max: bigint): bigint
   return parsed
 }
 
+function parseAuthorName(raw: unknown): string {
+  const text = typeof raw === 'string' ? raw.trim() : ''
+  if (
+    !text ||
+    text.length > 100 ||
+    text === '.' ||
+    text === '..' ||
+    !/^[\w.-]+$/.test(text)
+  ) {
+    throw badRequest('INVALID_AUTHOR_NAME', '作者昵称格式不正确')
+  }
+  return text
+}
+
 function parseOffset(value: unknown): number {
   if (typeof value !== 'string' || !/^\d+$/.test(value)) return 0
   return Math.min(Number(value), 100_000)
@@ -347,11 +361,18 @@ export class CardController {
     }
 
     const viewer = await getViewerState(ctx, type)
-    const [helpers, ownerCards, ownerCardCount, trend] = await Promise.all([
+    const [helpers, ownerCards, ownerCardCount, trend, authorFollow] = await Promise.all([
       repository.getCardHelpers(type, cardId, 8),
       repository.getOwnerOtherCards(type, card.userId, cardId, 12),
       repository.getOwnerCardCount(type, card.userId, cardId),
       repository.getCardTrend(type, cardId, 14),
+      repository.getAuthorFollowState(
+        type,
+        card.userId,
+        viewer.userId !== undefined && viewer.userId !== card.userId
+          ? viewer.userId
+          : undefined,
+      ),
     ])
     await Promise.all([
       hydrateCardsMeta([card], viewer.token),
@@ -381,6 +402,7 @@ export class CardController {
       starHelpers: helpers.starHelpers,
       forkHelpers: helpers.forkHelpers,
       trend,
+      authorFollow,
     }
   }
 
@@ -394,15 +416,18 @@ export class CardController {
       auth.user.id,
       parseOffset(ctx.query.start),
     )
-    const [summary, bookmarkCount] = await Promise.all([
+    const [summary, bookmarkCount, followStats] = await Promise.all([
       repository.getUserSummary(auth.type, auth.user.id),
       repository.getBookmarkCount(auth.type, auth.user.id),
+      repository.getAuthorFollowState(auth.type, auth.user.id),
     ])
     await hydrateCardsMeta(data.data, getAccessToken(ctx) || undefined)
     ctx.body = {
       count: data.count,
       summary,
       bookmarkCount,
+      followingCount: followStats.followingCount,
+      followerCount: followStats.followerCount,
       isAdmin: isAdminUser(auth),
       data: data.data.map((card) => toPublicCard(card, false, false)),
     }
@@ -533,7 +558,10 @@ export class CardController {
     }
     const rawFilter = typeof ctx.query.filter === 'string' ? ctx.query.filter : 'all'
     const filter: NotificationFilter =
-      rawFilter === 'star' || rawFilter === 'fork' || rawFilter === 'unread'
+      rawFilter === 'star' ||
+      rawFilter === 'fork' ||
+      rawFilter === 'project' ||
+      rawFilter === 'unread'
         ? rawFilter
         : 'all'
     const page = parsePage(ctx.query.page)
@@ -555,7 +583,7 @@ export class CardController {
       return
     }
     const eventKey = typeof body.eventKey === 'string' ? body.eventKey.trim() : ''
-    if (!/^(star|fork):\d{1,19}$/.test(eventKey)) {
+    if (!/^(star|fork|project):\d{1,19}$/.test(eventKey)) {
       throw badRequest('INVALID_PARAM', 'eventKey 不合法')
     }
     const ok = await repository.markNotificationRead(
@@ -565,6 +593,113 @@ export class CardController {
     )
     if (!ok) throw notFound('NOTIFICATION_NOT_FOUND', '通知不存在')
     ctx.body = { ok: true, eventKey }
+  }
+
+  /** 作者关注状态与公开关注数；未登录返回 following=false（仍可显示数量）。 */
+  async getFollowState(ctx: Context) {
+    const type = parseAuthType(ctx.query.type)
+    const name = parseAuthorName(ctx.query.name)
+    const author = await repository.resolvePublicAuthor(type, name)
+    if (!author) {
+      throw notFound('AUTHOR_NOT_FOUND', '作者不存在或还没有公开项目')
+    }
+    const auth = getAuth(ctx)
+    const viewerId =
+      auth && auth.type === type ? auth.user.id : undefined
+    const stats = await repository.getAuthorFollowState(
+      type,
+      BigInt(author.id),
+      viewerId,
+    )
+    ctx.body = {
+      ok: true,
+      name: author.name,
+      following: stats.following,
+      followerCount: stats.followerCount,
+      followingCount: stats.followingCount,
+    }
+  }
+
+  /** 关注作者：幂等、不能关注自己、只允许关注同平台有公开项目的作者。 */
+  async followAuthor(ctx: Context) {
+    const auth = requireAuth(ctx)
+    const body = getBody(ctx)
+    if (body.type !== undefined && body.type !== auth.type) {
+      throw forbidden('TYPE_MISMATCH', '请求的账号类型与当前登录不一致')
+    }
+    const name = parseAuthorName(body.name)
+    const author = await repository.resolvePublicAuthor(auth.type, name)
+    if (!author) {
+      throw notFound('AUTHOR_NOT_FOUND', '作者不存在或还没有公开项目')
+    }
+    if (BigInt(author.id) === auth.user.id) {
+      throw badRequest('CANNOT_FOLLOW_SELF', '不能关注自己')
+    }
+    const stats = await repository.followAuthor(
+      auth.type,
+      auth.user.id,
+      BigInt(author.id),
+    )
+    ctx.body = {
+      ok: true,
+      name: author.name,
+      following: stats.following,
+      followerCount: stats.followerCount,
+      followingCount: stats.followingCount,
+    }
+  }
+
+  /** 取消关注作者：幂等。 */
+  async unfollowAuthor(ctx: Context) {
+    const auth = requireAuth(ctx)
+    const type = parseAuthType(ctx.query.type)
+    if (type !== auth.type) {
+      throw forbidden('TYPE_MISMATCH', '当前登录的账号类型与请求不一致')
+    }
+    const name = parseAuthorName(ctx.query.name)
+    const author = await repository.resolvePublicAuthor(auth.type, name)
+    if (!author) {
+      throw notFound('AUTHOR_NOT_FOUND', '作者不存在或还没有公开项目')
+    }
+    const stats = await repository.unfollowAuthor(
+      auth.type,
+      auth.user.id,
+      BigInt(author.id),
+    )
+    ctx.body = {
+      ok: true,
+      name: author.name,
+      following: stats.following,
+      followerCount: stats.followerCount,
+      followingCount: stats.followingCount,
+    }
+  }
+
+  /** 我关注的作者列表（仅当前登录账号、只返回仍有公开项目的作者，不泄漏用户 ID）。 */
+  async getFollowingAuthors(ctx: Context) {
+    const auth = requireAuth(ctx)
+    if (ctx.query.type !== undefined && ctx.query.type !== auth.type) {
+      throw forbidden('TYPE_MISMATCH', '当前登录的账号类型与请求不一致')
+    }
+    const page = parsePage(ctx.query.page)
+    ctx.body = await repository.getFollowingAuthors(
+      auth.type,
+      auth.user.id,
+      page,
+    )
+  }
+
+  /** 广场最近互助动态：公开真实 Star/Fork 事件流，不要求登录，不含用户 ID。 */
+  async getRecentActivity(ctx: Context) {
+    const type = parseAuthType(ctx.query.type)
+    const rawLimit = ctx.query.limit
+    const limit =
+      typeof rawLimit === 'string' && /^\d+$/.test(rawLimit)
+        ? Math.min(50, Math.max(1, Number(rawLimit)))
+        : 20
+    const data = await repository.getRecentActivity(type, limit)
+    ctx.set('Cache-Control', 'public, max-age=30, stale-while-revalidate=30')
+    ctx.body = data
   }
 
   async getBookmarks(ctx: Context) {

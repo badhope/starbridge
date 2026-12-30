@@ -93,6 +93,19 @@
                 >{{ ownerName }}</a>
                 <span class="detail-author-sep">·</span>
                 <span class="detail-author-role">{{ card.isOwner ? '你发布的项目' : '项目作者' }}</span>
+                <button
+                  v-if="!card.isOwner"
+                  class="detail-follow-btn"
+                  :class="{ 'is-following': authorFollow.following }"
+                  type="button"
+                  :disabled="followBusy"
+                  :aria-pressed="String(authorFollow.following)"
+                  @click="toggleFollow"
+                >
+                  <AppIcon :name="authorFollow.following ? 'check' : 'plus'" :size="12" />
+                  {{ followBusy ? '处理中…' : authorFollow.following ? '已关注' : '关注作者' }}
+                </button>
+                <span class="detail-follow-count">{{ authorFollow.followerCount }} 人关注</span>
               </div>
             </div>
           </div>
@@ -416,12 +429,12 @@ import RepoEditButton from '@/components/actions/RepoEditButton.vue'
 import RepoDeleteButton from '@/components/actions/RepoDeleteButton.vue'
 import RepoBookmarkButton from '@/components/actions/RepoBookmarkButton.vue'
 import ReportCardDialog from '@/components/ReportCardDialog.vue'
-import { getSharedCard } from '@/api/api'
+import { followAuthor, getSharedCard, unfollowAuthor } from '@/api/api'
 import { goLogin, isLogin, getUserType } from '@/api/login'
 import { getRepoFullName } from '@/lib/share.js'
 import { getContributionLinks } from '@/lib/contrib.js'
 import { getPastTimeString } from '@/utils/time'
-import { reportSubmittedMessage } from '@/lib/msg'
+import { errorMessage, followMessage, reportSubmittedMessage } from '@/lib/msg'
 import { avatarUrl } from '@/lib/avatar.js'
 
 export default {
@@ -457,6 +470,7 @@ export default {
       ownerAvatarBroken: false,
       brokenAvatars: {},
       reportedKeys: [],
+      followBusy: false,
     }
   },
   computed: {
@@ -523,6 +537,14 @@ export default {
       if (!this.card) return false
       return this.reportedKeys.includes(`${this.card.type}:${this.card.id}`)
     },
+    authorFollow() {
+      const raw = this.card?.authorFollow
+      return {
+        followerCount: Number(raw?.followerCount) || 0,
+        followingCount: Number(raw?.followingCount) || 0,
+        following: Boolean(raw?.following),
+      }
+    },
     trend() {
       const raw = this.card?.trend
       if (!raw || !Array.isArray(raw.points)) return null
@@ -588,6 +610,45 @@ export default {
       if (!this.card) return
       this.$refs.reportDialog?.open(this.card)
     },
+    async toggleFollow() {
+      if (!this.card || this.followBusy) return
+      if (!this.loggedIn) {
+        this.loginNow()
+        return
+      }
+      const type = this.card.type || this.lastType
+      const next = !this.authorFollow.following
+      this.followBusy = true
+      try {
+        const res = next
+          ? await followAuthor(type, this.ownerName)
+          : await unfollowAuthor(type, this.ownerName)
+        if (!res.ok) {
+          if (res.code === 'UNAUTHENTICATED' || res.code === 'TOKEN_MISSING') {
+            this.loggedIn = false
+            this.loginNow()
+            return
+          }
+          errorMessage(res.message)
+          return
+        }
+        this.card.authorFollow = {
+          ...(this.card.authorFollow || {}),
+          following: res.following,
+          followerCount: res.followerCount,
+          followingCount: res.followingCount,
+        }
+        followMessage(res.following)
+        bus.emit('authorFollowChanged', {
+          type,
+          name: this.ownerName,
+          following: res.following,
+          followerCount: res.followerCount,
+        })
+      } finally {
+        this.followBusy = false
+      }
+    },
     handleReported(payload) {
       const card = payload?.card || this.card
       if (card) {
@@ -606,6 +667,7 @@ export default {
       this.forkCooldown = false
       this.ownerAvatarBroken = false
       this.brokenAvatars = {}
+      this.followBusy = false
       this.$nextTick(() => {
         this.$refs.detailBody?.scrollTo({ top: 0 })
       })
@@ -713,6 +775,7 @@ export default {
       this.card = null
       this.lastCardId = ''
       this.brokenAvatars = {}
+      this.followBusy = false
     },
     normalizeText(value) {
       return String(value || '')
@@ -1002,6 +1065,50 @@ export default {
 
 .detail-author-sep {
   color: var(--sb-faint);
+}
+.detail-follow-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 25px;
+  margin-left: 2px;
+  padding: 0 9px;
+  border: 1px solid rgba(185, 138, 61, 0.55);
+  border-radius: 999px;
+  background: var(--sb-star-soft);
+  color: var(--sb-star-ink);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.detail-follow-btn:hover:not(:disabled) {
+  border-color: var(--sb-gold);
+  background: #fff3d7;
+}
+
+.detail-follow-btn.is-following {
+  border-color: rgba(45, 122, 111, 0.42);
+  background: rgba(99, 216, 200, 0.14);
+  color: #236a61;
+}
+
+.detail-follow-btn:disabled {
+  opacity: 0.62;
+  cursor: wait;
+}
+
+.detail-follow-btn:focus-visible {
+  outline: 2px solid rgba(31, 63, 110, 0.35);
+  outline-offset: 2px;
+}
+
+.detail-follow-count {
+  color: var(--sb-muted);
+  font-size: 11.5px;
+  white-space: nowrap;
 }
 
 .detail-desc {

@@ -225,6 +225,7 @@
         <aside class="side-col">
           <Menu />
           <ReturnFavorites />
+          <RecentActivity />
           <Board />
         </aside>
       </div>
@@ -234,6 +235,7 @@
     <HelpGuide ref="helpGuide" />
     <ProjectDetailDialog ref="projectDetail" variant="desktop" />
     <AdminReportsDialog ref="adminReports" />
+    <FollowingAuthorsDialog ref="followingAuthors" />
     <ReturnNotifier />
     <PolicyDialog />
   </div>
@@ -259,6 +261,8 @@ import PlazaTools from '@/components/PlazaTools.vue'
 import MyOverview from '@/components/MyOverview.vue'
 import ProjectDetailDialog from '@/components/ProjectDetailDialog.vue'
 import AdminReportsDialog from '@/components/AdminReportsDialog.vue'
+import FollowingAuthorsDialog from '@/components/FollowingAuthorsDialog.vue'
+import RecentActivity from '@/components/RecentActivity.vue'
 import ReturnNotifier from '@/components/ReturnNotifier.vue'
 import PolicyDialog from '@/components/PolicyDialog.vue'
 
@@ -268,7 +272,8 @@ export default {
   components: {
     Navi, Card, Star, Fork, Edit, Delete, Footer, Menu, ReturnFavorites, Board,
     ShareButton, SharedSpotlight, GuideBanner, HelpGuide, PlazaTools, MyOverview,
-    ProjectDetailDialog, AdminReportsDialog, ReturnNotifier, PolicyDialog,
+    ProjectDetailDialog, AdminReportsDialog, FollowingAuthorsDialog, RecentActivity,
+    ReturnNotifier, PolicyDialog,
   },
 }
 </script>

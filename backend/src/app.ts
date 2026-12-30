@@ -81,12 +81,34 @@ app.use(
   }),
 )
 
-// 健康检查：供 Docker / 负载均衡探活
+// 基础安全响应头（各公开页模板另有更细的缓存 / noindex 控制）
+app.use(async (ctx, next) => {
+  ctx.set('X-Content-Type-Options', 'nosniff')
+  ctx.set('Referrer-Policy', 'strict-origin-when-cross-origin')
+  await next()
+})
+
+const processStartedAt = Date.now()
+
+// 健康检查：供 Docker / 负载均衡探活；HEALTH_DETAILS=1 时追加只读聚合信息（绝不返回内部错误）
 app.use(async (ctx, next) => {
   if (ctx.method === 'GET' && ctx.path === '/api/health') {
+    ctx.set('Cache-Control', 'no-store')
+    const pingStarted = Date.now()
     try {
       await repository.ping()
-      ctx.body = { status: 'ok', service: 'starbridge-backend' }
+      const body: Record<string, unknown> = {
+        status: 'ok',
+        service: 'starbridge-backend',
+      }
+      if (serviceConfig.healthDetailsEnabled) {
+        body.version = serviceConfig.buildVersion
+        if (serviceConfig.buildCommit) body.commit = serviceConfig.buildCommit
+        body.startedAt = new Date(processStartedAt).toISOString()
+        body.uptimeSeconds = Math.floor((Date.now() - processStartedAt) / 1000)
+        body.database = { ok: true, latencyMs: Date.now() - pingStarted }
+      }
+      ctx.body = body
     } catch (err) {
       console.error('[health] database ping failed', err)
       ctx.status = 503

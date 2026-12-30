@@ -66,7 +66,7 @@
         </div>
 
         <p class="notice-lead">
-          这里记录别人在星桥真实帮你点过的 Star 与 Fork；点开一条会标为已读并打开项目详情。需要回 Star 的伙伴，仍会出现在「回赞提醒」里。
+          这里记录别人在星桥真实帮你点过的 Star、Fork，以及你关注的作者新发布的项目；点开一条会标为已读并打开项目详情。需要回 Star 的伙伴，仍会出现在「回赞提醒」里。
         </p>
 
         <p v-if="loading && !items.length" class="notice-state">正在整理通知…</p>
@@ -78,8 +78,9 @@
         </div>
         <div v-else-if="!items.length" class="notice-empty">
           <span class="notice-empty-icon"><AppIcon name="bell" :size="23" /></span>
-          <h3>{{ filter === 'unread' ? '没有未读通知' : '还没有收到通知' }}</h3>
-          <p>把仓库分享给朋友，别人登录帮你点 Star 或 Fork 后，这里会记下这份支持。</p>
+          <h3>{{ filter === 'unread' ? '没有未读通知' : filter === 'project' ? '关注作者还没有新项目' : '还没有收到通知' }}</h3>
+          <p v-if="filter === 'project'">关注感兴趣的作者后，他们新发布的项目会在这里提醒你。</p>
+          <p v-else>把仓库分享给朋友，别人登录帮你点 Star 或 Fork 后，这里会记下这份支持。</p>
         </div>
 
         <template v-else>
@@ -96,6 +97,8 @@
                     v-if="actorAvatar(item) && !brokenAvatars[item.eventKey]"
                     :src="actorAvatar(item)"
                     alt=""
+                    loading="lazy"
+                    decoding="async"
                     referrerpolicy="no-referrer"
                     @error="brokenAvatars[item.eventKey] = true"
                   />
@@ -104,7 +107,7 @@
                 <span class="notice-copy">
                   <span class="notice-line">
                     <strong>{{ item.actor?.name || '匿名伙伴' }}</strong>
-                    {{ item.eventType === 'fork' ? 'Fork 了你的仓库' : '帮你的仓库点了 Star' }}
+                    {{ item.eventType === 'fork' ? 'Fork 了你的仓库' : item.eventType === 'project' ? '发布了新项目' : '帮你的仓库点了 Star' }}
                   </span>
                   <span class="notice-repo">{{ repoName(item.title) }}</span>
                   <span class="notice-meta">
@@ -177,7 +180,7 @@ export default {
       pageCount: 0,
       count: 0,
       items: [],
-      counts: { all: 0, star: 0, fork: 0, unread: 0 },
+      counts: { all: 0, star: 0, fork: 0, project: 0, unread: 0 },
       unreadCount: 0,
       markingKey: '',
       markingAll: false,
@@ -196,6 +199,7 @@ export default {
         { value: 'unread', label: '未读', count: this.counts.unread },
         { value: 'star', label: '收到 Star', count: this.counts.star },
         { value: 'fork', label: '收到 Fork', count: this.counts.fork },
+        { value: 'project', label: '关注动态', count: this.counts.project },
       ]
     },
   },
@@ -224,7 +228,7 @@ export default {
       } else {
         this.visible = false
         this.items = []
-        this.counts = { all: 0, star: 0, fork: 0, unread: 0 }
+        this.counts = { all: 0, star: 0, fork: 0, project: 0, unread: 0 }
         this.unreadCount = 0
       }
     },
@@ -239,7 +243,7 @@ export default {
       try {
         const res = await getNotifications(type, { filter: 'all', page: 1 })
         if (res.error || type !== getUserType()) return
-        this.counts = res.counts || { all: 0, star: 0, fork: 0, unread: 0 }
+        this.counts = { all: 0, star: 0, fork: 0, project: 0, unread: 0, ...(res.counts || {}) }
         this.unreadCount = Number(res.unreadCount) || 0
       } catch {
         // 静默刷新失败不影响当前页面
@@ -277,7 +281,7 @@ export default {
           return
         }
         this.error = ''
-        this.counts = res.counts || this.counts
+        this.counts = { ...this.counts, ...(res.counts || {}) }
         this.unreadCount = Number(res.unreadCount) || 0
         this.count = Number(res.count) || 0
         this.page = Number(res.page) || page
