@@ -10,6 +10,7 @@ import {
   truncateText,
 } from '../utils/public'
 import { readTemplateStyle, renderTemplate } from '../utils/templates'
+import { createCspNonce } from '../utils/csp'
 
 function parseCardId(raw: unknown): bigint | null {
   const text = typeof raw === 'string' ? raw.trim() : ''
@@ -23,7 +24,7 @@ function parseCardId(raw: unknown): bigint | null {
   }
 }
 
-function renderSharePage(ctx: Context, card: Card): string {
+function renderSharePage(ctx: Context, card: Card, cspNonce: string): string {
   const base = siteBase(ctx)
   const fullName = repoFullName(card.title)
   const repoDesc = String(card.repo?.description || '').trim()
@@ -43,19 +44,22 @@ function renderSharePage(ctx: Context, card: Card): string {
     target,
     redirectScript: JSON.stringify(target).replace(/</g, '\\u003c'),
     style: readTemplateStyle('share.css'),
+    cspNonce,
   })
 }
 
-function renderNotFoundPage(): string {
+function renderNotFoundPage(cspNonce: string): string {
   return renderTemplate('share_not_found', {
     title: '项目走丢了 · StarBridge 星桥',
     description: '这个分享链接里的仓库不存在或已被删除，去星桥看看其他开源项目吧。',
     style: readTemplateStyle('share.css'),
+    cspNonce,
   })
 }
 
 export class ShareController {
   async getSharePage(ctx: Context) {
+    const cspNonce = createCspNonce(ctx)
     const cardId = parseCardId(ctx.params.id)
     const type = parsePublicType(ctx.query.type)
     const card = cardId ? await repository.getCardById(type, cardId) : undefined
@@ -64,13 +68,13 @@ export class ShareController {
     if (!card) {
       ctx.status = 404
       ctx.set('Cache-Control', 'no-store')
-      ctx.body = renderNotFoundPage()
+      ctx.body = renderNotFoundPage(cspNonce)
       return
     }
     ctx.status = 200
     ctx.set('Cache-Control', 'public, max-age=300')
     ctx.set('X-Robots-Tag', 'index, follow')
-    ctx.body = renderSharePage(ctx, card)
+    ctx.body = renderSharePage(ctx, card, cspNonce)
   }
 }
 

@@ -36,12 +36,12 @@
    - `idx_user_fork_author_created (type, author_id, created_at DESC)`
    - `idx_cards_type_created_at (type, created_at DESC)`（公开 Atom 源 / 最新项目）
    - `idx_cards_type_user_updated_at (type, user_id, updated_at DESC)`（作者主页 / 详情同作者项目）
-   - 列表接口每条查询均带 `LIMIT`（通知 20、动态 50、关注列表 10、作者项目 100、公共 feed 30），没有在循环内发 SQL 的 N+1；通知与最近动态使用单条 `UNION ALL` 查询。项目分组列表中的计数子查询在规模扩大时可再迁移为聚合 JOIN，本轮保持改动最小并用现有 `idx_user_star_card` / `idx_user_fork_card` 命中。
+   - 列表接口每条查询均带 `LIMIT`（通知 20、动态 50、关注列表 10、作者项目 100、公共 feed 30），没有在循环内发 SQL 的 N+1；通知与最近动态使用单条 `UNION ALL` 查询。**Batch 5 已把项目分组列表的 Star/Fork 计数迁移为聚合 `LEFT JOIN`**，并新增 `idx_user_star_type_card (type, card_id)`、`idx_user_fork_type_card (type, card_id)`。
 
 ## 3. 仍保留的取舍
 
 - 不引入粉丝排行榜、信任等级或任何游戏化分数，避免把关注/互助变成攀比。
-- 不添加全站 CSP：当前页面含公开作者页的极简关注脚本与 PWA 运行时，直接上严格 CSP 会牵涉构建内联脚本与 Element Plus 样式；已通过输出转义（Eta / serialize-javascript）、白名单头像代理、`X-Content-Type-Options` 与 `Referrer-Policy` 做基础防护，后续如需 CSP 可单独评估 nonce/hash 方案。
+- ~~不添加全站 CSP~~ → **Batch 5 已启用全站 CSP**：后端默认输出基础策略，公开作者页/项目页/分享页的内联脚本与 JSON-LD 使用每次渲染生成的 nonce；SPA 静态页面（香港入口与部署模板/Caddy）输出基线策略，`style-src 'unsafe-inline'` 仅用于兼容 Element Plus 运行时样式，未加 `upgrade-insecure-requests` 以免本地 HTTP 自托管异常。
 - 图片 `loading="lazy"` 对首屏顶部账户头像、登录方式图标不做延迟，避免首屏闪烁；其余列表与弹窗头像均按需加载。
 
 
@@ -52,3 +52,8 @@
 - 线上首页游客 1440 / 390：`最近互助` 读取真实 `/api/card/activity/recent`（6 条），桌面侧栏卡片与移动默认折叠区正常展开，无横向溢出、无 pageerror；axe 均为 0 违规；320 首页与作者页无横向溢出。
 - 线上真实登录态（生产会话直连真实后端/数据库）：首页 1440、项目详情关注后、我关注的作者弹窗、通知中心 1440 的 axe 均为 0 违规；关注/取关真实写入并恢复原状，临时验收数据已清理。
 - 线上 `/p/badhope/starbridge` 200；首页资源 `index-DrUlTXiK.js`；公开接口 `/api/card/activity/recent` 缓存头 `public, max-age=30, stale-while-revalidate=30`，不含任何用户 ID；未登录关注/关注列表均 401。
+
+
+## 5. Batch 5 线上真实状态复验（2026-12-31，版本 `1.0.0`）
+
+> 本轮收口后补充：全站 CSP、通知按项目聚合、分组查询索引与真实线上状态复核记录；具体截图与数据见交付说明与项目记忆卡。

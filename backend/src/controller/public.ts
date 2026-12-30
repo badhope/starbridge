@@ -16,6 +16,7 @@ import {
   truncateText,
 } from '../utils/public'
 import { readTemplateStyle, renderTemplate } from '../utils/templates'
+import { createCspNonce } from '../utils/csp'
 
 const PUBLIC_STYLE = () => readTemplateStyle('public.css')
 
@@ -458,7 +459,8 @@ function renderProjectPage(
   card: Card,
   ownerCards: Card[],
   base: string,
-  trend?: CardTrend,
+  trend: CardTrend | undefined,
+  cspNonce: string,
 ): string {
   const fullName = repoFullName(card.title)
   const owner = ownerOf(card)
@@ -540,6 +542,7 @@ function renderProjectPage(
     otherItems,
     base,
     authorUrl: `${base}${authorPath(card.type, owner.name)}`,
+    cspNonce,
   })
 }
 
@@ -577,6 +580,7 @@ function renderAuthorPage(
   },
   type: AuthType,
   base: string,
+  cspNonce: string,
 ): string {
   const authorName = profile.owner.name
   const authorInitial =
@@ -654,6 +658,7 @@ function renderAuthorPage(
     feedUrl: `${base}/feed.xml`,
     items,
     base,
+    cspNonce,
   })
 }
 
@@ -662,6 +667,7 @@ function renderPublicNotFoundPage(options: {
   description?: string
   heading?: string
   message?: string
+  cspNonce?: string
 } = {}): string {
   return renderTemplate('public_not_found', {
     title: options.title || '这个项目不在星桥广场 · StarBridge 星桥',
@@ -672,6 +678,7 @@ function renderPublicNotFoundPage(options: {
     message: options.message,
     ogType: 'website',
     style: PUBLIC_STYLE(),
+    cspNonce: options.cspNonce,
   })
 }
 
@@ -725,6 +732,7 @@ Sitemap: ${base}/sitemap.xml
 
   /** 公开作者主页：/u/:name，服务端直出作者公开项目与统计（不返回 userId）。 */
   async getAuthorPage(ctx: Context) {
+    const cspNonce = createCspNonce(ctx)
     const name = parseRepoParam(ctx.params.name)
     const type = parsePublicType(ctx.query.type)
     const base = siteBase(ctx)
@@ -739,6 +747,7 @@ Sitemap: ${base}/sitemap.xml
         description: '作者昵称格式不正确，去星桥看看其他开源项目吧。',
         heading: '这个作者不在星桥广场',
         message: '作者昵称格式不正确，或者还没有在星桥发布公开项目。去广场看看别的仓库吧。',
+        cspNonce,
       })
       return
     }
@@ -752,13 +761,14 @@ Sitemap: ${base}/sitemap.xml
         description: '这个作者还没有在星桥发布公开项目，或者项目已经全部下线。',
         heading: '这个作者还没有公开项目',
         message: '这个作者还没有在星桥递出公开仓库，或者项目已经全部下线。去广场看看其他项目吧。',
+        cspNonce,
       })
       return
     }
     ctx.status = 200
     ctx.set('Cache-Control', 'public, max-age=300')
     ctx.set('X-Robots-Tag', 'index, follow')
-    ctx.body = renderAuthorPage(profile, type, base)
+    ctx.body = renderAuthorPage(profile, type, base, cspNonce)
   }
 
   /** 公开 Atom 订阅源：最新 30 个公开项目。 */
@@ -807,6 +817,7 @@ Sitemap: ${base}/sitemap.xml
   }
 
   async getProjectPage(ctx: Context) {
+    const cspNonce = createCspNonce(ctx)
     const owner = parseRepoParam(ctx.params.owner)
     const repo = parseRepoParam(ctx.params.repo)
     const type: AuthType = parsePublicType(ctx.query.type)
@@ -815,7 +826,7 @@ Sitemap: ${base}/sitemap.xml
     if (!owner || !repo) {
       ctx.status = 404
       ctx.set('Cache-Control', 'no-store')
-      ctx.body = renderPublicNotFoundPage()
+      ctx.body = renderPublicNotFoundPage({ cspNonce })
       return
     }
     const fullName = `${owner}/${repo}`
@@ -824,7 +835,7 @@ Sitemap: ${base}/sitemap.xml
       ctx.status = 404
       ctx.set('Cache-Control', 'no-store')
       ctx.set('X-Robots-Tag', 'noindex, follow')
-      ctx.body = renderPublicNotFoundPage()
+      ctx.body = renderPublicNotFoundPage({ cspNonce })
       return
     }
     const [ownerCards, trend] = await Promise.all([
@@ -834,7 +845,7 @@ Sitemap: ${base}/sitemap.xml
     ctx.status = 200
     ctx.set('Cache-Control', 'public, max-age=300')
     ctx.set('X-Robots-Tag', 'index, follow')
-    ctx.body = renderProjectPage(card, ownerCards, siteBase(ctx), trend)
+    ctx.body = renderProjectPage(card, ownerCards, siteBase(ctx), trend, cspNonce)
   }
 
   async getProjectCard(ctx: Context) {

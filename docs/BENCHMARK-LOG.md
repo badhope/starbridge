@@ -113,4 +113,11 @@
 
 - 已全部补齐的早期 P2：Star History 风格趋势图（已落地为近 14 天真实帮点/Fork 折线数据卡 + 详情 `trend` + 公开页 chip）、动态 1200×630 OG 分享图（`/card/:id/og.png`）、Forem / Discourse 通知中心（筛选、未读计数、单条/全部已读、角标）与站内举报 + 管理员治理台（`card_report` + `card-report` 流程）。
 - 明确不引入（按 StarBridge 纯互助定位与安全边界）：信任等级/游戏化等级、星币/悬赏/付费加权、GitHub GraphQL 抓取与多仓对比排名、satori/金箔印章等重型 OG 资产、多租户与邮件通知偏好、自动刷 Star/批量回赞。
-- 仍保留为后续可选（非缺口）：更细的作者主页/关注流、通知聚合（当前真实事件类型只有 Star/Fork）、对象存储离线导出等，只有出现明确需求再做。
+- 仍保留为后续可选（非缺口）：更细的作者主页/关注流、对象存储离线导出等，只有出现明确需求再做。
+
+### Batch 5：一次性收口（通知按项目聚合 / 全站 CSP / 分组查询优化，2026-12-31）
+
+- **通知按项目聚合（ST-C1）**：`getNotifications(..., group: 'card')` 用单条 SQL 按 `card_id` 聚合真实 Star/Fork/关注动态事件（`COUNT(*)`、`COUNT(*) FILTER (WHERE NOT read)`、`COUNT(DISTINCT actor_id)`、`ARRAY_AGG(...)[1]` 取最新事件），参与人另用一条 `card_id = ANY($4::bigint[])` 查询去重取名/头像（每组最多 5 位），避免 N+1；`markCardNotificationsRead` 用 `events/target/inserted` CTE 幂等写入 `user_notification_read` 并返回是否命中归属事件；控制器 `group` 非法值回退 `event`，`read` 新增 `cardId` 分支并复用 `parsePositiveBigInt`。前端 `NotificationCenter.vue` 新增「逐条 / 按项目」分段切换、聚合卡片、整组已读与直达详情，移动端保持无溢出。
+- **全站 CSP（ST-C2）**：参考行业基线而非照搬某个仓库：后端 `utils/csp.ts` 生成基础策略，所有响应默认输出；`author_page.eta`、`share_page.eta`、`partials/head_meta.eta` 的内联脚本与 JSON-LD 带服务端每次渲染生成的 128-bit nonce，响应头 `script-src 'self' 'nonce-...'` 精确匹配；`style-src` 保留 `'unsafe-inline'` 兼容 Element Plus 运行时样式；头像白名单仅 GitHub/Gitee 官方头像域名（页面头像本就走 `/api/avatar` 同源代理）。香港入口与部署模板只给 SPA 静态页面加基线 CSP，不叠加到后端 `/p/` `/u/` `/s/` 页面，避免第二个无 nonce 的策略拦截内联脚本。
+- **分组计数查询优化（ST-C3）**：`GROUPED_BASE_SELECT` 把 Star/Fork 相关子查询替换为 `LEFT JOIN (SELECT card_id, COUNT(*)::int ... GROUP BY card_id)`，并补 `(type, card_id)` 复合索引（`createTables.sql` 与 `ensureSchema()` 同步、冒烟断言），匹配按平台过滤的分组列表查询。
+- **验收**：新增冒烟断言（分组结构/计数守恒/筛选回退、整组已读权限/归属/跨平台、CSP 头与 nonce 匹配、索引存在）；Gitee OAuth 仍为外部阻塞（需账号持有人在 Gitee 创建应用填入 Client ID/Secret），不以 mock 或假按钮绕过。

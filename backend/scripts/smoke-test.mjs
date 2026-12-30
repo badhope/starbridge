@@ -148,6 +148,8 @@ async function main() {
     'idx_user_follow_follower_created',
     'idx_user_star_author_created',
     'idx_user_fork_author_created',
+    'idx_user_star_type_card',
+    'idx_user_fork_type_card',
     'idx_cards_type_created_at',
     'idx_cards_type_user_updated_at',
   ]) {
@@ -706,6 +708,67 @@ async function main() {
   assert.equal(res.json.count, 4)
   ok('通知中心支持全部/未读/Star/Fork 筛选，非法筛选回退全部')
 
+  // 按项目聚合视图：只读校验结构与计数守恒，不改变单条视图的返回结构。
+  res = await api('GET', '/api/card/notifications?type=GitHub&group=card', { cookie: alice })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.grouped, true)
+  assert.deepEqual(res.json.data, [])
+  assert.equal(Array.isArray(res.json.groups), true)
+  assert.ok(res.json.groups.length >= 1)
+  assert.equal(res.json.count, res.json.groups.length)
+  assert.equal(res.json.counts.all, 4)
+  assert.equal(res.json.unreadCount, 4)
+  assert.equal(
+    res.json.groups.reduce((sum, group) => sum + group.totalCount, 0),
+    4,
+  )
+  assert.equal(
+    res.json.groups.reduce((sum, group) => sum + group.unreadCount, 0),
+    4,
+  )
+  const groupedCardIds = new Set()
+  for (const group of res.json.groups) {
+    assert.equal(typeof group.cardId, 'number')
+    assert.equal(group.type, 'GitHub')
+    assert.ok(group.title)
+    assert.equal(typeof group.totalCount, 'number')
+    assert.equal(typeof group.unreadCount, 'number')
+    assert.equal(typeof group.actorCount, 'number')
+    assert.ok(group.actorCount >= 1)
+    assert.equal(Array.isArray(group.actors), true)
+    assert.ok(group.actors.length >= 1 && group.actors.length <= 5)
+    assert.equal('userId' in group.actors[0], false)
+    assert.match(group.latestEventKey, /^(star|fork):\d+$/)
+    assert.equal(group.latestEventType === 'star' || group.latestEventType === 'fork', true)
+    assert.equal(group.read, false)
+    assert.ok(!Number.isNaN(Date.parse(group.latestAt)))
+    groupedCardIds.add(group.cardId)
+  }
+  assert.equal(groupedCardIds.size, res.json.groups.length)
+  const firstGroupSnapshot = res.json.groups.find((group) => group.cardId === firstStarNotice.cardId)
+  assert.ok(firstGroupSnapshot)
+  res = await api('GET', '/api/card/notifications?type=GitHub&filter=star&group=card', {
+    cookie: alice,
+  })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.grouped, true)
+  assert.equal(res.json.groups.reduce((sum, group) => sum + group.totalCount, 0), 3)
+  res = await api('GET', '/api/card/notifications?type=GitHub&filter=unread&group=card', {
+    cookie: alice,
+  })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.groups.reduce((sum, group) => sum + group.totalCount, 0), 4)
+  res = await api('GET', '/api/card/notifications?type=GitHub&filter=bogus&group=card', {
+    cookie: alice,
+  })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.grouped, true)
+  res = await api('GET', '/api/card/notifications?type=GitHub&group=bogus', { cookie: alice })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.grouped, undefined)
+  assert.equal(res.json.data.length, 4)
+  ok('通知中心按项目聚合只读返回卡片分组、去重参与人与最新动态，筛选与非法参数回退正常')
+
   res = await api('POST', '/api/card/notifications/read', {
     cookie: alice,
     body: { type: 'GitHub', eventKey: firstStarNotice.eventKey },
@@ -718,7 +781,14 @@ async function main() {
     res.json.data.find((item) => item.eventKey === firstStarNotice.eventKey).read,
     true,
   )
-  ok('单条通知标为已读后未读数减少、已读状态持久')
+  res = await api('GET', '/api/card/notifications?type=GitHub&group=card', { cookie: alice })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.unreadCount, 3)
+  assert.equal(res.json.groups.reduce((sum, group) => sum + group.unreadCount, 0), 3)
+  const afterSingleGroup = res.json.groups.find((group) => group.cardId === firstStarNotice.cardId)
+  assert.ok(afterSingleGroup)
+  assert.equal(afterSingleGroup.unreadCount, firstGroupSnapshot.totalCount - 1)
+  ok('单条通知标为已读后未读数减少、已读状态持久，按项目聚合同步扣减未读')
 
   res = await api('POST', '/api/card/notifications/read', {
     cookie: alice,
@@ -742,6 +812,47 @@ async function main() {
   })
   assert.equal(res.status, 401)
   ok('通知已读校验归属、eventKey 格式与登录/平台权限')
+
+  res = await api('POST', '/api/card/notifications/read', {
+    cookie: alice,
+    body: { type: 'GitHub', cardId: 'bad' },
+  })
+  assert.equal(res.status, 400)
+  assert.equal(res.json.code, 'INVALID_PARAM')
+  res = await api('POST', '/api/card/notifications/read', {
+    cookie: alice,
+    body: { type: 'GitHub', cardId: 99999999 },
+  })
+  assert.equal(res.status, 404)
+  assert.equal(res.json.code, 'NOTIFICATION_NOT_FOUND')
+  res = await api('POST', '/api/card/notifications/read', {
+    cookie: alice,
+    body: { type: 'Gitee', cardId: firstStarNotice.cardId },
+  })
+  assert.equal(res.status, 403)
+  res = await api('POST', '/api/card/notifications/read', {
+    cookie: alice,
+    body: { type: 'GitHub', cardId: firstStarNotice.cardId },
+  })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.ok, true)
+  assert.equal(res.json.cardId, String(firstStarNotice.cardId))
+  const unreadAfterCard = 3 - (firstGroupSnapshot.totalCount - 1)
+  res = await api('GET', '/api/card/notifications?type=GitHub&group=card', { cookie: alice })
+  assert.equal(res.json.unreadCount, unreadAfterCard)
+  const readGroup = res.json.groups.find((group) => group.cardId === firstStarNotice.cardId)
+  assert.ok(readGroup)
+  assert.equal(readGroup.unreadCount, 0)
+  assert.equal(readGroup.read, true)
+  assert.equal(
+    res.json.groups.reduce((sum, group) => sum + group.unreadCount, 0),
+    unreadAfterCard,
+  )
+  res = await api('GET', '/api/card/notifications?type=GitHub&filter=unread&group=card', {
+    cookie: alice,
+  })
+  assert.equal(res.json.groups.some((group) => group.cardId === firstStarNotice.cardId), false)
+  ok('按项目标为已读校验 cardId、归属与登录权限，目标项目未读清零且不影响其他项目')
 
   res = await api('POST', '/api/card/notifications/read', {
     cookie: alice,
@@ -1309,7 +1420,16 @@ async function main() {
   assert.match(res.text, /<meta property="og:image:width" content="1200">/)
   assert.match(res.text, /<meta property="og:image:height" content="630">/)
   assert.match(res.text, /location\.replace\("\/#\/\?card=2"\)/)
-  ok('分享页 /s/:id 输出项目级标题、简介、封面与 OG 元信息，并跳回站内项目页')
+  {
+    const csp = res.headers.get('content-security-policy') || ''
+    assert.match(csp, /default-src 'self'/)
+    assert.match(csp, /object-src 'none'/)
+    assert.match(csp, /frame-ancestors 'none'/)
+    const nonceMatch = res.text.match(/<script nonce="([^"]+)">window\.location\.replace/)
+    assert.ok(nonceMatch, 'share page inline redirect script should carry a nonce')
+    assert.ok(csp.includes(`'nonce-${nonceMatch[1]}'`), 'CSP nonce should match share script')
+  }
+  ok('分享页 /s/:id 输出项目级标题、简介、封面与 OG 元信息，并跳回站内项目页，内联跳转脚本带 CSP nonce')
 
   await pool.query('UPDATE cards SET context = $1 WHERE id = 2', [
     '<script>alert("x")</script> & "quoted"',
@@ -1358,8 +1478,16 @@ async function main() {
   assert.match(res.text, /<title>octocat\/bob-demo · StarBridge 星桥<\/title>/)
   assert.match(res.text, /<meta property="og:title" content="octocat\/bob-demo · StarBridge 星桥">/)
   assert.match(res.text, /<link rel="canonical" href="http:\/\/127\.0\.0\.1:3050\/p\/octocat\/bob-demo">/)
+  {
+    const csp = res.headers.get('content-security-policy') || ''
+    assert.match(csp, /default-src 'self'/)
+    assert.match(csp, /script-src 'self' 'nonce-[^']+'/)
+    const ldNonce = res.text.match(/<script type="application\/ld\+json" nonce="([^"]+)">/)
+    assert.ok(ldNonce, 'project JSON-LD should carry a nonce')
+    assert.ok(csp.includes(`'nonce-${ldNonce[1]}'`), 'CSP nonce should match JSON-LD')
+  }
   const ldMatch = res.text.match(
-    /<script type="application\/ld\+json">([\s\S]*?)<\/script>/,
+    /<script type="application\/ld\+json" nonce="[^"]+">([\s\S]*?)<\/script>/,
   )
   assert.ok(ldMatch)
   const ld = JSON.parse(ldMatch[1])
@@ -1392,8 +1520,15 @@ async function main() {
   assert.match(res.text, /href="\/p\/octocat\/bob-second"/)
   assert.match(res.text, /收到本站帮点/)
   assert.match(res.text, /type="application\/atom\+xml"/)
+  {
+    const csp = res.headers.get('content-security-policy') || ''
+    assert.match(csp, /default-src 'self'/)
+    const inlineNonce = res.text.match(/<script nonce="([^"]+)">\s*\(function \(\) \{/)
+    assert.ok(inlineNonce, 'author follow script should carry a nonce')
+    assert.ok(csp.includes(`'nonce-${inlineNonce[1]}'`), 'CSP nonce should match author script')
+  }
   const authorLdMatch = res.text.match(
-    /<script type="application\/ld\+json">([\s\S]*?)<\/script>/,
+    /<script type="application\/ld\+json" nonce="[^"]+">([\s\S]*?)<\/script>/,
   )
   assert.ok(authorLdMatch)
   const authorLd = JSON.parse(authorLdMatch[1])

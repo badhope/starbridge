@@ -10,6 +10,6 @@
 <meta property="og:image:height" content="630">
 <% } %><meta name="twitter:card" content="<%= it.image ? 'summary_large_image' : 'summary' %>">
 <meta name="theme-color" content="#061320">
-<% if (it.jsonLd) { %><script type="application/ld+json"><%~ it.jsonLd %></script>
+<% if (it.jsonLd) { %><script type="application/ld+json"<% if (it.cspNonce) { %> nonce="<%= it.cspNonce %>"<% } %>><%~ it.jsonLd %></script>
 <% } %>
 <link rel="alternate" type="application/atom+xml" title="StarBridge 星桥 · 最新项目" href="/feed.xml">

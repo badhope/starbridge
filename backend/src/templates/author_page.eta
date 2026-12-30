@@ -74,7 +74,7 @@
     </article>
   </main>
   <footer>星点成桥 · 开源项目互助社区 · <a href="<%= it.base %>/">starbridge.badhope.top</a></footer>
-  <script>
+  <script<% if (it.cspNonce) { %> nonce="<%= it.cspNonce %>"<% } %>>
     (function () {
       var btn = document.getElementById('author-follow-btn');
       if (!btn || !window.fetch) return;

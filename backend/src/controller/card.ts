@@ -565,9 +565,11 @@ export class CardController {
         ? rawFilter
         : 'all'
     const page = parsePage(ctx.query.page)
+    const group = ctx.query.group === 'card' ? 'card' : 'event'
     ctx.body = await repository.getNotifications(auth.type, auth.user.id, {
       filter,
       page,
+      group,
     })
   }
 
@@ -580,6 +582,21 @@ export class CardController {
     if (body.all === true || body.all === 'true' || body.all === '1') {
       const readAt = await repository.markAllNotificationsRead(auth.type, auth.user.id)
       ctx.body = { ok: true, all: true, readAt: readAt.toISOString() }
+      return
+    }
+    if (body.cardId !== undefined) {
+      const cardId = parsePositiveBigInt(
+        body.cardId,
+        'cardId',
+        9_007_199_254_740_991n,
+      )
+      const ok = await repository.markCardNotificationsRead(
+        auth.type,
+        auth.user.id,
+        cardId,
+      )
+      if (!ok) throw notFound('NOTIFICATION_NOT_FOUND', '通知不存在')
+      ctx.body = { ok: true, cardId: cardId.toString() }
       return
     }
     const eventKey = typeof body.eventKey === 'string' ? body.eventKey.trim() : ''

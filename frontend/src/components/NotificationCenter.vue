@@ -55,28 +55,50 @@
               <span class="notice-tab-count">{{ tab.count }}</span>
             </button>
           </div>
-          <button
-            class="sb-btn sb-btn-ghost sb-btn-sm notice-read-all"
-            type="button"
-            :disabled="unreadCount <= 0 || markingAll"
-            @click="markAll"
-          >
-            {{ markingAll ? '处理中…' : '全部已读' }}
-          </button>
+          <div class="notice-actions">
+            <div class="notice-mode" role="group" aria-label="通知展示方式">
+              <button
+                class="notice-mode-btn"
+                :class="{ active: groupMode === 'event' }"
+                type="button"
+                :aria-pressed="String(groupMode === 'event')"
+                @click="changeGroupMode('event')"
+              >
+                逐条
+              </button>
+              <button
+                class="notice-mode-btn"
+                :class="{ active: groupMode === 'card' }"
+                type="button"
+                :aria-pressed="String(groupMode === 'card')"
+                @click="changeGroupMode('card')"
+              >
+                按项目
+              </button>
+            </div>
+            <button
+              class="sb-btn sb-btn-ghost sb-btn-sm notice-read-all"
+              type="button"
+              :disabled="unreadCount <= 0 || markingAll"
+              @click="markAll"
+            >
+              {{ markingAll ? '处理中…' : '全部已读' }}
+            </button>
+          </div>
         </div>
 
         <p class="notice-lead">
-          这里记录别人在星桥真实帮你点过的 Star、Fork，以及你关注的作者新发布的项目；点开一条会标为已读并打开项目详情。需要回 Star 的伙伴，仍会出现在「回赞提醒」里。
+          这里记录别人在星桥真实帮你点过的 Star、Fork，以及你关注的作者新发布的项目；点开一条会标为已读并打开项目详情。「按项目」会把同一仓库的动态合并成一组，适合一次看全。需要回 Star 的伙伴，仍会出现在「回赞提醒」里。
         </p>
 
-        <p v-if="loading && !items.length" class="notice-state">正在整理通知…</p>
-        <div v-else-if="error && !items.length" class="notice-state is-error">
+        <p v-if="loading && !hasItems" class="notice-state">正在整理通知…</p>
+        <div v-else-if="error && !hasItems" class="notice-state is-error">
           <p>{{ error }}</p>
           <button class="sb-btn sb-btn-ghost sb-btn-sm" type="button" @click="load(1, true)">
             重新加载
           </button>
         </div>
-        <div v-else-if="!items.length" class="notice-empty">
+        <div v-else-if="!hasItems" class="notice-empty">
           <span class="notice-empty-icon"><AppIcon name="bell" :size="23" /></span>
           <h3>{{ filter === 'unread' ? '没有未读通知' : filter === 'project' ? '关注作者还没有新项目' : '还没有收到通知' }}</h3>
           <p v-if="filter === 'project'">关注感兴趣的作者后，他们新发布的项目会在这里提醒你。</p>
@@ -84,7 +106,7 @@
         </div>
 
         <template v-else>
-          <ul class="notice-list">
+          <ul v-if="groupMode === 'event'" class="notice-list">
             <li
               v-for="item in items"
               :key="item.eventKey"
@@ -107,7 +129,7 @@
                 <span class="notice-copy">
                   <span class="notice-line">
                     <strong>{{ item.actor?.name || '匿名伙伴' }}</strong>
-                    {{ item.eventType === 'fork' ? 'Fork 了你的仓库' : item.eventType === 'project' ? '发布了新项目' : '帮你的仓库点了 Star' }}
+                    {{ latestActionText(item.eventType) }}
                   </span>
                   <span class="notice-repo">{{ repoName(item.title) }}</span>
                   <span class="notice-meta">
@@ -129,6 +151,64 @@
             </li>
           </ul>
 
+          <ul v-else class="notice-list notice-group-list">
+            <li
+              v-for="group in groups"
+              :key="groupKey(group)"
+              class="notice-item notice-group-item"
+              :class="{ 'is-unread': !group.read }"
+            >
+              <button class="notice-item-main" type="button" @click="openGroup(group)">
+                <span class="notice-actors" aria-hidden="true">
+                  <span
+                    v-for="(actor, index) in group.actors.slice(0, 3)"
+                    :key="`${groupKey(group)}:${index}`"
+                    class="notice-actor notice-actor-stack"
+                  >
+                    <img
+                      v-if="groupActorAvatar(actor, group, index)"
+                      :src="groupActorAvatar(actor, group, index)"
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      referrerpolicy="no-referrer"
+                      @error="brokenGroupAvatar(group, index)"
+                    />
+                    <template v-else>{{ actorInitialOf(actor) }}</template>
+                  </span>
+                  <span v-if="group.actorCount > 3" class="notice-actor-more">+{{ group.actorCount - 3 }}</span>
+                </span>
+                <span class="notice-copy">
+                  <span class="notice-repo notice-group-repo">{{ repoName(group.title) }}</span>
+                  <span class="notice-line">
+                    <template v-if="group.actors.length === 1">
+                      <strong>{{ group.actors[0]?.name || '匿名伙伴' }}</strong>
+                      {{ latestActionText(group.latestEventType) }}
+                    </template>
+                    <template v-else>
+                      <strong>{{ group.actors[0]?.name || '匿名伙伴' }}</strong>
+                      等 {{ group.actorCount }} 位伙伴 · 共 {{ group.totalCount }} 条动态
+                    </template>
+                  </span>
+                  <span class="notice-meta">
+                    <time :datetime="group.latestAt">最新 {{ getPastTimeString(group.latestAt) }}</time>
+                    <span v-if="group.unreadCount > 0" class="notice-unread-tag">{{ group.unreadCount }} 条未读</span>
+                  </span>
+                </span>
+              </button>
+              <button
+                v-if="group.unreadCount > 0"
+                class="notice-item-read"
+                type="button"
+                :disabled="markingGroupKey === groupKey(group)"
+                :aria-label="`把 ${repoName(group.title)} 的通知全部标为已读`"
+                @click="markGroup(group)"
+              >
+                {{ markingGroupKey === groupKey(group) ? '…' : '标为已读' }}
+              </button>
+            </li>
+          </ul>
+
           <div v-if="page < pageCount" class="notice-more">
             <button
               class="sb-btn sb-btn-ghost sb-btn-sm"
@@ -136,7 +216,7 @@
               :disabled="loading"
               @click="load(page + 1, false)"
             >
-              {{ loading ? '加载中…' : `加载更多（还有 ${Math.max(0, count - items.length)} 条）` }}
+              {{ loading ? '加载中…' : groupMode === 'card' ? `加载更多（还有 ${Math.max(0, count - groups.length)} 组）` : `加载更多（还有 ${Math.max(0, count - items.length)} 条）` }}
             </button>
           </div>
         </template>
@@ -151,6 +231,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import {
   getNotifications,
   markAllNotificationsRead,
+  markNotificationCardRead,
   markNotificationRead,
 } from '@/api/api'
 import { errorMessage } from '@/lib/msg'
@@ -176,13 +257,16 @@ export default {
       loading: false,
       error: '',
       filter: 'all',
+      groupMode: 'event',
       page: 1,
       pageCount: 0,
       count: 0,
       items: [],
+      groups: [],
       counts: { all: 0, star: 0, fork: 0, project: 0, unread: 0 },
       unreadCount: 0,
       markingKey: '',
+      markingGroupKey: '',
       markingAll: false,
       brokenAvatars: {},
       requestSeq: 0,
@@ -190,6 +274,9 @@ export default {
     }
   },
   computed: {
+    hasItems() {
+      return this.groupMode === 'card' ? this.groups.length > 0 : this.items.length > 0
+    },
     badgeText() {
       return this.unreadCount > 99 ? '99+' : String(this.unreadCount)
     },
@@ -228,6 +315,7 @@ export default {
       } else {
         this.visible = false
         this.items = []
+        this.groups = []
         this.counts = { all: 0, star: 0, fork: 0, project: 0, unread: 0 }
         this.unreadCount = 0
       }
@@ -253,7 +341,9 @@ export default {
       if (!isLogin(getUserType())) return
       this.visible = true
       this.filter = 'all'
+      this.groupMode = 'event'
       this.items = []
+      this.groups = []
       this.page = 1
       this.pageCount = 0
       this.error = ''
@@ -263,16 +353,28 @@ export default {
       if (this.filter === value) return
       this.filter = value
       this.items = []
+      this.groups = []
       this.page = 1
+      this.load(1, true)
+    },
+    changeGroupMode(mode) {
+      if (this.groupMode === mode) return
+      this.groupMode = mode
+      this.items = []
+      this.groups = []
+      this.page = 1
+      this.pageCount = 0
       this.load(1, true)
     },
     async load(page = 1, replace = false) {
       const seq = ++this.requestSeq
+      const mode = this.groupMode
       this.loading = true
       try {
         const res = await getNotifications(getUserType(), {
           filter: this.filter,
           page,
+          group: mode,
         })
         if (seq !== this.requestSeq) return
         if (res.error) {
@@ -286,16 +388,45 @@ export default {
         this.count = Number(res.count) || 0
         this.page = Number(res.page) || page
         this.pageCount = Number(res.pageCount) || 0
-        this.items = replace ? res.data : [...this.items, ...res.data]
+        if (mode === 'card') {
+          this.groups = replace ? res.groups : [...this.groups, ...res.groups]
+          this.items = []
+        } else {
+          this.items = replace ? res.data : [...this.items, ...res.data]
+          this.groups = []
+        }
       } finally {
         if (seq === this.requestSeq) this.loading = false
       }
     },
     actorAvatar(item) {
-      return avatarUrl(item?.actor?.avatar)
+      return this.avatarFor(item?.actor)
+    },
+    avatarFor(actor) {
+      return avatarUrl(actor?.avatar)
+    },
+    actorInitialOf(actor) {
+      return String(actor?.name || 'S').trim().charAt(0).toUpperCase() || 'S'
     },
     actorInitial(item) {
-      return String(item?.actor?.name || 'S').trim().charAt(0).toUpperCase() || 'S'
+      return this.actorInitialOf(item?.actor)
+    },
+    groupKey(group) {
+      return `${group?.type || getUserType()}:${group?.cardId}`
+    },
+    groupActorAvatar(actor, group, index) {
+      if (this.brokenAvatars[`${this.groupKey(group)}:${index}`]) return ''
+      return this.avatarFor(actor)
+    },
+    brokenGroupAvatar(group, index) {
+      this.brokenAvatars[`${this.groupKey(group)}:${index}`] = true
+    },
+    latestActionText(eventType) {
+      return eventType === 'fork'
+        ? 'Fork 了你的仓库'
+        : eventType === 'project'
+          ? '发布了新项目'
+          : '帮你的仓库点了 Star'
     },
     repoName(title) {
       return getRepoFullName(title)
@@ -310,6 +441,43 @@ export default {
         this.count = Math.max(0, Number(this.count) - 1)
         this.pageCount = Math.ceil(this.count / 20)
       }
+    },
+    applyLocalGroupRead(group) {
+      const unread = Number(group.unreadCount) || 0
+      group.unreadCount = 0
+      group.read = true
+      if (unread > 0) {
+        this.counts.unread = Math.max(0, Number(this.counts.unread) - unread)
+        this.unreadCount = this.counts.unread
+      }
+      if (this.filter === 'unread') {
+        const key = this.groupKey(group)
+        this.groups = this.groups.filter((item) => this.groupKey(item) !== key)
+        this.count = Math.max(0, Number(this.count) - 1)
+        this.pageCount = Math.ceil(this.count / 20)
+      }
+    },
+    async markGroup(group) {
+      if (!group || group.read || this.markingGroupKey) return true
+      const key = this.groupKey(group)
+      this.markingGroupKey = key
+      try {
+        const res = await markNotificationCardRead(group.type || getUserType(), group.cardId)
+        if (!res.ok) {
+          errorMessage(res.message)
+          return false
+        }
+        this.applyLocalGroupRead(group)
+        return true
+      } finally {
+        this.markingGroupKey = ''
+      }
+    },
+    async openGroup(group) {
+      const ok = await this.markGroup(group)
+      if (!ok) return
+      this.visible = false
+      bus.emit('openProjectDetail', { id: group.cardId, type: group.type })
     },
     async markOne(item) {
       if (!item || item.read || this.markingKey) return true
@@ -346,6 +514,10 @@ export default {
         this.unreadCount = 0
         this.items.forEach((item) => {
           item.read = true
+        })
+        this.groups.forEach((group) => {
+          group.unreadCount = 0
+          group.read = true
         })
         if (this.filter === 'unread') {
           this.filter = 'all'
@@ -651,6 +823,85 @@ export default {
   display: flex;
   justify-content: center;
   padding-top: 2px;
+}
+
+.notifications-dialog .notice-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.notifications-dialog .notice-mode {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: #f1eadc;
+}
+
+.notifications-dialog .notice-mode-btn {
+  height: 26px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--sb-muted);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.notifications-dialog .notice-mode-btn.active {
+  background: #fffdf8;
+  color: var(--sb-ink);
+  box-shadow: 0 2px 8px -4px rgba(20, 33, 58, 0.35);
+}
+
+.notifications-dialog .notice-actor-stack {
+  margin-left: -7px;
+  border: 2px solid #fffaf0;
+  box-sizing: content-box;
+}
+
+.notifications-dialog .notice-actor-stack:first-child {
+  margin-left: 0;
+}
+
+.notifications-dialog .notice-actors {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding-left: 0;
+}
+
+.notifications-dialog .notice-actor-more {
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  margin-left: -5px;
+  padding: 0 5px;
+  border: 2px solid #fffaf0;
+  border-radius: 999px;
+  background: var(--sb-star-soft);
+  color: var(--sb-star-ink);
+  font-size: 10px;
+  font-weight: 700;
+  box-sizing: content-box;
+}
+
+.notifications-dialog .notice-group-repo {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--sb-ink);
+  font-size: 13.5px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.notifications-dialog .notice-group-item .notice-copy {
+  gap: 1px;
 }
 
 @media (max-width: 640px) {

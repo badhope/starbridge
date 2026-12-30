@@ -175,6 +175,21 @@ export interface NotificationItem {
   read: boolean
 }
 
+export interface NotificationGroup {
+  cardId: bigint
+  type: AuthType
+  title: string
+  context: string
+  totalCount: number
+  unreadCount: number
+  actorCount: number
+  latestAt: Date
+  latestEventKey: string
+  latestEventType: NotificationEventType
+  actors: CardOwner[]
+  read: boolean
+}
+
 export interface NotificationFeed {
   count: number
   unreadCount: number
@@ -189,6 +204,8 @@ export interface NotificationFeed {
   pageSize: number
   pageCount: number
   data: NotificationItem[]
+  grouped?: boolean
+  groups?: NotificationGroup[]
 }
 
 export interface CardTrendPoint {

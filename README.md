@@ -373,6 +373,14 @@ StarBridge（星桥）是一个基于 **EachStar** 改造而来的开源项目�
 - **质量审计**：使用 axe-core 4.14.1（WCAG 2 A/AA）与 Playwright Chromium 对**线上真实状态**检查：公开作者页/首页游客 1440 / 390、320px 溢出复核，以及真实登录会话下的首页、项目详情关注、我关注的作者弹窗、通知中心，**全部 0 项违规**；1440 / 390 / 320 无横向溢出、无 console error / pageerror；列表/弹窗头像与作者页头像补齐 `loading="lazy"` / `decoding="async"`；公开页按钮、项目卡与导航补充 `:focus-visible` 焦点环；新增全局安全响应头 `X-Content-Type-Options: nosniff` 与 `Referrer-Policy: strict-origin-when-cross-origin`；完整记录见 [`docs/QUALITY-AUDIT.zh-CN.md`](docs/QUALITY-AUDIT.zh-CN.md)。
 - **运维健康信息**：`/api/health` 保持原有 `{ status, service }` 兼容；配置 `HEALTH_DETAILS=1` 时追加 `version`、`commit`（非空时）、`startedAt`、`uptimeSeconds`、`database: { ok, latencyMs }` 只读聚合信息，异常时只返回 `status: degraded`，不输出内部错误；响应带 `Cache-Control: no-store`。新增 `deploy/production/verify-release.sh`（版本校验并把构建信息写入部署日志，默认 `RELEASE_LOG` 为空则不落盘），`.env.example` / `deploy/production/README.md` 同步 `HEALTH_DETAILS`、`APP_VERSION`、`APP_COMMIT` 与使用方式。
 
+### 37. 一次性收口：通知按项目聚合、全站 CSP 与分组查询优化（2026-12-31，Batch 5 / ST-C1 + ST-C2 + ST-C3 + ST-C4）
+
+- **通知按项目聚合**：通知中心新增「逐条 / 按项目」切换。后端 `GET /api/card/notifications?group=card` 按仓库聚合真实 Star/Fork/关注动态事件，返回 `grouped: true` 与 `groups`（`cardId`、项目名、`totalCount`、`unreadCount`、`actorCount`、最多 5 位去重参与人、`latestAt`、`latestEventKey`、`latestEventType`、`read`），计数仍为全局事件数且不返回任何用户 ID；`POST /api/card/notifications/read { type, cardId }` 一次把该项目的通知全部标为已读，校验平台、登录态与事件归属。前端聚合卡片显示项目名、参与人头像叠放、动态总数、最新动作与时间，支持整组标已读与点击直达项目详情；移动 390/320 无横向溢出。
+- **全站 CSP**：后端新增 `buildCsp()` / `createCspNonce()`，所有响应默认带 `Content-Security-Policy`（`default-src 'self'`、`base-uri 'self'`、`object-src 'none'`、`frame-ancestors 'none'`、`form-action 'self'`、`script-src 'self'`、`style-src 'self' 'unsafe-inline'`、头像白名单 `avatars.githubusercontent.com` / `portrait.gitee.com`、`connect-src 'self'`、`worker-src 'self' blob:`）；公开作者页、项目页与分享页每次渲染生成一次性 nonce，内联关注脚本、分享跳转脚本与 JSON-LD 带 `nonce`，`script-src` 精确匹配。香港入口与模板中的 SPA 静态页面输出基线 CSP，不覆盖后端页面自身策略；未添加 `upgrade-insecure-requests` 以免本地 HTTP 自托管异常。
+- **分组计数与索引**：`GROUPED_BASE_SELECT` 的 Star/Fork 计数由相关子查询改为聚合 `LEFT JOIN`；新增 `idx_user_star_type_card (type, card_id)`、`idx_user_fork_type_card (type, card_id)`，写入 `createTables.sql` 与 `ensureSchema()` 并由冒烟断言；迁移后结果与事件计数一致。
+- **文档与验收**：`docs/BACKLOG.zh-CN.md` 新增 Batch 5 / ST-C1–C4 并修复 Batch 4 日志表格行；帮助 FAQ、公告、`docs/BENCHMARK-LOG.md`、`docs/BENCHMARK-MATRIX.md`、`docs/QUALITY-AUDIT.zh-CN.md`、`deploy/production/README.md` 同步；CI 冒烟新增聚合分组、按项目已读、CSP nonce 匹配与索引断言；线上真实状态（游客与真实登录会话）截图、axe 与接口复验记录在质量审计中。
+- **外部阻塞**：GitHub OAuth 正常；Gitee OAuth 因生产环境 `GITEE_CLIENT_ID` / `GITEE_CLIENT_SECRET` 为空，`/oauth/gitee/login` 返回 503、前端默认隐藏 Gitee 登录按钮。需要账号持有人在 <https://gitee.com/oauth/applications> 创建应用、回调填 `https://starbridge.badhope.top/oauth/gitee/callback` 并填入生产 env 后启用，本轮代码侧不伪造凭据。
+
 ## 下载客户端（Android / Windows / PWA）
 
 所有安装包发布在 [GitHub Releases](https://github.com/badhope/starbridge/releases/latest)：
@@ -522,8 +530,8 @@ npm run preview        # 本地预览构建产物（带 /api 代理）
 | GET | `/api/card/grouped?type=GitHub&page=1&sort=active` | 发现页按作者分组的仓库列表（4 位作者/页，同一作者的全部仓库放在同一组不跨页），含作者 `name/avatar`、`isOwner` 与卡片 `starred`；`sort` 支持 `active`（最近活跃）、`newest`（最新发布）、`stars`（帮点最多）、`forks`（Fork 最多） |
 | GET | `/api/card/@me?type=GitHub&start=0` | 我的卡片、互助总览 `summary`、收藏数 `bookmarkCount`、关注数 `followingCount` 与关注者数 `followerCount` |
 | GET | `/api/card/bookmarks?type=GitHub&page=1` | 我的收藏（稍后再看）：按收藏时间倒序分页（10 条/页），只返回仍存在的仓库，含作者与 `bookmarked: true` |
-| GET | `/api/card/notifications?type=GitHub&filter=all&page=1` | 通知中心：收到的 Star / Fork 事件与关注作者新项目通知（20 条/页），`filter` 支持 `all/unread/star/fork/project`；返回 `counts`（all/star/fork/project/unread）、`unreadCount` 与每条通知的 `read` 状态；关注动态由 `user_follow` 实时派生，不复制业务数据 |
-| POST | `/api/card/notifications/read` | 通知已读：`{ type, eventKey: "star:123" }` 或 `"project:123"` 标单条（校验接收人归属），或 `{ type, all: true }` 全部已读；120 次/分钟限流 |
+| GET | `/api/card/notifications?type=GitHub&filter=all&page=1&group=event` | 通知中心：收到的 Star / Fork 事件与关注作者新项目通知（20 条/页），`filter` 支持 `all/unread/star/fork/project`；返回 `counts`（all/star/fork/project/unread）、`unreadCount` 与每条通知的 `read` 状态；`group=card` 返回按仓库聚合的 `grouped: true` / `groups`（`cardId`、`title`、`totalCount`、`unreadCount`、`actorCount`、`actors`、`latestAt`、`latestEventKey`、`latestEventType`、`read`）；关注动态由 `user_follow` 实时派生，不复制业务数据 |
+| POST | `/api/card/notifications/read` | 通知已读：`{ type, eventKey: "star:123" }` 或 `"project:123"` 标单条（校验接收人归属），`{ type, cardId: 123 }` 按项目批量标已读，或 `{ type, all: true }` 全部已读；120 次/分钟限流 |
 | GET | `/api/card/follow-state?type=GitHub&name=bob` | 公开作者关注状态：返回 `following`（未登录为 false）、`followerCount`、`followingCount`，不返回用户 ID |
 | POST | `/api/card/follow` | 关注作者：`{ type, name }`，幂等、不能关注自己、只能关注同平台有公开项目的作者；60 次/分钟限流 |
 | DELETE | `/api/card/follow?type=GitHub&name=bob` | 取消关注作者：幂等，返回最新关注数；60 次/分钟限流 |

@@ -20,6 +20,7 @@ import type {
   NotificationEventType,
   NotificationFeed,
   NotificationFilter,
+  NotificationGroup,
   NotificationItem,
   RepoMeta,
   ReceivedActivity,
@@ -66,6 +67,26 @@ interface OwnerRow {
   user_id: string
   owner_name: string | null
   owner_avatar: string | null
+}
+
+interface NotificationGroupRow {
+  card_id: string
+  type: AuthType
+  title: string
+  context: string | null
+  total_count: number | string
+  unread_count: number | string
+  actor_count: number | string
+  latest_at: Date | string
+  latest_event_key: string
+  latest_event_type: NotificationEventType
+}
+
+interface NotificationActorRow {
+  card_id: string
+  actor_name: string | null
+  actor_avatar: string | null
+  created_at: Date | string
 }
 
 interface UserStarRow {
@@ -339,6 +360,18 @@ const NOTIFICATION_EVENTS_SELECT = `
 
 const NOTIFICATION_PAGE_SIZE = 20
 
+function notificationCountsFromRow(
+  row: Record<string, number | string | null> | undefined,
+): NotificationFeed['counts'] {
+  return {
+    all: Number(row?.all_count ?? 0),
+    star: Number(row?.star_count ?? 0),
+    fork: Number(row?.fork_count ?? 0),
+    project: Number(row?.project_count ?? 0),
+    unread: Number(row?.unread_count ?? 0),
+  }
+}
+
 function toNotificationItem(row: NotificationRow): NotificationItem {
   return {
     eventKey: row.event_key,
@@ -372,12 +405,22 @@ const GROUPED_BASE_SELECT = `
   SELECT c.*,
     COALESCE(u.name, '') AS owner_name,
     COALESCE(u.avatar, '') AS owner_avatar,
-    (SELECT COUNT(*)::int FROM user_star us
-     WHERE us.type = c.type AND us.card_id = c.id) AS star_count,
-    (SELECT COUNT(*)::int FROM user_fork uf
-     WHERE uf.type = c.type AND uf.card_id = c.id) AS fork_count
+    COALESCE(sc.star_count, 0)::int AS star_count,
+    COALESCE(fc.fork_count, 0)::int AS fork_count
   FROM cards c
   LEFT JOIN users u ON u.type = c.type AND u.id = c.user_id
+  LEFT JOIN (
+    SELECT card_id, COUNT(*)::int AS star_count
+    FROM user_star
+    WHERE type = $1
+    GROUP BY card_id
+  ) sc ON sc.card_id = c.id
+  LEFT JOIN (
+    SELECT card_id, COUNT(*)::int AS fork_count
+    FROM user_fork
+    WHERE type = $1
+    GROUP BY card_id
+  ) fc ON fc.card_id = c.id
   WHERE c.type = $1
     AND (
       $2 = ''
@@ -487,6 +530,10 @@ export class RepositoryPostgres {
         PRIMARY KEY (type, follower_id, followee_id),
         CHECK (follower_id <> followee_id)
       );
+      CREATE INDEX IF NOT EXISTS idx_user_star_type_card
+        ON user_star (type, card_id);
+      CREATE INDEX IF NOT EXISTS idx_user_fork_type_card
+        ON user_fork (type, card_id);
       CREATE INDEX IF NOT EXISTS idx_user_follow_followee
         ON user_follow (type, followee_id, created_at DESC);
       CREATE INDEX IF NOT EXISTS idx_user_follow_follower_created
@@ -1220,7 +1267,11 @@ export class RepositoryPostgres {
   async getNotifications(
     type: AuthType,
     userId: bigint,
-    options: { filter?: NotificationFilter; page?: number } = {},
+    options: {
+      filter?: NotificationFilter
+      page?: number
+      group?: 'event' | 'card'
+    } = {},
   ): Promise<NotificationFeed> {
     const filter: NotificationFilter =
       options.filter === 'star' ||
@@ -1229,6 +1280,7 @@ export class RepositoryPostgres {
       options.filter === 'unread'
         ? options.filter
         : 'all'
+    const groupedMode = options.group === 'card'
     const safePage = Math.max(1, Math.floor(options.page || 1) || 1)
     const offset = (safePage - 1) * NOTIFICATION_PAGE_SIZE
     const params = [type, userId.toString()]
@@ -1245,38 +1297,120 @@ export class RepositoryPostgres {
         LEFT JOIN users u ON u.type = $1 AND u.id = $2
       )
     `
+    const filterSql = `(
+      $3::text = 'all'
+      OR ($3::text = 'unread' AND NOT read)
+      OR event_type = $3::text
+    )`
+    const countsPromise = this.pool.query(
+      `${base}
+       SELECT COUNT(*)::int AS all_count,
+         COUNT(*) FILTER (WHERE event_type = 'star')::int AS star_count,
+         COUNT(*) FILTER (WHERE event_type = 'fork')::int AS fork_count,
+         COUNT(*) FILTER (WHERE event_type = 'project')::int AS project_count,
+         COUNT(*) FILTER (WHERE NOT read)::int AS unread_count
+       FROM marked`,
+      params,
+    )
+    if (groupedMode) {
+      const [countsResult, groupCountResult, groupResult] = await Promise.all([
+        countsPromise,
+        this.pool.query(
+          `${base}
+           SELECT COUNT(DISTINCT card_id)::int AS count
+           FROM marked
+           WHERE ${filterSql}`,
+          [...params, filter],
+        ),
+        this.pool.query(
+          `${base}
+           SELECT card_id,
+             MAX(type) AS type,
+             MAX(title) AS title,
+             MAX(context) AS context,
+             COUNT(*)::int AS total_count,
+             COUNT(*) FILTER (WHERE NOT read)::int AS unread_count,
+             COUNT(DISTINCT actor_id)::int AS actor_count,
+             MAX(created_at) AS latest_at,
+             (ARRAY_AGG(event_key ORDER BY created_at DESC, event_key DESC))[1] AS latest_event_key,
+             (ARRAY_AGG(event_type ORDER BY created_at DESC, event_key DESC))[1] AS latest_event_type
+           FROM marked
+           WHERE ${filterSql}
+           GROUP BY card_id
+           ORDER BY latest_at DESC, card_id DESC
+           LIMIT $4 OFFSET $5`,
+          [...params, filter, NOTIFICATION_PAGE_SIZE, offset],
+        ),
+      ])
+      const counts = notificationCountsFromRow(countsResult.rows[0])
+      const groupRows = groupResult.rows as NotificationGroupRow[]
+      const actorsByCard = new Map<string, CardOwner[]>()
+      if (groupRows.length) {
+        const cardIds = groupRows.map((row) => String(row.card_id))
+        const actorResult = await this.pool.query(
+          `${base}
+           SELECT card_id, actor_name, actor_avatar, created_at
+           FROM marked
+           WHERE ${filterSql}
+             AND card_id = ANY($4::bigint[])
+           ORDER BY created_at DESC, event_key DESC`,
+          [...params, filter, cardIds],
+        )
+        for (const actorRow of actorResult.rows as NotificationActorRow[]) {
+          const key = String(actorRow.card_id)
+          const list = actorsByCard.get(key) || []
+          if (list.length >= 5) continue
+          const name = (actorRow.actor_name || '').trim() || '匿名伙伴'
+          if (list.some((actor) => actor.name === name)) continue
+          list.push({ name, avatar: (actorRow.actor_avatar || '').trim() })
+          actorsByCard.set(key, list)
+        }
+      }
+      const groups: NotificationGroup[] = groupRows.map((row) => {
+        const unreadCount = Number(row.unread_count ?? 0)
+        return {
+          cardId: BigInt(row.card_id),
+          type: row.type,
+          title: row.title,
+          context: row.context ?? '',
+          totalCount: Number(row.total_count ?? 0),
+          unreadCount,
+          actorCount: Number(row.actor_count ?? 0),
+          latestAt: new Date(row.latest_at),
+          latestEventKey: row.latest_event_key,
+          latestEventType: row.latest_event_type,
+          actors: actorsByCard.get(String(row.card_id)) || [],
+          read: unreadCount === 0,
+        }
+      })
+      const groupCount = Number(groupCountResult.rows[0]?.count ?? 0)
+      return {
+        count: groupCount,
+        unreadCount: counts.unread,
+        counts,
+        page: safePage,
+        pageSize: NOTIFICATION_PAGE_SIZE,
+        pageCount: Math.ceil(groupCount / NOTIFICATION_PAGE_SIZE),
+        data: [],
+        grouped: true,
+        groups,
+      }
+    }
+
     const [countsResult, listResult] = await Promise.all([
-      this.pool.query(
-        `${base}
-         SELECT COUNT(*)::int AS all_count,
-           COUNT(*) FILTER (WHERE event_type = 'star')::int AS star_count,
-           COUNT(*) FILTER (WHERE event_type = 'fork')::int AS fork_count,
-           COUNT(*) FILTER (WHERE event_type = 'project')::int AS project_count,
-           COUNT(*) FILTER (WHERE NOT read)::int AS unread_count
-         FROM marked`,
-        params,
-      ),
+      countsPromise,
       this.pool.query(
         `${base}
          SELECT event_key, event_type, type, card_id, title, context,
            actor_name, actor_avatar, created_at, read
          FROM marked
-         WHERE $3::text = 'all'
-           OR ($3::text = 'unread' AND NOT read)
-           OR event_type = $3::text
+         WHERE ${filterSql}
          ORDER BY created_at DESC, event_key DESC
          LIMIT $4 OFFSET $5`,
         [...params, filter, NOTIFICATION_PAGE_SIZE, offset],
       ),
     ])
-    const row = countsResult.rows[0] as Record<string, number | string | null>
-    const counts = {
-      all: Number(row?.all_count ?? 0),
-      star: Number(row?.star_count ?? 0),
-      fork: Number(row?.fork_count ?? 0),
-      project: Number(row?.project_count ?? 0),
-      unread: Number(row?.unread_count ?? 0),
-    }
+    const counts = notificationCountsFromRow(countsResult.rows[0])
     const count =
       filter === 'star'
         ? counts.star
@@ -1318,6 +1452,30 @@ export class RepositoryPostgres {
       [type, userId.toString(), eventKey],
     )
     return true
+  }
+
+  async markCardNotificationsRead(
+    type: AuthType,
+    userId: bigint,
+    cardId: bigint,
+  ): Promise<boolean> {
+    const result = await this.pool.query(
+      `WITH events AS (${NOTIFICATION_EVENTS_SELECT}),
+       target AS (
+         SELECT event_key FROM events
+         WHERE owner_id = $2 AND card_id = $3
+       ),
+       inserted AS (
+         INSERT INTO user_notification_read (type, user_id, event_key)
+         SELECT $1, $2, event_key FROM target
+         ON CONFLICT (type, user_id, event_key) DO NOTHING
+         RETURNING 1
+       )
+       SELECT (SELECT COUNT(*)::int FROM target) AS total,
+              (SELECT COUNT(*)::int FROM inserted) AS inserted`,
+      [type, userId.toString(), cardId.toString()],
+    )
+    return Number(result.rows[0]?.total ?? 0) > 0
   }
 
   async markAllNotificationsRead(type: AuthType, userId: bigint): Promise<Date> {

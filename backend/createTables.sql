@@ -48,6 +48,8 @@ CREATE TABLE IF NOT EXISTS user_star (
 
 CREATE INDEX IF NOT EXISTS idx_user_star_user ON user_star (type, user_id);
 CREATE INDEX IF NOT EXISTS idx_user_star_card ON user_star (card_id);
+-- 广场按作者分组的 Star 计数按 (type, card_id) 走索引聚合，避免全表扫。
+CREATE INDEX IF NOT EXISTS idx_user_star_type_card ON user_star (type, card_id);
 CREATE INDEX IF NOT EXISTS idx_user_star_author_created ON user_star (type, author_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS user_fork (
@@ -63,6 +65,7 @@ CREATE TABLE IF NOT EXISTS user_fork (
 
 CREATE INDEX IF NOT EXISTS idx_user_fork_user ON user_fork (type, user_id);
 CREATE INDEX IF NOT EXISTS idx_user_fork_card ON user_fork (card_id);
+CREATE INDEX IF NOT EXISTS idx_user_fork_type_card ON user_fork (type, card_id);
 CREATE INDEX IF NOT EXISTS idx_user_fork_author_created ON user_fork (type, author_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS user_bookmark (

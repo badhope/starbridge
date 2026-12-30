@@ -3,6 +3,7 @@ import Koa from 'koa'
 import koaBody from 'koa-body'
 import http from 'http'
 import serviceConfig from './config'
+import { buildCsp } from './utils/csp'
 import { AppError } from './errors'
 import { authorization } from './middleware/authorization'
 import { getAvatarMiddleware } from './routers/avatar'
@@ -85,7 +86,11 @@ app.use(
 app.use(async (ctx, next) => {
   ctx.set('X-Content-Type-Options', 'nosniff')
   ctx.set('Referrer-Policy', 'strict-origin-when-cross-origin')
+  ctx.set('Content-Security-Policy', buildCsp())
   await next()
+  const nonce =
+    typeof ctx.state.cspNonce === 'string' ? ctx.state.cspNonce : ''
+  if (nonce) ctx.set('Content-Security-Policy', buildCsp(nonce))
 })
 
 const processStartedAt = Date.now()

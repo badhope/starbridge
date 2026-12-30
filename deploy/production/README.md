@@ -11,7 +11,7 @@
 - **反向隧道**：北京源站 `ubuntu` 用户的 `starbridge-hk-tunnel.service`（`systemd --user`）使用 `/home/ubuntu/.ssh/id_ed25519_starbridge_hk` 连接香港 `root@83.229.127.54:53631`，同时建立 `-R 127.0.0.1:18444:127.0.0.1:443`（香港回环 `18444` → 北京 Nginx `443`）与 `-R 127.0.0.1:18445:127.0.0.1:3051`（香港回环 `18445` → 北京后端 `3051`）；`Restart=always` 断线自动重连。
 - **北京源站**：`152.136.227.85`（Ubuntu 24.04，2GB）。Nginx 仍监听 `80` / `443`，`443` 提供静态前端，并把 `/api`、`/oauth`、`/s/`、`/p/`、`/u/`、`/feed.xml`、`/badge/`、`/card/`、`robots.txt`、`sitemap.xml` 反代到 `127.0.0.1:3051`，`index.html` 使用 `Cache-Control: no-cache, must-revalidate`；它同时作为香港入口普通请求的回源和 DNS 缓存过渡期的直连后备。同机 `8080` 端口的 `vehicle-management` 站点保持不变。
 - **后端**：`/home/ubuntu/starbridge-public/backend`，`starbridge-public-backend.service`（ubuntu `systemd --user`），监听 `3051`，连接本机 PostgreSQL `127.0.0.1:5432`。
-- **前端静态文件**：`/home/ubuntu/starbridge-public/frontend`。
+- **前端静态文件**：`/home/ubuntu/starbridge-public/frontend`。香港入口 `starbridge-hk` 的 `location = /index.html` 与 `location /` 输出 SPA 基线 `Content-Security-Policy`；后端 `/p/`、`/u/`、`/s/` 页面由后端自己输出带 nonce 的 CSP，香港入口不要在这些 location 叠加无 nonce 的策略。北京模板、Caddyfile 同步同一基线策略。
 - **证书**：
   - 香港入口：`/etc/letsencrypt/live/starbridge.badhope.top/`，Let's Encrypt HTTP-01（webroot `/var/www/certbot`），`certbot.timer` 自动续期并重载 Nginx。
   - 北京源站：`/home/ubuntu/starbridge-public/certbot/config/live/starbridge.badhope.top/`，Let's Encrypt DNS-01（acme-dns），`starbridge-cert-renew.timer` 自动续期并执行 `reload-nginx.sh`；通过 `/etc/sudoers.d/starbridge-nginx-reload` 仅允许 ubuntu 免密执行 `systemctl reload nginx`。

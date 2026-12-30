@@ -17,7 +17,7 @@
 | 贡献入口 | first-contributions / codetriage | 降低第一次贡献门槛、good first issue、分诊引导 | **本轮新增** 项目详情 + 公开页 good first issue / 提 Issue / 提 PR | 已补齐（本轮） |
 | 贡献指南 | first-contributions / opensource.guide | 步骤化参与流程、行为准则、提交前后说明 | **本轮新增** `docs/CONTRIBUTING.md` + FAQ | 已补齐（本轮） |
 | 公告/帮助/公约 | EachStar / opensource.guide（待） | 更新公告；社区公约 | 时间线公告 + 帮助 FAQ + 《使用公约与免责声明》 | 已有；Wave 3 再按 opensource.guide 对照深化 |
-| 通知/回赞 | EachStar / Forem / Discourse | 通知类型筛选、未读计数、单条/批量已读、聚合 | 回赞提醒轮询 + 未读标记 + PWA 角标 + 收到帮助记录 + **本轮新增**通知中心（筛选/分页/单条与全部已读/角标/直达详情） | 已超出；通知聚合/举报治理留 P2 |
+| 通知/回赞 | EachStar / Forem / Discourse | 通知类型筛选、未读计数、单条/批量已读、聚合 | 回赞提醒轮询 + 未读标记 + PWA 角标 + 收到帮助记录 + 通知中心（筛选/分页/单条与全部已读/角标/直达详情）+ **Batch 5 新增**按项目聚合视图与整组已读 | 已超出（聚合已补齐） |
 | 贡献历史趋势 | star-history | 星标历史曲线、按日聚合、0 值补点、空数据占位 | **本轮新增** 数据卡 420×236 近 14 天真实帮点 / Fork 折线（按北京时间自然日聚合真实 `user_star`/`user_fork` 事件、无事件补 0，详情 `trend`、公开页趋势 chip）；不伪造历史 | 本轮补齐（仍不做多仓对比 / 排名） |
 | 分享 OG 数据卡 | star-history | 1200×630 横向 OG 图，含仓库名、描述、指标与视觉层次；与 SVG 同源数据 | **本轮新增** `/card/:id/og.png` 1200×630 PNG（Eta SVG + resvg 渲染，含四项统计、近 14 天真实趋势、404 占位、亮色、300s 缓存）；公开页 `/p/` 与 `/s/` 的 `og:image` 已切换为动态图 | 本轮补齐（不复刻其金箔印章 / 手绘字体资产） |
 | 社区治理/审核 | Discourse / Forem | 信任等级、举报模型、审核处理 | **本轮新增** `card_report` 表 + 举报入口（原因/说明/自举报与重复举报校验/限流）+ 管理员举报队列与驳回/下架（下架联动结案同项目举报、项目各处下线、不泄漏用户 ID）；信任等级不做 | 举报与审核已补齐；信任等级按 StarBridge 定位不引入 |
@@ -27,6 +27,9 @@
 | 关注作者新项目通知 | Forem/Discourse 通知类型 | 关注对象发新内容进入通知中心 | **Batch 3 新增** 通知 `project` 类型（`project:<cardId>` 仅关注后新项目实时派生）、筛选/计数/单条与全部已读兼容、通知中心「关注动态」页签 | 已补齐 |
 | 最近互助动态 | daily.dev 信息流 / Forem 活动流 | 公开实时动态 feed | **Batch 3 新增** 公开 `GET /api/card/activity/recent`（真实 Star/Fork、最多 50 条、缓存 30 秒、不含用户 ID）+ 桌面侧栏卡片 + 移动默认折叠区 | 已补齐 |
 | 无障碍/性能/运维健康 | 内部质量审计 / Astra 运维 | axe、320px、懒加载、索引、健康探针 | **Batch 4 新增** axe-core 4.14.1 全状态 0 违规、320px 检查、头像懒加载、焦点环、索引审计、全局安全头；`/api/health` 可配置只读聚合信息 + `verify-release.sh` | 已补齐 |
+| 通知按项目聚合 | Forem / Discourse 通知分组 | 同主题通知合并、分组已读 | **Batch 5 新增** `GET /api/card/notifications?group=card` 按仓库分组（参与人/总数/未读/最新动作）、`POST read { cardId }` 整组已读、前端「逐条/按项目」切换与聚合卡片 | 已补齐 |
+| 全站 CSP 安全加固 | 内部质量审计遗留 / 行业基线 | nonce 白名单 CSP、禁止 object/iframe | **Batch 5 新增** 后端基础 CSP + 公开页每次渲染 nonce（关注脚本/分享跳转/JSON-LD）、香港入口与 Caddy/北京模板 SPA 基线 CSP；`style-src 'unsafe-inline'` 仅兼容 Element Plus 运行时样式 | 已补齐 |
+| 广场分组计数查询 | 全站质量审计遗留 | 聚合 JOIN 替代相关子查询、覆盖索引 | **Batch 5 改** `GROUPED_BASE_SELECT` 改用 `LEFT JOIN` 聚合计数，新增 `idx_user_star_type_card` / `idx_user_fork_type_card` 并由冒烟断言 | 已补齐 |
 | 客户端 | EachStar | 仅 Web | PWA + Android + Windows 客户端 | 已超出 |
 
 ## 拒收项
