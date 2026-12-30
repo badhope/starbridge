@@ -900,15 +900,29 @@ export default {
 
 .notifications-dialog .notice-group-repo {
   display: block;
-  margin-bottom: 2px;
+  margin: 0 0 2px;
+  overflow: visible;
   color: var(--sb-ink);
   font-size: 13.5px;
   font-weight: 700;
+  line-height: 1.35;
+  text-overflow: clip;
+  white-space: normal;
   overflow-wrap: anywhere;
 }
 
 .notifications-dialog .notice-group-item .notice-copy {
   gap: 1px;
+}
+
+.notifications-dialog .notice-group-item .notice-meta {
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+
+.notifications-dialog .notice-group-item .notice-meta time,
+.notifications-dialog .notice-group-item .notice-unread-tag {
+  white-space: nowrap;
 }
 
 @media (max-width: 640px) {
@@ -935,6 +949,20 @@ export default {
   .notifications-dialog .notice-item-read {
     height: 34px;
     padding: 0 8px;
+  }
+}
+
+@media (max-width: 420px) {
+  .notifications-dialog .notice-group-item {
+    flex-wrap: wrap;
+  }
+
+  .notifications-dialog .notice-group-item .notice-item-main {
+    flex: 1 1 100%;
+  }
+
+  .notifications-dialog .notice-group-item .notice-item-read {
+    margin-left: auto;
   }
 }
 </style>
