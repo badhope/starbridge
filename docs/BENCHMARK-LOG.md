@@ -79,6 +79,13 @@
 - 学 star-history 的「同源数据 + 错误占位 + 缓存」；不复刻金箔印章、手绘字体或 GitHub GraphQL 抓取。部署后端需 `npm ci --omit=dev` 安装 `@resvg/resvg-js`，宿主机需 Noto CJK 字体（本地与北京源站均已确认存在）。
 - 验证：后端 typecheck/build/严格检查；冒烟新增 PNG 签名/IHDR 1200×630/亮色/404/缓存头/公开页与分享页动态 og:image 断言；模板渲染截图检查暗色与 404 版式。
 
+### Batch 1：公开作者主页 `/u/:name` 与 Atom 订阅源 `/feed.xml`（Forem / daily.dev / Rubbish）
+
+- **ST-B1 公开作者主页**：`repository.getPublicAuthorProfile` 按公开昵称大小写不敏感找到有现存卡片的作者，返回最近 100 个项目与全量聚合统计（不返回 userId）；`GET /u/:name`（`?type=Gitee`）服务端渲染 `author_page.eta`：作者头像/昵称、公开项目数/收到帮点/收到 Fork/平台 Star、项目卡片列表、canonical、OG、`ProfilePage + Person + ItemList` JSON-LD、Atom 发现；不存在/非法/跨平台返回 404 品牌页（`noindex, follow`、`no-store`）。项目详情作者名（`authorPageUrl`）与 `/p/` 公开页作者名链接到作者主页；`sitemap.xml` 增加作者页 URL；响应式补齐 390/320px 导航换行与单列项目卡。
+- **ST-B2 Atom 订阅源**：`repository.getPublicFeedCards(30)` + `GET /feed.xml` 输出最新 30 个公开项目（`<feed xmlns=Atom>`、self/alternate link、id、published/updated、author name、语言 category、纯文本摘要）；`feed.eta` 由 Eta 自动 XML 转义；`application/atom+xml; charset=utf-8`、`nosniff`、`Cache-Control: public, max-age=300`；`partials/head_meta.eta` 与 `frontend/index.html` 加入 `rel=alternate` 自动发现。
+- **路由配置**：仓库内 `deploy/production/nginx-starbridge*.conf` 公开只读正则加入 `/u/`、`/feed.xml`，`frontend/Caddyfile` 与 `frontend/vite.config.js` 的 Workbox `navigateFallbackDenylist` 同步排除；香港入口 Nginx 实际配置同步并 reload。
+- **对比与拒绝**：学 Forem/daily.dev 的作者聚合页与 Rubbish/Forem 的订阅源；不引入粉丝数攀比、不让 Atom 输出未转义 HTML；关注/取关（ST-B3）留到 Batch 2。
+
 ### 验证记录
 
 - Wave 1–3（提交 `22646e7`，已上线）：`npm run typecheck` / `build` / 严格未使用检查、`node --check smoke-test.mjs`、Eta 数据卡转义测试通过；前端构建 337.66 kB / gzip 118.84 kB；本地 Playwright 桌面/移动贡献入口、数据卡预览 420×196 与 Markdown、无溢出无 pageerror；CI run `52580460413` 通过；线上 `/card/7.svg`、`?theme=light`、404、公开页数据卡/贡献链接与 Playwright 验收通过。

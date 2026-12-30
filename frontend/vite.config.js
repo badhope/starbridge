@@ -28,6 +28,8 @@ export default defineConfig(({ mode }) => {
             /^\/oauth\//,
             /^\/s\//,
             /^\/p\//,
+            /^\/u\//,
+            /^\/feed\.xml$/,
             /^\/badge\//,
             /^\/card\//,
             /^\/robots\.txt$/,

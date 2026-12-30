@@ -338,12 +338,21 @@ StarBridge（星桥）是一个基于 **EachStar** 改造而来的开源项目�
 - **管理员治理台**：`GET /api/card/account` 仅返回当前登录者昵称与 `isAdmin`（不返回 ID）；管理员账号通过 `ADMIN_ACCOUNTS` 配置（格式 `Type:username`，逗号分隔，默认 `GitHub:badhope`），`GET /api/card/@me` 同步返回 `isAdmin`。`GET /api/card/admin/reports?type=GitHub&status=open&page=1` 返回举报队列（20 条/页、`counts` 四种状态计数、项目快照 / 作者昵称 / 举报人昵称，不返回任何用户 ID），`POST /api/card/admin/reports/:id/resolve` 支持 `dismiss`（驳回）与 `remove_card`（下架项目，并把同一项目的其他待处理举报一并结案，备注 ≤200 字）；仅管理员可访问，非管理员 403 `ADMIN_ONLY`，重复处理 409。桌面账户下拉与移动账户抽屉仅对管理员显示「举报治理台」入口，`AdminReportsDialog` 支持待处理 / 已下架 / 已驳回 / 全部筛选、查看项目、填写处理备注、驳回、下架与加载更多；下架后项目从广场、详情、公开页、数据卡和 sitemap 中消失。
 - **文档与测试**：帮助 FAQ 新增举报问答、使用公约新增「举报与处理」、公告增至 30 条、`.env.example` 新增 `ADMIN_ACCOUNTS`；`docs/BENCHMARK-LOG.md` / `docs/BENCHMARK-MATRIX.md` 更新；冒烟脚本扩展趋势 14 天聚合、数据卡 420×236 / 折线 / 亮色、账号角色、举报校验、管理员队列与下架流程断言。
 
+> 持续迭代待办与自主执行队列见 [`docs/BACKLOG.zh-CN.md`](docs/BACKLOG.zh-CN.md)。
+
 ### 32. 动态 1200×630 OG 分享图（2026-12-30）
 
 - **新增 `GET /card/:id/og.png`**：把项目仓库名、作者、推荐语、四项统计（本站帮点 / Fork、平台 Star / Fork）与近 14 天真实帮点 / Fork 趋势渲染成 1200×630 PNG 分享图，供微信、X/Twitter、Telegram、Discord、Slack 等链接预览使用；支持 `?theme=light` 亮色主题与 `?type=Gitee`，不存在的项目返回 404 PNG 品牌占位图。
 - **实现方式**：新增 `backend/src/templates/og_card.eta` 用 Eta 转义生成 1200×630 SVG 版面，再通过 `@resvg/resvg-js` 在服务端渲染为 PNG（系统字体使用 Noto Serif / Sans CJK SC，Ubuntu 可安装 `fonts-noto-cjk`）；渲染成功缓存 `Cache-Control: public, max-age=300, stale-while-revalidate=300`，404 占位缓存 60 秒，响应带 `X-Content-Type-Options: nosniff` 与 `X-Robots-Tag: noindex, nofollow`；渲染异常时记录日志并 302 回退到通用 `/og-cover.png`，不影响公开页访问。
 - **页面接入**：`/p/:owner/:repo` 公开项目页与 `/s/:id` 分享预览页的 `og:image` / `twitter:image` 改为动态 `/card/:id/og.png`（1200×630），旧 `/og-cover.png` 保留给站点首页与兜底使用；Nginx / Caddy 现有 `/card/` 反代规则已覆盖新路径，PWA 导航回退也已排除 `/card/`，无需额外改配置。
 - **验证**：后端 typecheck / build / 严格未使用检查通过；冒烟新增 OG 图片 PNG 签名、IHDR 1200×630、亮色主题、404 占位、缓存/安全响应头及分享页/公开页动态 `og:image` 断言；本地以真实模板渲染并截图检查暗色/404 版式；线上 `/card/7/og.png`、`/p/badhope/starbridge` 与 `/s/6` 的 OG 元信息纳入部署验收。
+
+### 33. 公开作者主页与 Atom 订阅源（2026-12-30，Batch 1）
+
+- **公开作者主页 `/u/:name`**：服务端直出作者头像 / 昵称、公开项目列表（平台 Star / Fork、本站帮点 / Fork、语言、更新时间）、汇总统计（公开项目数、收到本站帮点 / Fork、平台 Star 合计）、canonical、OG/Twitter 与 `ProfilePage` JSON-LD；`?type=Gitee` 支持 Gitee 频道；昵称大小写不敏感，不存在的作者或非法昵称返回 404 品牌页（`noindex, follow`，不缓存）。项目详情弹窗的作者名与 `/p/:owner/:repo` 公开页均链接到作者主页；`sitemap.xml` 收录有公开项目的作者页；Gitee/桌面/移动端统一响应式样式（≤620px 导航自动换行、项目卡单列，390 / 320px 无横向溢出）。
+- **公开 Atom 订阅源 `/feed.xml`**：输出最新 30 个公开项目（标题、`/p/:owner/:repo` 链接、published/updated、作者公开昵称、语言 category、推荐语 / 仓库简介摘要），Eta 自动 XML 转义（不输出原始 HTML / 脚本），`application/atom+xml; charset=utf-8`、`Cache-Control: public, max-age=300`、`X-Content-Type-Options: nosniff`；站点 HTML head 与前端 `index.html` 增加 `<link rel="alternate" type="application/atom+xml" href="/feed.xml">` 自动发现。
+- **路由与部署配置同步**：仓库内 `deploy/production/nginx-starbridge*.conf` 的公开只读正则加入 `/u/` 与 `/feed.xml`，`frontend/Caddyfile` 与 PWA `navigateFallbackDenylist` 同步排除 `/u/`、`/feed.xml`；香港入口 Nginx 已 reload 并线上验收。
+- **持续迭代总计划**：新增 [`docs/BACKLOG.zh-CN.md`](docs/BACKLOG.zh-CN.md) 作为唯一真源，记录已交付基线、剩余待办（ST-B3 关注作者、ST-B4 关注作者新项目通知、ST-B5 最近互助动态、ST-B6 无障碍/性能复核、ST-B7 运维健康信息）、自主执行队列与 DoD；Batch 1 完成后按队列继续推进。
 
 ## 下载客户端（Android / Windows / PWA）
 
@@ -508,6 +517,8 @@ npm run preview        # 本地预览构建产物（带 /api 代理）
 | POST | `/api/card` | 发布 / 修改卡片（`cardId` 存在即修改），只需要 `title` 与选填 `context`，需要登录 |
 | GET | `/s/:id?type=GitHub` | 项目分享预览页：输出项目级 OG / Twitter 元信息并跳转站内 `/#/?card=id`；失效链接返回品牌 404 页 |
 | GET | `/p/:owner/:repo?type=GitHub` | 可被抓取的项目公开页：服务端直出标题、简介、Canonical、OG、JSON-LD、同作者项目、贡献入口、README 徽章/数据卡与帮点入口；未收录返回 404 |
+| GET | `/u/:name?type=GitHub` | 公开作者主页：服务端直出作者公开项目列表、平台 / 本站统计、Canonical、OG、`ProfilePage` JSON-LD 与 Atom 发现链接；不存在或非法昵称返回 404 品牌页 |
+| GET | `/feed.xml` | 公开 Atom 订阅源：最新 30 个公开项目（标题、公开页链接、时间、作者、语言、摘要），XML 转义，缓存 300 秒 |
 | GET | `/badge/:id.svg?type=GitHub` | 动态 SVG README 徽章，显示本站帮点数并可点击跳转项目公开页 |
 | GET | `/card/:id.svg?type=GitHub&theme=light\|dark` | README 项目数据卡 SVG（420×236）：仓库、简介、语言、本站帮点 / Fork、平台 Star / Fork 与近 14 天真实帮点 / Fork 趋势折线；支持 `theme=light` 亮色，404 返回占位 SVG |
 | GET | `/card/:id/og.png?type=GitHub&theme=light\|dark` | 动态 1200×630 OG 分享图 PNG：仓库、作者、推荐语、四项统计与近 14 天真实趋势；支持亮色，404 返回 404 PNG 占位图；缓存 300 秒 |

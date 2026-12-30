@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= it.title %></title>
+  <%~ include('partials/head_meta', it) %>
+  <style><%~ it.style %></style>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/"><span class="mark" aria-hidden="true">✦</span><strong>StarBridge<em>星桥</em></strong></a>
+    <nav><a href="/">项目广场</a><a href="<%= it.feedUrl %>">Atom 订阅</a><a href="https://github.com/badhope/starbridge" rel="noopener">本站已开源</a></nav>
+  </header>
+  <main>
+    <article class="card">
+      <section class="hero author-hero">
+        <div class="eyebrow">✦ 创作者档案 · 子夜星图</div>
+        <div class="author-head">
+          <span class="author-avatar">
+            <% if (it.authorAvatar) { %><img src="<%= it.authorAvatar %>" alt="" referrerpolicy="no-referrer" loading="lazy" onerror="this.remove()"><% } %>
+            <span><%= it.authorInitial %></span>
+          </span>
+          <div class="author-title">
+            <h1><%= it.authorName %></h1>
+            <p class="byline"><%= it.typeLabel %> 账号 · 在星桥递出 <%= it.itemCount %> 个公开项目</p>
+          </div>
+        </div>
+        <div class="author-stats" aria-label="作者项目统计">
+          <div><strong><%= it.itemCount %></strong><span>公开项目</span></div>
+          <div><strong><%= it.starTotal %></strong><span>收到本站帮点</span></div>
+          <div><strong><%= it.forkTotal %></strong><span>收到本站 Fork</span></div>
+          <div><strong><%= it.platformStarTotal %></strong><span>项目平台 Star</span></div>
+        </div>
+        <p class="context"><%= it.intro %></p>
+        <div class="actions">
+          <a class="btn primary" href="/">去星桥看看其他项目</a>
+          <a class="btn" href="<%= it.feedUrl %>" target="_blank" rel="noopener">Atom 订阅更新 ↗</a>
+        </div>
+      </section>
+      <section class="more author-projects">
+        <h2><%= it.authorName %> 的公开项目</h2>
+        <ul class="project-grid">
+          <% for (const item of it.items) { %>
+          <li>
+            <a class="project-item" href="<%= item.path %>">
+              <span class="project-head">
+                <span class="repo-mark mini" aria-hidden="true"><%= item.initial %></span>
+                <span class="project-head-copy">
+                  <strong><%= item.repoName %></strong>
+                  <small><%= item.updatedLabel %></small>
+                </span>
+              </span>
+              <span class="project-desc"><%= item.description %></span>
+              <span class="project-meta">
+                <% if (item.language) { %><span class="project-lang"><i style="background:<%= item.languageColor %>"></i><%= item.language %></span><% } %>
+                <span>平台 <%= item.platformStars %> Star · <%= item.platformForks %> Fork</span>
+                <span class="project-site">本站帮点 <%= item.starCount %> · Fork <%= item.forkCount %></span>
+              </span>
+            </a>
+          </li>
+          <% } %>
+        </ul>
+        <% if (it.itemCount > it.items.length) { %>
+        <p class="author-more-note">这里展示最近 <%= it.items.length %> 个项目；在星桥广场搜索作者名可查看完整列表。</p>
+        <% } %>
+      </section>
+    </article>
+  </main>
+  <footer>星点成桥 · 开源项目互助社区 · <a href="<%= it.base %>/">starbridge.badhope.top</a></footer>
+</body>
+</html>

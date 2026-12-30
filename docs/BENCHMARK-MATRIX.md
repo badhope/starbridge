@@ -21,6 +21,10 @@
 | 贡献历史趋势 | star-history | 星标历史曲线、按日聚合、0 值补点、空数据占位 | **本轮新增** 数据卡 420×236 近 14 天真实帮点 / Fork 折线（按北京时间自然日聚合真实 `user_star`/`user_fork` 事件、无事件补 0，详情 `trend`、公开页趋势 chip）；不伪造历史 | 本轮补齐（仍不做多仓对比 / 排名） |
 | 分享 OG 数据卡 | star-history | 1200×630 横向 OG 图，含仓库名、描述、指标与视觉层次；与 SVG 同源数据 | **本轮新增** `/card/:id/og.png` 1200×630 PNG（Eta SVG + resvg 渲染，含四项统计、近 14 天真实趋势、404 占位、亮色、300s 缓存）；公开页 `/p/` 与 `/s/` 的 `og:image` 已切换为动态图 | 本轮补齐（不复刻其金箔印章 / 手绘字体资产） |
 | 社区治理/审核 | Discourse / Forem | 信任等级、举报模型、审核处理 | **本轮新增** `card_report` 表 + 举报入口（原因/说明/自举报与重复举报校验/限流）+ 管理员举报队列与驳回/下架（下架联动结案同项目举报、项目各处下线、不泄漏用户 ID）；信任等级不做 | 举报与审核已补齐；信任等级按 StarBridge 定位不引入 |
+| 公开作者主页 | Forem 作者页 / daily.dev 创作者主页 | 作者聚合页、公开项目列表、SEO 资料 | **Batch 1 新增** `/u/:name`：服务端直出作者公开项目、平台/本站统计、`ProfilePage` JSON-LD、canonical/OG，详情与公开页作者名互链，sitemap 收录 | 已补齐（不引入粉丝/关注计数直到 ST-B3） |
+| 内容订阅 | Rubbish Atom / Forem Feed | 站点最新内容 Atom/RSS | **Batch 1 新增** `/feed.xml`：最新 30 个项目、Eta XML 转义、head 自动发现、300s 缓存；公开页/前端 index 均挂 alternate | 已补齐 |
+| 关注作者 | daily.dev 关注 / Forem follows | 关注/取关、关注列表、身份隔离 | 未实现（`docs/BACKLOG.zh-CN.md` ST-B3） | 下一批 Batch 2 |
+| 最近互助动态 | daily.dev 信息流 / Forem 活动流 | 公开实时动态 feed | 未实现（ST-B5） | 排队 Batch 3 |
 | 客户端 | EachStar | 仅 Web | PWA + Android + Windows 客户端 | 已超出 |
 
 ## 拒收项

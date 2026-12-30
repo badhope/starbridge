@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="zh-CN">
+  <title><%= it.title %></title>
+  <subtitle><%= it.subtitle %></subtitle>
+  <link href="<%= it.feedUrl %>" rel="self" type="application/atom+xml"/>
+  <link href="<%= it.siteUrl %>" rel="alternate" type="text/html"/>
+  <id><%= it.siteUrl %></id>
+  <updated><%= it.updated %></updated>
+  <icon><%= it.icon %></icon>
+  <author><name>StarBridge 星桥</name></author>
+<% for (const entry of it.entries) { %>  <entry>
+    <title><%= entry.title %></title>
+    <link href="<%= entry.url %>" rel="alternate" type="text/html"/>
+    <id><%= entry.id %></id>
+    <published><%= entry.published %></published>
+    <updated><%= entry.updated %></updated>
+    <author><name><%= entry.author %></name></author>
+<% if (entry.language) { %>    <category term="<%= entry.language %>"/>
+<% } %>    <summary type="text"><%= entry.summary %></summary>
+  </entry>
+<% } %></feed>

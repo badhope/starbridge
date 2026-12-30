@@ -44,6 +44,12 @@ export function projectPath(card: Pick<Card, 'title' | 'type'>): string {
   return card.type === 'Gitee' ? `${path}?type=Gitee` : path
 }
 
+/** 公开作者主页路径：/u/:name（Gitee 带 ?type=Gitee）。 */
+export function authorPath(type: AuthType, name: string): string {
+  const path = `/u/${encodeURIComponent(name)}`
+  return type === 'Gitee' ? `${path}?type=Gitee` : path
+}
+
 /** 动态 OG 分享图地址（1200×630 PNG，支持 ?theme=light|dark）。 */
 export function projectOgImageUrl(base: string, card: Pick<Card, 'id' | 'type'>): string {
   const typeSuffix = card.type === 'Gitee' ? '?type=Gitee' : ''

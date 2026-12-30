@@ -5,6 +5,7 @@ import { safeErrorSummary } from '../services/platform_http'
 import { repository } from '../stores'
 import type { AuthType, Card, CardOwner, CardTrend } from '../types'
 import {
+  authorPath,
   parsePublicType,
   projectOgImageUrl,
   projectPath,
@@ -538,13 +539,111 @@ function renderProjectPage(
     contrib,
     otherItems,
     base,
+    authorUrl: `${base}${authorPath(card.type, owner.name)}`,
   })
 }
 
-function renderPublicNotFoundPage(): string {
+function renderAuthorPage(
+  profile: {
+    owner: CardOwner
+    cards: Card[]
+    totalCards: number
+    starTotal: number
+    forkTotal: number
+    platformStarTotal: number
+    platformForkTotal: number
+  },
+  type: AuthType,
+  base: string,
+): string {
+  const authorName = profile.owner.name
+  const authorInitial =
+    Array.from(authorName.trim())[0]?.toUpperCase() || 'S'
+  const canonical = `${base}${authorPath(type, authorName)}`
+  const typeLabel = type === 'Gitee' ? 'Gitee' : 'GitHub'
+  const intro = `${authorName} 在星桥递出的公开项目。点进任意一个，能看到推荐语、贡献入口与最近帮点伙伴；如果刚好对你有用，欢迎顺手点一颗 Star，或去仓库提个小 issue / PR。`
+  const description = `${authorName} 在星桥发布 ${profile.totalCards} 个开源项目，共收到 ${profile.starTotal} 次站内帮点。来看看这些认真做的项目。`
+  const items = profile.cards.map((card) => {
+    const fullName = repoFullName(card.title)
+    const leaf = (fullName.includes('/') ? fullName.split('/').pop() : fullName) || '#'
+    const context = String(card.context || '').trim()
+    const repoDesc = String(card.repo?.description || '').trim()
+    const language = String(card.repo?.language || '').trim()
+    const updated = card.updatedAt instanceof Date ? card.updatedAt : new Date(card.updatedAt)
+    return {
+      path: projectPath(card),
+      title: fullName,
+      repoName: truncateText(fullName, 42),
+      initial: leaf.trim().charAt(0).toUpperCase() || '#',
+      description: truncateText(
+        context || repoDesc || '作者还没有补充推荐语，点进去看看吧。',
+        110,
+      ),
+      language: language ? truncateText(language, 14) : '',
+      languageColor: LANGUAGE_COLORS[language] || '#b98a3d',
+      platformStars: formatCardNumber(card.repo?.stars),
+      platformForks: formatCardNumber(card.repo?.forks),
+      starCount: formatCardNumber(card.starCount),
+      forkCount: formatCardNumber(card.forkCount),
+      updatedLabel: `更新于 ${updated.toISOString().slice(0, 10)}`,
+    }
+  })
+  const jsonLd = safeJsonLd({
+    '@context': 'https://schema.org',
+    '@type': 'ProfilePage',
+    url: canonical,
+    name: `${authorName} · StarBridge 星桥`,
+    description,
+    mainEntity: {
+      '@type': 'Person',
+      name: authorName,
+      ...(profile.owner.avatar ? { image: profile.owner.avatar } : {}),
+      url: canonical,
+    },
+    itemListElement: profile.cards.map((card, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      url: `${base}${projectPath(card)}`,
+      name: repoFullName(card.title),
+    })),
+  })
+  return renderTemplate('author_page', {
+    title: `${authorName} 的项目档案 · StarBridge 星桥`,
+    description,
+    canonical,
+    image: `${base}/og-cover.png`,
+    ogType: 'website',
+    jsonLd,
+    style: PUBLIC_STYLE(),
+    authorName,
+    authorInitial,
+    authorAvatar: profile.owner.avatar,
+    typeLabel,
+    itemCount: profile.totalCards,
+    starTotal: profile.starTotal,
+    forkTotal: profile.forkTotal,
+    platformStarTotal: profile.platformStarTotal,
+    platformForkTotal: profile.platformForkTotal,
+    intro,
+    feedUrl: `${base}/feed.xml`,
+    items,
+    base,
+  })
+}
+
+function renderPublicNotFoundPage(options: {
+  title?: string
+  description?: string
+  heading?: string
+  message?: string
+} = {}): string {
   return renderTemplate('public_not_found', {
-    title: '这个项目不在星桥广场 · StarBridge 星桥',
-    description: '这个仓库还没有被发布到星桥，或者已经由作者删除。去项目广场看看其他开源项目吧。',
+    title: options.title || '这个项目不在星桥广场 · StarBridge 星桥',
+    description:
+      options.description ||
+      '这个仓库还没有被发布到星桥，或者已经由作者删除。去项目广场看看其他开源项目吧。',
+    heading: options.heading,
+    message: options.message,
     ogType: 'website',
     style: PUBLIC_STYLE(),
   })
@@ -569,7 +668,10 @@ Sitemap: ${base}/sitemap.xml
 
   async getSitemap(ctx: Context) {
     const base = siteBase(ctx)
-    const cards = await repository.getPublicCardIndex()
+    const [cards, authors] = await Promise.all([
+      repository.getPublicCardIndex(),
+      repository.getPublicAuthorIndex(),
+    ])
     const urls = [
       {
         loc: `${base}/`,
@@ -583,10 +685,99 @@ Sitemap: ${base}/sitemap.xml
         changefreq: 'daily',
         priority: '0.8',
       })),
+      ...authors.map((author) => ({
+        loc: `${base}${authorPath(author.type, author.name)}`,
+        lastmod: '',
+        changefreq: 'weekly',
+        priority: '0.6',
+      })),
     ]
     ctx.type = 'application/xml; charset=utf-8'
     ctx.set('Cache-Control', 'public, max-age=300')
     ctx.body = renderTemplate('sitemap', { urls })
+  }
+
+  /** 公开作者主页：/u/:name，服务端直出作者公开项目与统计（不返回 userId）。 */
+  async getAuthorPage(ctx: Context) {
+    const name = parseRepoParam(ctx.params.name)
+    const type = parsePublicType(ctx.query.type)
+    const base = siteBase(ctx)
+    ctx.type = 'text/html; charset=utf-8'
+    ctx.set('X-Content-Type-Options', 'nosniff')
+    if (!name) {
+      ctx.status = 404
+      ctx.set('Cache-Control', 'no-store')
+      ctx.set('X-Robots-Tag', 'noindex, follow')
+      ctx.body = renderPublicNotFoundPage({
+        title: '这个作者不在星桥广场 · StarBridge 星桥',
+        description: '作者昵称格式不正确，去星桥看看其他开源项目吧。',
+        heading: '这个作者不在星桥广场',
+        message: '作者昵称格式不正确，或者还没有在星桥发布公开项目。去广场看看别的仓库吧。',
+      })
+      return
+    }
+    const profile = await repository.getPublicAuthorProfile(type, name)
+    if (!profile) {
+      ctx.status = 404
+      ctx.set('Cache-Control', 'no-store')
+      ctx.set('X-Robots-Tag', 'noindex, follow')
+      ctx.body = renderPublicNotFoundPage({
+        title: '这个作者不在星桥广场 · StarBridge 星桥',
+        description: '这个作者还没有在星桥发布公开项目，或者项目已经全部下线。',
+        heading: '这个作者还没有公开项目',
+        message: '这个作者还没有在星桥递出公开仓库，或者项目已经全部下线。去广场看看其他项目吧。',
+      })
+      return
+    }
+    ctx.status = 200
+    ctx.set('Cache-Control', 'public, max-age=300')
+    ctx.set('X-Robots-Tag', 'index, follow')
+    ctx.body = renderAuthorPage(profile, type, base)
+  }
+
+  /** 公开 Atom 订阅源：最新 30 个公开项目。 */
+  async getFeed(ctx: Context) {
+    const base = siteBase(ctx)
+    const cards = await repository.getPublicFeedCards(30)
+    const entries = cards.map((card) => {
+      const fullName = repoFullName(card.title)
+      const owner = ownerOf(card)
+      const context = String(card.context || '').trim()
+      const repoDesc = String(card.repo?.description || '').trim()
+      const url = `${base}${projectPath(card)}`
+      const created = card.createdAt instanceof Date ? card.createdAt : new Date(card.createdAt)
+      const updated = card.updatedAt instanceof Date ? card.updatedAt : new Date(card.updatedAt)
+      return {
+        title: fullName,
+        url,
+        id: url,
+        published: created.toISOString(),
+        updated: updated.toISOString(),
+        author: owner.name,
+        language: String(card.repo?.language || '').trim(),
+        summary: truncateText(
+          context || repoDesc || '来星桥看看这个开源项目，顺手帮它点一颗星。',
+          180,
+        ),
+      }
+    })
+    const latest = cards[0]
+    const updated =
+      latest && latest.updatedAt
+        ? (latest.updatedAt instanceof Date ? latest.updatedAt : new Date(latest.updatedAt)).toISOString()
+        : new Date().toISOString()
+    ctx.type = 'application/atom+xml; charset=utf-8'
+    ctx.set('X-Content-Type-Options', 'nosniff')
+    ctx.set('Cache-Control', 'public, max-age=300')
+    ctx.body = renderTemplate('feed', {
+      title: 'StarBridge 星桥 · 最新项目',
+      subtitle: '星点成桥，发现认真做的开源项目',
+      siteUrl: `${base}/`,
+      feedUrl: `${base}/feed.xml`,
+      icon: `${base}/icons/icon-192.png`,
+      updated,
+      entries,
+    })
   }
 
   async getProjectPage(ctx: Context) {

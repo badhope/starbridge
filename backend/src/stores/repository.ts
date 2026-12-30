@@ -1264,6 +1264,134 @@ export class RepositoryPostgres {
   }
 
   /**
+   * 公开作者主页：按公开昵称大小写不敏感找到有现存卡片的作者，返回作者公开资料、
+   * 最近 100 个公开项目与全量聚合统计（不返回 userId）。
+   */
+  async getPublicAuthorProfile(
+    type: AuthType,
+    name: string,
+  ): Promise<{
+    owner: CardOwner
+    cards: Card[]
+    totalCards: number
+    starTotal: number
+    forkTotal: number
+    platformStarTotal: number
+    platformForkTotal: number
+  } | undefined> {
+    const authorResult = await this.pool.query(
+      `SELECT u.id, u.name, u.avatar
+       FROM users u
+       WHERE u.type = $1
+         AND lower(u.name) = lower($2)
+         AND EXISTS (
+           SELECT 1 FROM cards c WHERE c.type = u.type AND c.user_id = u.id
+         )
+       ORDER BY CASE WHEN u.name = $2 THEN 0 ELSE 1 END, u.id ASC
+       LIMIT 1`,
+      [type, name],
+    )
+    const author = authorResult.rows[0] as
+      | { id: string; name: string; avatar: string }
+      | undefined
+    if (!author) return undefined
+    const [cardsResult, statsResult] = await Promise.all([
+      this.pool.query(
+        `SELECT cards.*,
+           COALESCE(owners.name, '') AS owner_name,
+           COALESCE(owners.avatar, '') AS owner_avatar,
+           (SELECT COUNT(*)::int FROM user_star us
+            WHERE us.type = cards.type AND us.card_id = cards.id) AS star_count,
+           (SELECT COUNT(*)::int FROM user_fork uf
+            WHERE uf.type = cards.type AND uf.card_id = cards.id) AS fork_count
+         FROM cards
+         LEFT JOIN users owners
+           ON owners.type = cards.type AND owners.id = cards.user_id
+         WHERE cards.type = $1 AND cards.user_id = $2
+         ORDER BY cards.updated_at DESC, cards.id DESC
+         LIMIT 100`,
+        [type, author.id],
+      ),
+      this.pool.query(
+        `SELECT
+           (SELECT COUNT(*)::int FROM cards
+            WHERE type = $1 AND user_id = $2) AS total_cards,
+           (SELECT COUNT(*)::int FROM user_star us
+            JOIN cards c ON c.type = us.type AND c.id = us.card_id
+            WHERE us.type = $1 AND c.user_id = $2) AS star_total,
+           (SELECT COUNT(*)::int FROM user_fork uf
+            JOIN cards c ON c.type = uf.type AND c.id = uf.card_id
+            WHERE uf.type = $1 AND c.user_id = $2) AS fork_total,
+           (SELECT COALESCE(SUM(
+              CASE WHEN (c.repo_meta->>'stars') ~ '^[0-9]+$'
+                THEN (c.repo_meta->>'stars')::bigint ELSE 0 END
+            ), 0)::bigint
+            FROM cards c
+            WHERE c.type = $1 AND c.user_id = $2) AS platform_star_total,
+           (SELECT COALESCE(SUM(
+              CASE WHEN (c.repo_meta->>'forks') ~ '^[0-9]+$'
+                THEN (c.repo_meta->>'forks')::bigint ELSE 0 END
+            ), 0)::bigint
+            FROM cards c
+            WHERE c.type = $1 AND c.user_id = $2) AS platform_fork_total`,
+        [type, author.id],
+      ),
+    ])
+    const stats = statsResult.rows[0] as Record<string, number | string | null>
+    const cards = (cardsResult.rows as CardRow[]).map(toCard)
+    return {
+      owner: {
+        name: (author.name || '').trim() || cards[0]?.owner?.name || name,
+        avatar: (author.avatar || '').trim(),
+      },
+      cards,
+      totalCards: Number(stats?.total_cards ?? cards.length),
+      starTotal: Number(stats?.star_total ?? 0),
+      forkTotal: Number(stats?.fork_total ?? 0),
+      platformStarTotal: Number(stats?.platform_star_total ?? 0),
+      platformForkTotal: Number(stats?.platform_fork_total ?? 0),
+    }
+  }
+
+  /** 公开 Atom 订阅源：最新公开项目（不返回 userId）。 */
+  async getPublicFeedCards(limit = 30): Promise<Card[]> {
+    const safeLimit = Math.min(Math.max(1, Math.floor(limit) || 30), 100)
+    const result = await this.pool.query(
+      `SELECT cards.*,
+         COALESCE(owners.name, '') AS owner_name,
+         COALESCE(owners.avatar, '') AS owner_avatar,
+         (SELECT COUNT(*)::int FROM user_star us
+          WHERE us.type = cards.type AND us.card_id = cards.id) AS star_count,
+         (SELECT COUNT(*)::int FROM user_fork uf
+          WHERE uf.type = cards.type AND uf.card_id = cards.id) AS fork_count
+       FROM cards
+       LEFT JOIN users owners
+         ON owners.type = cards.type AND owners.id = cards.user_id
+       ORDER BY cards.created_at DESC, cards.id DESC
+       LIMIT $1`,
+      [safeLimit],
+    )
+    return (result.rows as CardRow[]).map(toCard)
+  }
+
+  /** 站点地图用：有现存公开项目的作者（公开昵称与平台类型）。 */
+  async getPublicAuthorIndex(): Promise<{ type: AuthType; name: string }[]> {
+    const result = await this.pool.query(
+      `SELECT DISTINCT u.type, u.name
+       FROM users u
+       WHERE u.name <> ''
+         AND EXISTS (
+           SELECT 1 FROM cards c WHERE c.type = u.type AND c.user_id = u.id
+         )
+       ORDER BY u.type ASC, lower(u.name) ASC`,
+    )
+    return (result.rows as { type: AuthType; name: string }[]).map((row) => ({
+      type: row.type,
+      name: String(row.name || '').trim(),
+    }))
+  }
+
+  /**
    * 近 N 天（默认 14）站内真实 Star/Fork 新增趋势，按北京时间自然日聚合。
    * 只统计现存卡片收到的真实事件；没有新增的日期补 0，避免曲线从半空开始。
    */

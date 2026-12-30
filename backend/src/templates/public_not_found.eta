@@ -14,8 +14,8 @@
   <main>
     <article class="card empty">
       <div class="mark" aria-hidden="true">✦</div>
-      <h1>这个项目不在星桥广场</h1>
-      <p>可能它还没有被作者递上来，或者已经被删除。广场上还有别的仓库在等一颗星。</p>
+      <h1><%= it.heading || '这个项目不在星桥广场' %></h1>
+      <p><%= it.message || '可能它还没有被作者递上来，或者已经被删除。广场上还有别的仓库在等一颗星。' %></p>
       <a class="btn primary" href="/">去项目广场看看</a>
     </article>
   </main>

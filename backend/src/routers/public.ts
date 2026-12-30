@@ -9,6 +9,8 @@ export const getPublicMiddleware = () => {
   router.get('/robots.txt', limiter, controller.getRobots)
   router.get('/sitemap.xml', limiter, controller.getSitemap)
   router.get('/p/:owner/:repo', limiter, controller.getProjectPage)
+  router.get('/u/:name', limiter, controller.getAuthorPage)
+  router.get('/feed.xml', limiter, controller.getFeed)
   router.get('/badge/:id', limiter, controller.getBadge)
   router.get('/card/:id/og.png', limiter, controller.getProjectOgImage)
   router.get('/card/:id', limiter, controller.getProjectCard)

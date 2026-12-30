@@ -20,7 +20,7 @@
           <span class="repo-mark" aria-hidden="true"><%= it.mark %></span>
           <div>
             <h1><%= it.fullName %></h1>
-            <p class="byline"><%= it.ownerName %> 的作品 · <%= it.typeLabel %></p>
+            <p class="byline"><a href="<%= it.authorUrl %>"><%= it.ownerName %></a> 的作品 · <%= it.typeLabel %> · <a href="<%= it.authorUrl %>">作者主页</a></p>
           </div>
         </div>
         <p class="context"><%= it.primaryContext %></p>

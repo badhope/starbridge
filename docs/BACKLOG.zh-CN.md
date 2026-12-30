@@ -1,0 +1,66 @@
+# StarBridge 持续迭代总计划与自主执行队列
+
+> 唯一真源：后续新增/补齐能力按本文件队列推进，每完成一批就更新勾选、提交、三端同步、CI、部署验收与进度日志，不再等用户逐轮说「继续」。更新时间：2026-12-30。
+
+## 0. 当前基线（已完成，不再重复造）
+
+| 能力 | 落地摘要 | 验收/提交 |
+| --- | --- | --- |
+| 纯互 Star/Fork 核心 | 发布归属校验、真实登录、1:1 回赞提醒、每日/分钟/间隔风控、回赞配额 | 早期提交 + CI 冒烟 |
+| 广场与项目详情 | 按作者分组/折叠、搜索、语言/主题筛选、4 种排序、详情弹窗、作者其他项目 | 早期提交 + Playwright |
+| 分享与品牌 | `/s/:id`、`/p/:owner/:repo`、徽章、数据卡 420×236（近 14 天真实趋势）、动态 1200×630 OG 图、二维码、PWA Share Target、Android/Windows 壳 | `22646e7` / `5a9d883` / `d283729` |
+| 收藏与密度 | `user_bookmark` + 我的收藏弹窗、舒适/紧凑密度本地持久化 | `f6325ef` |
+| 贡献引导 | good first issue / Issue / PR 入口、`docs/CONTRIBUTING.md`、公约 | `22646e7` |
+| 通知中心 | 收到 Star/Fork 通知、类型/未读筛选、单条/全部已读、顶栏角标、直达详情 | `6730dff` |
+| 举报与治理台 | `card_report`、举报弹窗、管理员队列/驳回/下架（联动结案、留痕、不泄漏 ID） | `06d4402` 系列 |
+| 对标收口 | `benchmarks/notes/INDEX.md`、M0–M6 全勾、不引入边界明确 | `7275104` |
+
+## 1. 自主推进规则
+
+1. 每轮从下方队列取第一个未勾选的 P1 项（P1 全部完成后才做 P2），按「实现 → 后端 typecheck/build/严格未使用检查 → 前端 build → 本地/CI 测试 → 真实截图检查（桌面 1440、移动 390/320）→ 文档/公告/帮助同步 → 独立 commit → 三端 push → CI 通过 → 部署并线上复验 → 更新本文件勾选与执行日志 → 更新记忆」闭环完成。
+2. 新需求必须落到真实代码、接口、页面、测试与可验收结果，不写只能挂在文档里的占位项。
+3. 涉及数据库变更先同步 `backend/createTables.sql` 与 `ensureSchema()`，并在 CI 冒烟中覆盖权限、边界与清理表。
+4. 不触碰其他项目资源；部署只动 StarBridge 北京源站与香港入口已有 Nginx 配置，失败必须回滚并保留旧版本可用。
+5. 新增页面/功能必须自己截图检查（本地模板渲染或预览 + 线上真实页面），发现视觉问题先修复再交付。
+
+## 2. 全量待办清单
+
+| ID | 优先级 | 参考来源 | 能力 | 落点 | 验收标准 | 状态 |
+| --- | --- | --- | --- | --- | --- | --- |
+| ST-B1 | P1 | Forem 作者页 / daily.dev 创作者主页 | **公开作者主页** `/u/:owner`：服务端渲染作者头像/昵称、公开项目列表（带平台与本站统计）、汇总帮点/Fork、SEO/OG/JSON-LD，项目详情与公开页可点击作者进入，sitemap 收录，Gitee `?type=Gitee` | `backend/src/controller/public.ts`、新模板 `author_page.eta` + `public.css`、`repository.getPublicAuthorProfile`、`utils/public.ts`、`frontend ProjectDetailDialog.vue`、`project_page.eta`、Nginx/Caddy/PWA 路由 | 200 HTML 含作者、项目链接、canonical、OG、JSON-LD；不存在/非法返回 404 品牌页；sitemap 含作者页；公开项目页与详情有作者主页链接；桌面/移动无溢出、截图通过；冒烟断言 | [ ] |
+| ST-B2 | P1 | Rubbish/Forem Atom 订阅 | **公开 Atom 订阅源** `/feed.xml`：最新 30 个公开项目（标题、链接、更新时间、推荐语摘要、作者、语言），XML 正确转义；自动发现 `<link rel="alternate" type="application/atom+xml">`，robots/sitemap 兼容，缓存 300 秒 | `backend/src/controller/public.ts`、`feed.eta`、`repository.getPublicFeedCards`、`partials/head_meta.eta`、`frontend/index.html`、Nginx/Caddy/PWA、README | 200 `application/atom+xml`、XML 可解析、条目链接指向 `/p/:owner/:repo`、不输出原始 HTML/脚本；缓存与安全头；冒烟断言；线上可访问 | [ ] |
+| ST-B3 | P1 | daily.dev 关注 / Forem follows | **关注作者**：`user_follow (type, follower_id, followee_id)` 幂等关注/取消、不能关注自己、关注数/粉丝数公开聚合不泄漏 ID；作者主页与项目详情显示关注按钮/数量；「我的仓库」或账户入口可看「我关注的作者」列表；关注作者不改变 1:1 Star 语义 | `backend/createTables.sql`、`ensureSchema()`、types/repository/controller/router、`frontend` 关注按钮与对话框、help/公告 | 冒烟覆盖幂等、自关注 403/400、跨平台 403、列表只 join 现存作者、分页、不泄漏 ID；桌面/移动截图验收 | [ ] |
+| ST-B4 | P2 | Forem/Discourse 通知类型 | **关注作者新项目通知**：扩展通知中心类型（关注作者发布新仓库），与现有 Star/Fork 通知共存，不复制业务数据；未读计数/筛选/已读兼容 | `user_notification_read`、通知查询、`NotificationCenter.vue` | 新项目事件只对关注者生成、不泄漏 ID、筛选/已读正常、冒烟与截图验收 | [ ] |
+| ST-B5 | P2 | daily.dev 信息流 / Forem 活动流 | **广场「最近互助」动态**：公开最近真实 Star/Fork 事件流（仅公开昵称、目标仓库、动作、时间，不泄漏 ID），可点击进详情；空态与缓存；桌面侧栏/移动折叠区 | repository 新查询、`GET /api/card/activity/recent`、前端组件 | 只含真实事件、join 现存卡片、限制条数/分页、隐私检查、截图验收 | [ ] |
+| ST-B6 | P2 | 全站质量审计 | **无障碍、性能与移动端复核**：键盘焦点/ARIA/对比度、320px 关键页、图片懒加载、接口 N+1 与慢查询索引检查、缓存头核对 | 前后端 + 公开页模板 | axe/人工检查、关键页无横向溢出/无 pageerror、慢查询有索引/上限；记录审计结果 | [ ] |
+| ST-B7 | P2 | Astra/Rubbish 运维 | **结构化运维健康信息**：`/api/health` 支持可配置的只读聚合信息（不泄内部错误），发布脚本版本校验/构建信息记录到部署日志 | `backend/src/app.ts`、deploy 文档 | 不改变现有健康响应兼容性，错误不泄漏，文档同步 | [ ] |
+
+## 3. 执行队列（按批推进）
+
+| 批次 | 对应条目 | 完成定义（DoD） | 状态 |
+| --- | --- | --- | --- |
+| Batch 1（公开页与订阅） | ST-B1 + ST-B2 | 后端/前端测试与 CI 通过；本地模板/线上真实截图验收；公告/帮助/README/对标文档同步；三端同步并部署 | 进行中 |
+| Batch 2（关注作者） | ST-B3 | 表/接口/按钮/列表/冒烟与截图完整；不泄漏 ID；跨平台与限流校验 | 待开始 |
+| Batch 3（通知与动态） | ST-B4 + ST-B5 | 通知类型扩展与最近互助流上线、隐私与空态检查 | 待开始 |
+| Batch 4（质量与运维） | ST-B6 + ST-B7 | 全站审计记录、性能/无障碍修复与健康信息收口 | 待开始 |
+
+## 4. 明确不做的不采纳边界
+
+- 星币、悬赏、付费加权、自动刷 Star、批量回赞、机器人互赞：与纯互助定位冲突，永久不做。
+- 明文身份 Cookie、前端可读 OAuth Token、仓库内私钥、Token 入公开仓：安全反模式，永久不做。
+- 信任等级/积分等级游戏化、GitHub GraphQL 抓取与多仓排名、satori/金箔印章等重型/装饰资产、多租户与邮件通知体系：与当前定位和轻量运维要求不符，不引入。
+
+## 5. Definition of Done（每批必须满足）
+
+1. 代码与接口（含 `createTables.sql` / `ensureSchema()` / 路由 / 权限 / 限流 / 转义 / 缓存头）完整落地，没有旧版本兼容垃圾。
+2. 后端 `npm run typecheck`、`npm run build`、`npx tsc --noEmit --noUnusedLocals --noUnusedParameters`、`node --check scripts/smoke-test.mjs`；前端 `npm run build`；CI 冒烟通过。
+3. Playwright 覆盖桌面 1440 与移动 390/320，无横向溢出、无 pageerror；自己截图检查并记录问题修复。
+4. README / 帮助 FAQ / 公告 / `docs/BENCHMARK-LOG.md` / `docs/BENCHMARK-MATRIX.md` / 本文件进度日志同步。
+5. 三端 main 与 `v1.0.0` tag 对齐；涉及线上时部署北京源站、复验线上接口与页面、清理旧备份。
+
+## 6. 执行日志
+
+| 日期 | 批次 | 提交 | CI | 结果 |
+| --- | --- | --- | --- | --- |
+| 2026-12-30 | 基线 | `7275104` | `52647384511` success | 对标 M0–M6 收口，动态 OG 图与趋势数据卡已上线 |
+| 2026-12-30 | Batch 1 | 待提交 | 待跑 | ST-B1 公开作者主页 + ST-B2 Atom 订阅源：实现中 |

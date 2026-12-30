@@ -84,7 +84,13 @@
                     @error="ownerAvatarBroken = true"
                   />
                 </span>
-                <span class="detail-owner-name">{{ ownerName }}</span>
+                <a
+                  class="detail-owner-name detail-owner-link"
+                  :href="authorPageUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  :title="`查看 ${ownerName} 的公开作者主页`"
+                >{{ ownerName }}</a>
                 <span class="detail-author-sep">·</span>
                 <span class="detail-author-role">{{ card.isOwner ? '你发布的项目' : '项目作者' }}</span>
               </div>
@@ -468,6 +474,11 @@ export default {
     },
     ownerInitial() {
       return this.nameInitial(this.ownerName)
+    },
+    authorPageUrl() {
+      if (!this.card) return '/'
+      const type = this.card.type === 'Gitee' ? '?type=Gitee' : ''
+      return `/u/${encodeURIComponent(this.ownerName)}${type}`
     },
     description() {
       const context = String(this.card?.context || '').trim()
@@ -1598,6 +1609,17 @@ export default {
     display: none;
   }
 }
+.detail-owner-link {
+  text-decoration: none;
+  border-bottom: 1px solid rgba(120, 110, 96, 0.28);
+  transition: color 0.16s ease, border-color 0.16s ease;
+}
+
+.detail-owner-link:hover {
+  color: var(--sb-primary);
+  border-bottom-color: var(--sb-primary);
+}
+
 .detail-chip.trend-stat .app-icon {
   color: var(--sb-gold, #b98a3d);
 }

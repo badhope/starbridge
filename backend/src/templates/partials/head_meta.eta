@@ -12,3 +12,4 @@
 <meta name="theme-color" content="#061320">
 <% if (it.jsonLd) { %><script type="application/ld+json"><%~ it.jsonLd %></script>
 <% } %>
+<link rel="alternate" type="application/atom+xml" title="StarBridge 星桥 · 最新项目" href="/feed.xml">
