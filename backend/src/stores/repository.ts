@@ -1383,7 +1383,7 @@ export class RepositoryPostgres {
          AND EXISTS (
            SELECT 1 FROM cards c WHERE c.type = u.type AND c.user_id = u.id
          )
-       ORDER BY u.type ASC, lower(u.name) ASC`,
+       ORDER BY u.type ASC, u.name ASC`,
     )
     return (result.rows as { type: AuthType; name: string }[]).map((row) => ({
       type: row.type,
