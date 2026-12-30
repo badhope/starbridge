@@ -187,7 +187,10 @@ async function main() {
     assert.equal(res.json.database.ok, true)
     assert.equal(typeof res.json.database.latencyMs, 'number')
   }
-  ok('健康检查（含可配置只读聚合信息与安全响应头）')
+  res = await api('HEAD', '/api/health')
+  assert.equal(res.status, 200)
+  assert.equal(res.headers.get('cache-control'), 'no-store')
+  ok('健康检查（含可配置只读聚合信息与安全响应头，GET/HEAD 均可探活）')
 
   res = await api('GET', '/api/card/grouped?type=GitHub')
   assert.equal(res.status, 200)

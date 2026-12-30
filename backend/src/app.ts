@@ -92,7 +92,7 @@ const processStartedAt = Date.now()
 
 // 健康检查：供 Docker / 负载均衡探活；HEALTH_DETAILS=1 时追加只读聚合信息（绝不返回内部错误）
 app.use(async (ctx, next) => {
-  if (ctx.method === 'GET' && ctx.path === '/api/health') {
+  if ((ctx.method === 'GET' || ctx.method === 'HEAD') && ctx.path === '/api/health') {
     ctx.set('Cache-Control', 'no-store')
     const pingStarted = Date.now()
     try {
