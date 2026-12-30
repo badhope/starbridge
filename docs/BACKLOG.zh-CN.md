@@ -27,8 +27,8 @@
 
 | ID | 优先级 | 参考来源 | 能力 | 落点 | 验收标准 | 状态 |
 | --- | --- | --- | --- | --- | --- | --- |
-| ST-B1 | P1 | Forem 作者页 / daily.dev 创作者主页 | **公开作者主页** `/u/:owner`：服务端渲染作者头像/昵称、公开项目列表（带平台与本站统计）、汇总帮点/Fork、SEO/OG/JSON-LD，项目详情与公开页可点击作者进入，sitemap 收录，Gitee `?type=Gitee` | `backend/src/controller/public.ts`、新模板 `author_page.eta` + `public.css`、`repository.getPublicAuthorProfile`、`utils/public.ts`、`frontend ProjectDetailDialog.vue`、`project_page.eta`、Nginx/Caddy/PWA 路由 | 200 HTML 含作者、项目链接、canonical、OG、JSON-LD；不存在/非法返回 404 品牌页；sitemap 含作者页；公开项目页与详情有作者主页链接；桌面/移动无溢出、截图通过；冒烟断言 | [ ] |
-| ST-B2 | P1 | Rubbish/Forem Atom 订阅 | **公开 Atom 订阅源** `/feed.xml`：最新 30 个公开项目（标题、链接、更新时间、推荐语摘要、作者、语言），XML 正确转义；自动发现 `<link rel="alternate" type="application/atom+xml">`，robots/sitemap 兼容，缓存 300 秒 | `backend/src/controller/public.ts`、`feed.eta`、`repository.getPublicFeedCards`、`partials/head_meta.eta`、`frontend/index.html`、Nginx/Caddy/PWA、README | 200 `application/atom+xml`、XML 可解析、条目链接指向 `/p/:owner/:repo`、不输出原始 HTML/脚本；缓存与安全头；冒烟断言；线上可访问 | [ ] |
+| ST-B1 | P1 | Forem 作者页 / daily.dev 创作者主页 | **公开作者主页** `/u/:owner`：服务端渲染作者头像/昵称、公开项目列表（带平台与本站统计）、汇总帮点/Fork、SEO/OG/JSON-LD，项目详情与公开页可点击作者进入，sitemap 收录，Gitee `?type=Gitee` | `backend/src/controller/public.ts`、新模板 `author_page.eta` + `public.css`、`repository.getPublicAuthorProfile`、`utils/public.ts`、`frontend ProjectDetailDialog.vue`、`project_page.eta`、Nginx/Caddy/PWA 路由 | 200 HTML 含作者、项目链接、canonical、OG、JSON-LD；不存在/非法返回 404 品牌页；sitemap 含作者页；公开项目页与详情有作者主页链接；桌面/移动无溢出、截图通过；冒烟断言 | [x]
+| ST-B2 | P1 | Rubbish/Forem Atom 订阅 | **公开 Atom 订阅源** `/feed.xml`：最新 30 个公开项目（标题、链接、更新时间、推荐语摘要、作者、语言），XML 正确转义；自动发现 `<link rel="alternate" type="application/atom+xml">`，robots/sitemap 兼容，缓存 300 秒 | `backend/src/controller/public.ts`、`feed.eta`、`repository.getPublicFeedCards`、`partials/head_meta.eta`、`frontend/index.html`、Nginx/Caddy/PWA、README | 200 `application/atom+xml`、XML 可解析、条目链接指向 `/p/:owner/:repo`、不输出原始 HTML/脚本；缓存与安全头；冒烟断言；线上可访问 | [x]
 | ST-B3 | P1 | daily.dev 关注 / Forem follows | **关注作者**：`user_follow (type, follower_id, followee_id)` 幂等关注/取消、不能关注自己、关注数/粉丝数公开聚合不泄漏 ID；作者主页与项目详情显示关注按钮/数量；「我的仓库」或账户入口可看「我关注的作者」列表；关注作者不改变 1:1 Star 语义 | `backend/createTables.sql`、`ensureSchema()`、types/repository/controller/router、`frontend` 关注按钮与对话框、help/公告 | 冒烟覆盖幂等、自关注 403/400、跨平台 403、列表只 join 现存作者、分页、不泄漏 ID；桌面/移动截图验收 | [ ] |
 | ST-B4 | P2 | Forem/Discourse 通知类型 | **关注作者新项目通知**：扩展通知中心类型（关注作者发布新仓库），与现有 Star/Fork 通知共存，不复制业务数据；未读计数/筛选/已读兼容 | `user_notification_read`、通知查询、`NotificationCenter.vue` | 新项目事件只对关注者生成、不泄漏 ID、筛选/已读正常、冒烟与截图验收 | [ ] |
 | ST-B5 | P2 | daily.dev 信息流 / Forem 活动流 | **广场「最近互助」动态**：公开最近真实 Star/Fork 事件流（仅公开昵称、目标仓库、动作、时间，不泄漏 ID），可点击进详情；空态与缓存；桌面侧栏/移动折叠区 | repository 新查询、`GET /api/card/activity/recent`、前端组件 | 只含真实事件、join 现存卡片、限制条数/分页、隐私检查、截图验收 | [ ] |
@@ -39,7 +39,7 @@
 
 | 批次 | 对应条目 | 完成定义（DoD） | 状态 |
 | --- | --- | --- | --- |
-| Batch 1（公开页与订阅） | ST-B1 + ST-B2 | 后端/前端测试与 CI 通过；本地模板/线上真实截图验收；公告/帮助/README/对标文档同步；三端同步并部署 | 进行中 |
+| Batch 1（公开页与订阅） | ST-B1 + ST-B2 | 后端/前端测试与 CI 通过；本地模板/线上真实截图验收；公告/帮助/README/对标文档同步；三端同步并部署 | 已完成（`9353a57` / CI `52661845803`） |
 | Batch 2（关注作者） | ST-B3 | 表/接口/按钮/列表/冒烟与截图完整；不泄漏 ID；跨平台与限流校验 | 待开始 |
 | Batch 3（通知与动态） | ST-B4 + ST-B5 | 通知类型扩展与最近互助流上线、隐私与空态检查 | 待开始 |
 | Batch 4（质量与运维） | ST-B6 + ST-B7 | 全站审计记录、性能/无障碍修复与健康信息收口 | 待开始 |
@@ -63,4 +63,4 @@
 | 日期 | 批次 | 提交 | CI | 结果 |
 | --- | --- | --- | --- | --- |
 | 2026-12-30 | 基线 | `7275104` | `52647384511` success | 对标 M0–M6 收口，动态 OG 图与趋势数据卡已上线 |
-| 2026-12-30 | Batch 1 | 待提交 | 待跑 | ST-B1 公开作者主页 + ST-B2 Atom 订阅源：实现中 |
+| 2026-12-30 | Batch 1 | `9353a57` | `52661845803` success | ST-B1 公开作者主页 `/u/:name`（头像走 `/api/avatar` 同源代理，详情与公开页作者名互链，sitemap 收录）+ ST-B2 Atom 订阅源 `/feed.xml`（30 条、Eta 转义、300s 缓存、head 自动发现）；香港 Nginx 已 reload，线上 `/u/badhope`、`/p/badhope/starbridge`、`/feed.xml`、sitemap 与桌面/390/320 截图验收通过（无控制台错误、无横向溢出） |
