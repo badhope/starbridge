@@ -1,3 +1,4 @@
+import axios from 'axios'
 import type { Context } from 'koa'
 import { getAccessToken, getAuth, requireAuth } from '../auth/session'
 import {
@@ -165,36 +166,74 @@ function parseContext(raw: unknown): string {
   return text
 }
 
+type GithubRepoCheck =
+  | { status: 'ok'; isPublic: boolean; canPush: boolean }
+  | { status: 'not_found' }
+  | { status: 'unknown' }
+
+async function checkGithubRepo(
+  fullName: string,
+  token: string | undefined,
+): Promise<GithubRepoCheck> {
+  const headers: Record<string, string> = {
+    Accept: 'application/vnd.github+json',
+    'User-Agent': 'StarBridge',
+  }
+  if (token) headers.Authorization = `Bearer ${token}`
+  try {
+    const res = await requestGithub(
+      (client) =>
+        client.get(`https://api.github.com/repos/${fullName}`, {
+          headers,
+          timeout: 5_000,
+        }),
+      { prefer: 'direct' },
+    )
+    const data = res.data as {
+      private?: unknown
+      visibility?: unknown
+      permissions?: Record<string, unknown>
+    }
+    const permissions = data?.permissions
+    return {
+      status: 'ok',
+      isPublic: data?.private !== true && data?.visibility !== 'private',
+      canPush: Boolean(permissions?.admin || permissions?.maintain || permissions?.push),
+    }
+  } catch (err) {
+    if (axios.isAxiosError(err) && err.response?.status === 404) {
+      return { status: 'not_found' }
+    }
+    console.warn('[publish] repo visibility check failed:', safeErrorSummary(err))
+    return { status: 'unknown' }
+  }
+}
+
 /**
- * 发布归属校验：只能发布自己名下的仓库；组织仓库需要当前账号具备推送权限。
- * 仓库作者与登录账号同名时直接通过，不同名时向 GitHub 查询 permissions（Gitee 仅校验作者名）。
+ * 发布归属校验：只能发布自己名下的公开仓库；组织仓库需要当前账号具备推送权限。
+ * GitHub 在拿到有效用户 token 时额外核对仓库的公开状态（私有仓库拒绝发布），
+ * 校验接口网络异常时对同名仓库保持原有放行策略，避免上游抖动误伤发布；
+ * Gitee 仍按作者名校验，元数据抓取阶段会过滤 private 仓库。
  */
 async function verifyRepoOwnership(
   auth: { type: AuthType; user: { id: bigint; name: string } },
   fullName: string,
   token: string | undefined,
-): Promise<boolean> {
+): Promise<'ok' | 'not_owned' | 'not_public'> {
   const owner = fullName.split('/')[0] || ''
-  if (owner.toLowerCase() === String(auth.user.name || '').trim().toLowerCase()) {
-    return true
+  const sameOwner = owner.toLowerCase() === String(auth.user.name || '').trim().toLowerCase()
+  if (sameOwner) {
+    if (auth.type !== 'GitHub' || !token) return 'ok'
+    const check = await checkGithubRepo(fullName, token)
+    if (check.status === 'ok') return check.isPublic ? 'ok' : 'not_public'
+    // 带 token 仍 404：仓库不存在或当前账号无权限访问，不能作为公开仓库发布。
+    if (check.status === 'not_found') return 'not_public'
+    return 'ok'
   }
-  if (auth.type !== 'GitHub' || !token) return false
-  try {
-    const res = await requestGithub((client) =>
-      client.get(`https://api.github.com/repos/${fullName}`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          Accept: 'application/vnd.github+json',
-        },
-        timeout: 8_000,
-      }),
-    )
-    const permissions = (res.data as { permissions?: Record<string, unknown> })?.permissions
-    return Boolean(permissions?.admin || permissions?.maintain || permissions?.push)
-  } catch (err) {
-    console.warn('[publish] ownership check failed:', safeErrorSummary(err))
-    return false
-  }
+  if (auth.type !== 'GitHub' || !token) return 'not_owned'
+  const check = await checkGithubRepo(fullName, token)
+  if (check.status !== 'ok' || !check.canPush) return 'not_owned'
+  return check.isPublic ? 'ok' : 'not_public'
 }
 
 function toPublicCard(
@@ -722,12 +761,18 @@ export class CardController {
       return
     }
 
-    const canPublish = await verifyRepoOwnership(
+    const ownership = await verifyRepoOwnership(
       auth,
       repo.fullName,
       getAccessToken(ctx) || undefined,
     )
-    if (!canPublish) {
+    if (ownership === 'not_public') {
+      throw forbidden(
+        'REPO_NOT_PUBLIC',
+        '只能发布公开仓库；私有仓库或无权访问的仓库不会展示到项目广场。',
+      )
+    }
+    if (ownership !== 'ok') {
       throw forbidden(
         'REPO_NOT_OWNED',
         auth.type === 'GitHub'

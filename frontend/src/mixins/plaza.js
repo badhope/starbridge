@@ -40,6 +40,8 @@ export default {
       cardError: '',
       starCooldown: false,
       forkCooldown: false,
+      starCooldownTimer: null,
+      forkCooldownTimer: null,
     }
   },
   mounted() {
@@ -59,6 +61,10 @@ export default {
   },
   beforeUnmount() {
     this.cardRequestSeq += 1
+    if (this.starCooldownTimer) window.clearTimeout(this.starCooldownTimer)
+    if (this.forkCooldownTimer) window.clearTimeout(this.forkCooldownTimer)
+    this.starCooldownTimer = null
+    this.forkCooldownTimer = null
     bus.off('updateCard', this.updateCard)
     bus.off('updateUser', this.updateUser)
     bus.off('cardStarChanged', this.handleCardStarChanged)
@@ -212,15 +218,19 @@ export default {
       await this.updateCard({ myrepo })
     },
     handleStar() {
+      if (this.starCooldownTimer) window.clearTimeout(this.starCooldownTimer)
       this.starCooldown = true
-      setTimeout(() => {
+      this.starCooldownTimer = window.setTimeout(() => {
         this.starCooldown = false
+        this.starCooldownTimer = null
       }, 2000)
     },
     handleFork() {
+      if (this.forkCooldownTimer) window.clearTimeout(this.forkCooldownTimer)
       this.forkCooldown = true
-      setTimeout(() => {
+      this.forkCooldownTimer = window.setTimeout(() => {
         this.forkCooldown = false
+        this.forkCooldownTimer = null
       }, 2000)
     },
     handleTotalPage() {

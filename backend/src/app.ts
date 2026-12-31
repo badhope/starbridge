@@ -28,7 +28,21 @@ const app = new Koa()
 app.proxy = true
 app.keys = [serviceConfig.cookieSecret]
 
-// 统一错误处理：业务错误返回 { code, message }，未知错误不泄漏堆栈
+const HTTP_ERROR_RESPONSES: Record<number, { code: string; message: string }> = {
+  400: { code: 'BAD_REQUEST', message: '请求格式不正确' },
+  401: { code: 'UNAUTHORIZED', message: '请先登录' },
+  403: { code: 'FORBIDDEN', message: '没有权限执行此操作' },
+  404: { code: 'NOT_FOUND', message: '接口不存在' },
+  405: { code: 'METHOD_NOT_ALLOWED', message: '请求方法不支持' },
+  413: { code: 'PAYLOAD_TOO_LARGE', message: '请求内容过大' },
+  415: { code: 'UNSUPPORTED_MEDIA_TYPE', message: '请求格式不支持' },
+  429: { code: 'RATE_LIMITED', message: '请求过于频繁，请稍后再试' },
+  502: { code: 'BAD_GATEWAY', message: '上游服务暂时不可用' },
+  503: { code: 'SERVICE_UNAVAILABLE', message: '服务暂时不可用，请稍后再试' },
+}
+const CLIENT_ERROR_CODES = new Set(Object.values(HTTP_ERROR_RESPONSES).map((item) => item.code))
+
+// 统一错误处理：业务错误返回 { code, message }，框架 HTTP 错误保留真实语义，未知错误不泄漏堆栈
 app.use(async (ctx, next) => {
   try {
     await next()
@@ -38,26 +52,20 @@ app.use(async (ctx, next) => {
       ctx.body = { code: err.code, message: err.message }
       return
     }
-    console.error('[error]', err)
     const status =
       typeof (err as { status?: unknown })?.status === 'number'
         ? ((err as { status: number }).status >= 400
             ? (err as { status: number }).status
             : 500)
         : 500
-    const clientError =
-      status === 400
-        ? { code: 'BAD_REQUEST', message: '请求格式不正确' }
-        : status === 404
-          ? { code: 'NOT_FOUND', message: '接口不存在' }
-          : status === 413
-            ? { code: 'PAYLOAD_TOO_LARGE', message: '请求内容过大' }
-            : { code: 'INTERNAL_ERROR', message: '服务器内部错误' }
+    if (status >= 500) console.error('[error]', err)
+    const known = HTTP_ERROR_RESPONSES[status]
+    const clientError = known ?? { code: 'INTERNAL_ERROR', message: '服务器内部错误' }
     ctx.status = status
     ctx.body = {
       code: clientError.code,
       message:
-        status === 400 || status === 404 || status === 413 || serviceConfig.isProduction
+        CLIENT_ERROR_CODES.has(clientError.code) || serviceConfig.isProduction
           ? clientError.message
           : String((err as Error)?.message ?? err),
     }
@@ -80,14 +88,6 @@ if (serviceConfig.corsOrigins.length > 0) {
     }),
   )
 }
-
-app.use(
-  koaBody({
-    jsonLimit: '1mb',
-    formLimit: '1mb',
-    textLimit: '1mb',
-  }),
-)
 
 // 基础安全响应头（各公开页模板另有更细的缓存 / noindex 控制）
 app.use(async (ctx, next) => {
@@ -148,6 +148,13 @@ app.use(async (ctx, next) => {
 })
 
 app.use(authorization)
+app.use(
+  koaBody({
+    jsonLimit: '1mb',
+    formLimit: '1mb',
+    textLimit: '1mb',
+  }),
+)
 app.use(getOAuthMiddleware())
 app.use(getShareMiddleware())
 app.use(getPublicMiddleware())

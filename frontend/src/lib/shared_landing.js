@@ -26,6 +26,9 @@ export const sharedLandingMixin = {
     '$route.query.card'(value) {
       this.loadSharedCard(value)
     },
+    '$route.query.type'(value) {
+      this.loadSharedCard(this.$route.query.card)
+    },
   },
   mounted() {
     this.loadSharedCard(this.$route.query.card)
@@ -43,7 +46,7 @@ export const sharedLandingMixin = {
 
       const id = Array.isArray(rawId) ? rawId[0] : rawId
       const text = typeof id === 'string' ? id.trim() : ''
-      if (!/^\d+$/.test(text) || Number(text) <= 0) {
+      if (!/^[1-9]\d{0,15}$/.test(text) || !Number.isSafeInteger(Number(text))) {
         return
       }
 

@@ -45,7 +45,7 @@
           <el-input
             v-model="context"
             placeholder="用一两句话告诉大家，这个项目解决什么问题？"
-            maxlength="150"
+            maxlength="500"
             show-word-limit
             :autosize="{ minRows: 3, maxRows: 6 }"
             type="textarea"

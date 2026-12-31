@@ -1,6 +1,5 @@
 import { ofetch } from 'ofetch'
 import api_server from '@/config.js'
-import { isLogin } from '@/api/login.js'
 
 // 统一请求实例：fetch 原生语义、自动解析 JSON、携带站内 Cookie；关闭自动重试保持接口幂等语义
 export const http = ofetch.create({

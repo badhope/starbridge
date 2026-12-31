@@ -213,17 +213,17 @@ export default {
         this.items = this.items.filter((entry) => String(entry.id) !== String(item.id))
         this.total = Math.max(0, this.total - 1)
         this.pageCount = Math.ceil(this.total / 10)
-        if (!this.items.length && this.page > 1) {
-          this.page = 1
-          await this.load(1, true)
-          return
-        }
+        // 无论是否因当前页清空而回退重载，都先广播收藏态与计数，避免详情/卡片仍显示已收藏。
         this.$emit('count-changed', this.total)
         bus.emit('cardBookmarkChanged', {
           cardId: item.id,
           bookmarked: false,
           count: this.total,
         })
+        if (!this.items.length && this.page > 1) {
+          this.page = 1
+          await this.load(1, true)
+        }
       } finally {
         this.removingId = ''
       }

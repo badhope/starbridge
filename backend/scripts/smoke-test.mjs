@@ -231,6 +231,8 @@ async function main() {
     const badJsonBody = await badJson.json()
     assert.equal(badJsonBody.code, 'BAD_REQUEST')
     assert.equal(badJsonBody.message, '请求格式不正确')
+    assert.equal(badJson.headers.get('x-content-type-options'), 'nosniff')
+    assert.equal(badJson.headers.get('cache-control'), 'private, no-store')
     const tooLarge = await fetch(`${BASE_URL}/api/card`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -240,8 +242,10 @@ async function main() {
     const tooLargeBody = await tooLarge.json()
     assert.equal(tooLargeBody.code, 'PAYLOAD_TOO_LARGE')
     assert.equal(tooLargeBody.message, '请求内容过大')
+    assert.equal(tooLarge.headers.get('x-content-type-options'), 'nosniff')
+    assert.equal(tooLarge.headers.get('cache-control'), 'private, no-store')
   }
-  ok('非法 JSON 返回 400 BAD_REQUEST，超过 1mb 请求体返回 413 PAYLOAD_TOO_LARGE')
+  ok('非法 JSON 返回 400 BAD_REQUEST，超过 1mb 请求体返回 413 PAYLOAD_TOO_LARGE，且错误响应带安全头')
 
   // ---------- 鉴权与防伪造 ----------
   res = await api('GET', '/api/card/return-favorites')
@@ -1519,7 +1523,11 @@ async function main() {
   assert.match(res.text, /<meta property="og:image" content="[^"]+\/card\/2\/og\.png">/)
   assert.match(res.text, /<meta property="og:image:width" content="1200">/)
   assert.match(res.text, /<meta property="og:image:height" content="630">/)
-  assert.match(res.text, /location\.replace\("\/#\/\?card=2"\)/)
+  {
+    const redirectMatch = res.text.match(/window\.location\.replace\(("(?:[^"\\]|\\.)*")\)/)
+    assert.ok(redirectMatch, 'share page should contain redirect script')
+    assert.equal(JSON.parse(redirectMatch[1]), '/#/?card=2')
+  }
   {
     const csp = res.headers.get('content-security-policy') || ''
     assert.match(csp, /default-src 'self'/)

@@ -467,6 +467,8 @@ export default {
       requestSeq: 0,
       starCooldown: false,
       forkCooldown: false,
+      starCooldownTimer: null,
+      forkCooldownTimer: null,
       ownerAvatarBroken: false,
       brokenAvatars: {},
       reportedKeys: [],
@@ -599,6 +601,7 @@ export default {
     bus.on('cardDeleted', this.handleCardDeleted)
   },
   beforeUnmount() {
+    this.clearCooldownTimers()
     bus.off('cardStarChanged', this.handleCardChanged)
     bus.off('cardForkChanged', this.handleCardChanged)
     bus.off('cardUpdated', this.handleCardUpdated)
@@ -663,6 +666,7 @@ export default {
       this.card = null
       this.error = ''
       this.loggedIn = isLogin(safeType)
+      this.clearCooldownTimers()
       this.starCooldown = false
       this.forkCooldown = false
       this.ownerAvatarBroken = false
@@ -723,16 +727,26 @@ export default {
       this.visible = false
       bus.emit('updateCard', { q, page: 1, myrepo: false })
     },
+    clearCooldownTimers() {
+      if (this.starCooldownTimer) window.clearTimeout(this.starCooldownTimer)
+      if (this.forkCooldownTimer) window.clearTimeout(this.forkCooldownTimer)
+      this.starCooldownTimer = null
+      this.forkCooldownTimer = null
+    },
     triggerStar() {
+      if (this.starCooldownTimer) window.clearTimeout(this.starCooldownTimer)
       this.starCooldown = true
-      setTimeout(() => {
+      this.starCooldownTimer = window.setTimeout(() => {
         this.starCooldown = false
+        this.starCooldownTimer = null
       }, 2000)
     },
     triggerFork() {
+      if (this.forkCooldownTimer) window.clearTimeout(this.forkCooldownTimer)
       this.forkCooldown = true
-      setTimeout(() => {
+      this.forkCooldownTimer = window.setTimeout(() => {
         this.forkCooldown = false
+        this.forkCooldownTimer = null
       }, 2000)
     },
     handleBookmarkChanged(info = {}) {
@@ -769,6 +783,9 @@ export default {
     },
     handleClosed() {
       this.requestSeq += 1
+      this.clearCooldownTimers()
+      this.starCooldown = false
+      this.forkCooldown = false
       this.visible = false
       this.loading = false
       this.error = ''

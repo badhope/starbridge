@@ -13,6 +13,7 @@ export function avatarUrl(raw) {
   try {
     const url = new URL(value)
     if (url.protocol !== 'https:' || !AVATAR_HOSTS.has(url.hostname)) return ''
+    if (url.username || url.password || (url.port && url.port !== '443')) return ''
     return `/api/avatar?src=${encodeURIComponent(value)}`
   } catch {
     return ''

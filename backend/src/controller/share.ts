@@ -1,4 +1,5 @@
 import type { Context } from 'koa'
+import serializeJavascript from 'serialize-javascript'
 import type { Card } from '../types'
 import { repository } from '../stores'
 import {
@@ -31,7 +32,8 @@ function renderSharePage(ctx: Context, card: Card, cspNonce: string): string {
     image: projectOgImageUrl(base, card),
     fullName,
     target,
-    redirectScript: JSON.stringify(target).replace(/</g, '\\u003c'),
+    // 复用现有 serialize-javascript 依赖，统一转义 </script>、/、U+2028/U+2029，避免手写替换遗漏
+    redirectScript: serializeJavascript(target, { isJSON: true }),
     style: readTemplateStyle('share.css'),
     cspNonce,
   })

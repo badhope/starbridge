@@ -13,6 +13,7 @@ const ALLOWED_CONTENT_TYPES = new Set([
   'image/gif',
 ])
 const TTL_MS = 12 * 60 * 60 * 1000
+const NEGATIVE_TTL_MS = 5 * 60 * 1000
 const MAX_BYTES = 1_000_000
 const MAX_CACHE_ENTRIES = 300
 
@@ -25,6 +26,11 @@ interface FetchedAvatar {
 const cache = new LRUCache<string, FetchedAvatar>({
   max: MAX_CACHE_ENTRIES,
   ttl: TTL_MS,
+})
+// 上游 404/超时/非图片等失败结果短暂记住，避免坏头像把每次页面渲染都变回源请求。
+const negativeCache = new LRUCache<string, true>({
+  max: MAX_CACHE_ENTRIES * 2,
+  ttl: NEGATIVE_TTL_MS,
 })
 const inflight = new Map<string, Promise<FetchedAvatar | null>>()
 
@@ -45,6 +51,36 @@ function parseAllowedAvatarUrl(raw: unknown): URL | null {
   return url
 }
 
+async function readLimitedBody(res: Response): Promise<Buffer | null> {
+  const declaredLength = Number(res.headers.get('content-length'))
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_BYTES) {
+    await res.body?.cancel().catch(() => {})
+    return null
+  }
+  if (!res.body) return null
+  const reader = res.body.getReader()
+  const chunks: Buffer[] = []
+  let total = 0
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      if (!value || !value.byteLength) continue
+      total += value.byteLength
+      if (total > MAX_BYTES) {
+        await reader.cancel().catch(() => {})
+        return null
+      }
+      chunks.push(Buffer.from(value))
+    }
+  } catch {
+    await reader.cancel().catch(() => {})
+    return null
+  }
+  if (!total) return null
+  return Buffer.concat(chunks, total)
+}
+
 async function fetchAvatar(url: URL): Promise<FetchedAvatar | null> {
   try {
     const res = await fetch(url, {
@@ -55,11 +91,17 @@ async function fetchAvatar(url: URL): Promise<FetchedAvatar | null> {
         'User-Agent': 'StarBridge-Avatar-Proxy',
       },
     })
-    if (res.status !== 200) return null
+    if (res.status !== 200) {
+      await res.body?.cancel().catch(() => {})
+      return null
+    }
     const rawType = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase()
-    if (!ALLOWED_CONTENT_TYPES.has(rawType)) return null
-    const buffer = Buffer.from(await res.arrayBuffer())
-    if (!buffer.length || buffer.length > MAX_BYTES) return null
+    if (!ALLOWED_CONTENT_TYPES.has(rawType)) {
+      await res.body?.cancel().catch(() => {})
+      return null
+    }
+    const buffer = await readLimitedBody(res)
+    if (!buffer) return null
     return { body: buffer, contentType: rawType === 'image/jpg' ? 'image/jpeg' : rawType }
   } catch {
     return null
@@ -71,7 +113,12 @@ async function getAvatarFromUpstream(url: URL, key: string): Promise<FetchedAvat
   if (existing) return existing
   const task = fetchAvatar(url)
     .then((result) => {
-      if (result) cache.set(key, result)
+      if (result) {
+        cache.set(key, result)
+        negativeCache.delete(key)
+      } else {
+        negativeCache.set(key, true)
+      }
       return result
     })
     .finally(() => {
@@ -95,6 +142,12 @@ export class AvatarController {
       return
     }
     const key = url.toString()
+    if (negativeCache.has(key)) {
+      ctx.status = 404
+      ctx.set('Cache-Control', 'no-store')
+      ctx.body = { code: 'AVATAR_UNAVAILABLE', message: '头像暂时没能加载。' }
+      return
+    }
     const avatar = cache.get(key) || (await getAvatarFromUpstream(url, key))
     if (!avatar) {
       ctx.status = 404

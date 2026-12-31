@@ -36,21 +36,36 @@ function logMetaError(platform: string, err: unknown): void {
   }
 }
 
-async function requestGitHub(fullName: string, token?: string): Promise<unknown> {
-  const headers: Record<string, string> = {
-    Accept: 'application/vnd.github+json',
-    'User-Agent': 'StarBridge',
+function isUnauthorized(err: unknown): boolean {
+  return axios.isAxiosError(err) && err.response?.status === 401
+}
+
+async function requestGitHub(fullName: string, token?: string): Promise<unknown | null> {
+  const buildHeaders = (withToken: boolean): Record<string, string> => {
+    const headers: Record<string, string> = {
+      Accept: 'application/vnd.github+json',
+      'User-Agent': 'StarBridge',
+    }
+    if (withToken && token) headers.Authorization = `Bearer ${token}`
+    return headers
   }
-  if (token) headers.Authorization = `Bearer ${token}`
-  const res = await requestGithub(
-    (client) =>
-      client.get(`https://api.github.com/repos/${fullName}`, {
-        headers,
-        timeout: 10_000,
-      }),
-    { prefer: 'direct' },
-  )
+  const getRepo = (withToken: boolean) =>
+    requestGithub(
+      (client) =>
+        client.get(`https://api.github.com/repos/${fullName}`, {
+          headers: buildHeaders(withToken),
+          timeout: 10_000,
+        }),
+      { prefer: 'direct' },
+    )
+  // 过期/失效的用户 token 不能让公开仓库的元数据刷新整体失败；401 时匿名重试一次。
+  const res = await getRepo(Boolean(token)).catch((err: unknown) => {
+    if (token && isUnauthorized(err)) return getRepo(false)
+    throw err
+  })
   const data = res.data as Record<string, unknown>
+  // 私有仓库的简介与统计不属于公开信息，不能因为带了用户 token 就缓存并展示到广场。
+  if (data.private === true || data.visibility === 'private') return null
   return {
     description: data.description,
     language: data.language,
@@ -63,15 +78,22 @@ async function requestGitHub(fullName: string, token?: string): Promise<unknown>
   }
 }
 
-async function requestGitee(fullName: string, token?: string): Promise<unknown> {
-  const params: Record<string, string> = {}
-  if (token) params.access_token = token
-  const res = await axios.get(`https://gitee.com/api/v5/repos/${fullName}`, {
-    params,
-    headers: { Accept: 'application/json', 'User-Agent': 'StarBridge' },
-    timeout: 8_000,
+async function requestGitee(fullName: string, token?: string): Promise<unknown | null> {
+  const getRepo = (withToken: boolean) => {
+    const params: Record<string, string> = {}
+    if (withToken && token) params.access_token = token
+    return axios.get(`https://gitee.com/api/v5/repos/${fullName}`, {
+      params,
+      headers: { Accept: 'application/json', 'User-Agent': 'StarBridge' },
+      timeout: 8_000,
+    })
+  }
+  const res = await getRepo(Boolean(token)).catch((err: unknown) => {
+    if (token && isUnauthorized(err)) return getRepo(false)
+    throw err
   })
   const data = res.data as Record<string, unknown>
+  if (data.private === true) return null
   return {
     description: data.description,
     language: data.language,
@@ -105,6 +127,7 @@ async function fetchRepoMeta(
         type === 'GitHub'
           ? await requestGitHub(fullName, token)
           : await requestGitee(fullName, token)
+      if (!raw) return null
       return normalizeRepoMeta(raw)
     } catch (err) {
       logMetaError(type, err)
