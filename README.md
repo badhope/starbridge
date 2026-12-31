@@ -111,7 +111,7 @@ docker compose logs -f web # 看 Caddy 是否成功签发证书
 
 - **`POSTGRES_PASSWORD` 只在数据库首次初始化时生效**；请第一次启动前就定好。若之后要改，需要进数据库执行 `ALTER USER starbridge PASSWORD '...'` 并同步改 `.env` 里的连接串密码。建议密码只用字母数字，避免连接串转义问题。
 - 没填 `GITHUB_CLIENT_SECRET` 时站点仍能启动浏览，但点登录会返回 `503 GitHub 登录尚未配置`。
-- Gitee 登录可选：在 https://gitee.com/oauth/applications 创建应用，回调填 `https://你的域名/oauth/gitee/callback`，再填 `GITEE_*` 即可。
+- Gitee 登录可选：在 https://gitee.com/oauth/applications 创建应用，回调填 `https://你的域名/oauth/gitee/callback`，后端填 `GITEE_*`，并在构建前端时设置 `VITE_GITEE_ENABLED=true`（否则登录入口保持隐藏）。
 - 本地先不配域名试跑：`.env` 里 `SITE_ADDRESS=:80`，`docker compose up -d --build`，浏览器访问 `http://服务器IP` 即可（但 OAuth 回调地址必须和你访问的地址一致）。
 - Caddy 证书保存在 `caddy_data` 卷里；若反复调试域名解析，可用 `docker compose logs web` 看 ACME 日志。
 

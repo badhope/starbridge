@@ -165,3 +165,15 @@
   - 非法 JSON `POST /api/card/bookmark`：400 `{"code":"BAD_REQUEST","message":"请求格式不正确"}`，带 `X-Content-Type-Options: nosniff`、`Cache-Control: private, no-store` 与 CSP；1.1MB 请求体 `POST /api/card`：413 `PAYLOAD_TOO_LARGE` 同样带安全头与 `no-store`。
   - 头像代理：冷缓存请求真实 GitHub 头像 `https://avatars.githubusercontent.com/u/66722059?v=4` 经中转 2.37s 返回 200 `image/png` 186,913B，二次请求 1.20s；响应带 `nosniff`、`Cache-Control: public, max-age=86400, immutable` 与 `Cross-Origin-Resource-Policy: same-origin`；非法域名返回 400 `INVALID_AVATAR_URL`；Gitee 不存在头像返回 404 `AVATAR_UNAVAILABLE` 且 `no-store`。
   - Playwright 真实线上：游客桌面 1440、移动 390/320，公告 23 条首条为本次修复，全部 0 横向溢出、0 console error、0 pageerror、0 失败请求；真实 badhope 签名会话桌面 1440 通知中心显示真实 5 条（Star 4 / Fork 1 / 关注动态 0），发布弹窗简介 `maxlength=500`，0 CSP 违规、0 横向溢出。截图 `/tmp/sb-b9-home-desktop.png`、`/tmp/sb-b9-notices.png`、`/tmp/sb-b9-home-m390.png`、`/tmp/sb-b9-home-m320.png`、`/tmp/sb-b9-notices-m390.png`、`/tmp/sb-b9-home-logged.png`、`/tmp/sb-b9-notifications.png`、`/tmp/sb-b9-publish-dialog.png`，已逐张查看版式正常。
+
+
+## 10. Gitee OAuth 生产阻塞解除与真实登录验收（2026-12-31）
+
+- **阻塞根因**：StarBridge 1.0.0 生产长期未配置 `GITEE_CLIENT_ID` / `GITEE_CLIENT_SECRET`，`/oauth/gitee/login` 返回 503；同时前端构建未设置 `VITE_GITEE_ENABLED=true`，即使后端配置好入口也隐藏。
+- **解除过程**：通过 Gitee 主邮箱找回密码登录账号持有人后台，在 https://gitee.com/oauth/applications 创建「星桥 StarBridge」网页应用（回调 `https://starbridge.badhope.top/oauth/gitee/callback`，权限 `user_info` + `projects`；站点图标为可选项，不影响登录）；把 Client ID/Secret 写入北京生产 `.env.production`（文件权限保持 600，先备份为 `.env.production.bak-gitee-<时间>`）并重启 `starbridge-public-backend`；前端改用 `VITE_GITEE_ENABLED=true npm run build` 重新构建并部署北京源站。顺带修复新手引导条在 Gitee 已启用时仍硬编码「GitHub 一键登录」的文案为「GitHub 或 Gitee 一键登录」。
+- **真实线上验收**：
+  - `GET https://starbridge.badhope.top/oauth/gitee/login` 返回 302，Location 为 `https://gitee.com/oauth/authorize?client_id=...&redirect_uri=https%3A%2F%2Fstarbridge.badhope.top%2Foauth%2Fgitee%2Fcallback&response_type=code&scope=user_info+projects&state=...`，响应带签名 `sb_oauth_state` Secure/HttpOnly Cookie 与安全头。
+  - 在生产页面真实点击「登录 / 注册」→ 选择「Gitee」→「使用 Gitee 登录」，经 Gitee 授权页确认后回调到 `https://starbridge.badhope.top/#/`；浏览器收到签名 `giteeId` / `giteeName` / `giteeAvatar` Cookie，`usingType=Gitee`，页面顶部显示 `badhope` 与通知入口，Gitee 频道正常切换。
+  - 用真实 Gitee 会话调用 `GET /api/card/@me?type=Gitee&start=1` 返回 200（`cardCount=0`，真实空数据，无 mock）；后端日志无 `[oauth/gitee]` 错误。
+  - 1280 桌面截图 `/tmp/sb-gitee-logged.png` 自查无横向溢出、无布局错位；Gitee 登录入口在登录弹窗和顶部频道中均显示。
+- **仍未验证的外部项**：Android / Windows 真机 OAuth 回跳仍待真机；Gitee 频道当前数据库中没有用户发布卡片，Gitee Star/Fork 代操作只验证到 OAuth 授权与 token 获取链路，未对真实 Gitee 仓库执行写入。

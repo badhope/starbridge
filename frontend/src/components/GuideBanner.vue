@@ -63,13 +63,14 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useMediaQuery, useStorage } from '@vueuse/core'
+import { siteConfig } from '@/config'
 
 defineOptions({ name: 'GuideBanner' })
 defineEmits(['open'])
 
 const STORAGE_KEY = 'starbridge_guide_banner_dismissed_v1'
 const STEPS = [
-  { no: '01', title: '登录账号', desc: 'GitHub 一键登录' },
+  { no: '01', title: '登录账号', desc: siteConfig.giteeEnabled ? 'GitHub 或 Gitee 一键登录' : 'GitHub 一键登录' },
   { no: '02', title: '帮点 Star / Fork', desc: '给喜欢的仓库点星' },
   { no: '03', title: '发布自己的仓库', desc: '免费发布并读简介' },
   { no: '04', title: '分享与回赞', desc: '发给朋友互相点亮' },

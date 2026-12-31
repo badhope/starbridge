@@ -21,6 +21,7 @@
   - 北京源站：`/home/ubuntu/starbridge-public/certbot/config/live/starbridge.badhope.top/`，Let's Encrypt DNS-01（acme-dns），`starbridge-cert-renew.timer` 自动续期并执行 `reload-nginx.sh`。
 - **生产 env**：`/home/ubuntu/starbridge-public/backend/.env.production`，所有公开 URL 均为 `https://starbridge.badhope.top`（不带端口）。含 `COOKIE_SECRET`、GitHub/Gitee OAuth、`PUBLIC_SITE_URL`、`GITHUB_PROXY_URL`、`GITHUB_HTTP_TIMEOUT_MS`、`HEALTH_DETAILS=1`、`APP_VERSION=1.0.0`、`APP_COMMIT=<运行提交>`。
 - **GitHub OAuth App**：Homepage URL `https://starbridge.badhope.top`；Authorization callback URL `https://starbridge.badhope.top/oauth/github/callback`。
+- **Gitee OAuth App**：应用名称「星桥 StarBridge」，Homepage URL `https://starbridge.badhope.top`，Authorization callback URL `https://starbridge.badhope.top/oauth/gitee/callback`，权限 `user_info` + `projects`；Client ID/Secret 已写入生产 `.env.production` 的 `GITEE_CLIENT_ID` / `GITEE_CLIENT_SECRET`。前端必须带 `VITE_GITEE_ENABLED=true` 构建，线上登录弹窗与顶部频道切换才显示 Gitee 入口。
 - **GitHub 接口中转**：北京源站直连 GitHub 偶发 10 秒级超时。hk2 运行 `starbridge-github-proxy.service`（`/usr/local/lib/starbridge/github-connect-proxy.py`），只监听 `127.0.0.1:18446`，仅允许 CONNECT `github.com:443`、`api.github.com:443`；北京 `starbridge-github-tunnel.service` 通过现有 hk2 SSH 把北京回环 `18446` 转发到 hk2 回环 `18446`。后端 `.env.production` 设 `GITHUB_PROXY_URL=http://127.0.0.1:18446`、`GITHUB_HTTP_TIMEOUT_MS=15000`，OAuth 换票与带用户令牌的接口优先走香港、失败自动切回直连；匿名仓库元数据请求保持直连优先。
 
 ## 部署文件
@@ -86,7 +87,7 @@ ssh ubuntu@152.136.227.85 'journalctl --user -u starbridge-public-backend -n 50 
 - 改香港入口 Nginx（推荐 `scp deploy/production/nginx-starbridge-hk.conf` 到 hk2 临时文件，备份原配置后 `nginx -t && systemctl reload nginx`）：只动 `starbridge-hk`，不要碰 hk2 上其他项目站点。
 - 改隧道：北京修改 `/home/ubuntu/.config/systemd/user/starbridge-hk-tunnel.service` 后执行 `systemctl --user daemon-reload && systemctl --user restart starbridge-hk-tunnel`。
 - 改 GitHub 中转：更新 hk2 `github-connect-proxy.py` 后 `systemctl restart starbridge-github-proxy`；北京侧修改 `starbridge-github-tunnel.service` 后执行 `systemctl --user daemon-reload && systemctl --user restart starbridge-github-tunnel`。确保代理只监听 `127.0.0.1`。
-- 改前端静态文件：替换北京 `/home/ubuntu/starbridge-public/frontend` 内容，Nginx 直接读取，无需重启。
+- 改前端静态文件：在 `frontend` 目录用 `VITE_GITEE_ENABLED=true npm run build` 构建后，替换北京 `/home/ubuntu/starbridge-public/frontend` 内容，Nginx 直接读取，无需重启（线上已启用 Gitee 登录入口）。
 - 改后端：更新北京 `/home/ubuntu/starbridge-public/backend/dist`（及依赖），然后 `systemctl --user restart starbridge-public-backend`。
 - 改北京源站 Nginx：需 root 改写 `/etc/nginx/sites-available/starbridge.badhope.top` 后 `nginx -t && systemctl reload nginx`；ubuntu 仅可用 `/home/ubuntu/starbridge-public/deploy/reload-nginx.sh` 重载。
 - 修改 DNS：在 Cloudflare `badhope.top` 中保持 `starbridge` A 记录指向 `187.53.95.4`，不要改动 `_acme-challenge.starbridge`。
