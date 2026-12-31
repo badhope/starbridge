@@ -2,7 +2,7 @@
 """StarBridge GitHub CONNECT 中转（只监听本机回环地址）。
 
 香港入口用它在 127.0.0.1:18446 提供最小 HTTPS CONNECT 隧道，
-北京后端经 SSH 本地端口转发访问 github.com / api.github.com，
+北京后端经 SSH 本地端口转发访问 github.com / api.github.com / avatars.githubusercontent.com，
 避免大陆源站直连 GitHub 偶发超时。只允许白名单内的 443 端口。
 """
 
@@ -10,7 +10,7 @@ import argparse
 import asyncio
 import sys
 
-ALLOWED_HOSTS = {"github.com", "api.github.com"}
+ALLOWED_HOSTS = {"github.com", "api.github.com", "avatars.githubusercontent.com"}
 MAX_HEADER_BYTES = 16 * 1024
 
 

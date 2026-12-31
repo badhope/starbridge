@@ -1,5 +1,7 @@
+import axios from 'axios'
 import type { Context } from 'koa'
 import { LRUCache } from 'lru-cache'
+import { requestGithub } from '../services/platform_http'
 
 const ALLOWED_AVATAR_HOSTS = new Set([
   'avatars.githubusercontent.com',
@@ -51,57 +53,44 @@ function parseAllowedAvatarUrl(raw: unknown): URL | null {
   return url
 }
 
-async function readLimitedBody(res: Response): Promise<Buffer | null> {
-  const declaredLength = Number(res.headers.get('content-length'))
-  if (Number.isFinite(declaredLength) && declaredLength > MAX_BYTES) {
-    await res.body?.cancel().catch(() => {})
-    return null
-  }
-  if (!res.body) return null
-  const reader = res.body.getReader()
-  const chunks: Buffer[] = []
-  let total = 0
-  try {
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      if (!value || !value.byteLength) continue
-      total += value.byteLength
-      if (total > MAX_BYTES) {
-        await reader.cancel().catch(() => {})
-        return null
-      }
-      chunks.push(Buffer.from(value))
-    }
-  } catch {
-    await reader.cancel().catch(() => {})
-    return null
-  }
-  if (!total) return null
-  return Buffer.concat(chunks, total)
+const AVATAR_HEADERS = {
+  Accept: 'image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8',
+  'User-Agent': 'StarBridge-Avatar-Proxy',
 }
 
 async function fetchAvatar(url: URL): Promise<FetchedAvatar | null> {
   try {
-    const res = await fetch(url, {
-      redirect: 'manual',
-      signal: AbortSignal.timeout(6000),
-      headers: {
-        Accept: 'image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8',
-        'User-Agent': 'StarBridge-Avatar-Proxy',
-      },
-    })
-    if (res.status !== 200) {
-      await res.body?.cancel().catch(() => {})
-      return null
-    }
-    const rawType = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase()
-    if (!ALLOWED_CONTENT_TYPES.has(rawType)) {
-      await res.body?.cancel().catch(() => {})
-      return null
-    }
-    const buffer = await readLimitedBody(res)
-    if (!buffer) return null
+    const isGithub = url.hostname === 'avatars.githubusercontent.com'
+    // GitHub 头像优先走现有香港中转（直连偶发超时），gitee 头像直连；不跟随重定向，限制单响应 1MB。
+    const res = isGithub
+      ? await requestGithub((client) =>
+          client.get<ArrayBuffer>(url.toString(), {
+            responseType: 'arraybuffer',
+            headers: AVATAR_HEADERS,
+            timeout: 6000,
+            maxRedirects: 0,
+            maxContentLength: MAX_BYTES,
+            maxBodyLength: MAX_BYTES,
+            validateStatus: (status) => status === 200,
+          }),
+        )
+      : await axios.get<ArrayBuffer>(url.toString(), {
+          responseType: 'arraybuffer',
+          headers: AVATAR_HEADERS,
+          proxy: false,
+          timeout: 6000,
+          maxRedirects: 0,
+          maxContentLength: MAX_BYTES,
+          maxBodyLength: MAX_BYTES,
+          validateStatus: (status) => status === 200,
+        })
+    const rawType = String(res.headers['content-type'] || '')
+      .split(';')[0]
+      .trim()
+      .toLowerCase()
+    if (!ALLOWED_CONTENT_TYPES.has(rawType)) return null
+    const buffer = Buffer.isBuffer(res.data) ? res.data : Buffer.from(res.data)
+    if (!buffer.length || buffer.length > MAX_BYTES) return null
     return { body: buffer, contentType: rawType === 'image/jpg' ? 'image/jpeg' : rawType }
   } catch {
     return null
