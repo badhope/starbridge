@@ -127,3 +127,22 @@
   - `GET /oauth/github/login?next=/u/badhope?type=GitHub` → 302 且写 `sb_oauth_next` 签名 Cookie；`next=//evil.example` → 302 且 `sb_oauth_next=;` 清空。
   - 公告展开 21 条，首条为本次修复说明；游客 1440、真实移动 UA 390/320 均 0 横向溢出、0 console error、0 CSP 违规；真实 badhope 签名会话首页与通知中心「按项目」3 组正常；发布弹窗草稿清理验证通过；我的仓库↔项目广场往返正常。
 - **外部阻塞未变**：Gitee OAuth 生产缺 `GITEE_CLIENT_ID` / `GITEE_CLIENT_SECRET`；Android / Windows 真机 OAuth 回跳仍待实机验证。
+
+## 8. Batch 8 代码清理、入口缓存与线上复验（2026-12-31，版本 `1.0.0` / 提交 `173df42`）
+
+- **审计发现的真实问题与清理项**：
+  - 线上公共入口 `/` 响应没有 `Cache-Control`（只有 `/index.html` 有），且静态页面缺少 `X-Frame-Options` 与 `Permissions-Policy`；`/assets/` 只有 `expires 1y`，没有显式 `immutable`；`/api`、`/oauth` 经 hk2 → 北京 Nginx → 后端两跳 TLS。
+  - 仓库部署模板仍写旧香港 `83.229.127.54:53631`（实际线上 hk2 为 `187.53.95.4:22`），`starbridge-hk-tunnel.service` 模板缺 `18445` 后端转发；`BENCHMARK-LOG.md` / `BENCHMARK-MATRIX.md` 残留过期计数、「本轮新增」与已不存在的章节号。
+  - `mobile/login.vue` 保留被主题块覆盖的旧登录卡片 CSS；桌面/移动页脚重复版本、仓库链接、PWA 安装与公约入口逻辑；`main.js` 末尾保留旧 PWA 缓存清理代码块；后端 `card.ts` 有 21 处重复账号类型判断；OAuth 两个平台的 `getQueryString` 与退出登录逻辑重复；`api/login.js` 引号/注释风格不统一。
+  - 北京源站线上 Nginx (`/etc/nginx/sites-available/starbridge.badhope.top`) 为 `root:root`，ubuntu 只有免密 reload 权限，当前 live 源站仍是早期精简版（仅静态文件 + `/api|oauth` 反代）；本轮不改 root-only 文件，已在部署文档如实标注并同步仓内模板，公网路径由 hk2 入口完成缓存/安全头/直连后端修复。
+- **已修复/清理**：
+  - 前端：`mobile/login.vue` 合并旧样式（-80 行，构建截图对比与清理前视觉一致）；新增 `mixins/footer.js` 供桌面/移动页脚共用；`cleanupLegacyCaches()` 迁入 `lib/pwa.js`；`api/login.js` 统一单引号、注释与函数顺序；公告增至 22 条。
+  - 后端：`controller/card.ts` 抽出 `assertQueryType` / `assertSameType` / `assertBodyType` 替代 21 处重复校验；`auth/session.ts` 新增 `getQueryString` 与 `logoutSession`，GitHub/Gitee 路由共用退出处理器；冒烟新增两平台退出登录清 Cookie 断言。
+  - 入口与模板：hk2 `nginx-starbridge-hk.conf` 备份后应用并 `nginx -t && systemctl reload nginx`：`/` 与 `/index.html` 统一 `no-cache, must-revalidate` + `X-Frame-Options: DENY` + `Permissions-Policy` + 基线 CSP，`/assets/` 统一 `public, max-age=31536000, immutable` 并隐藏上游旧缓存头，`/api`、`/oauth` 与公开只读页一起直连 `127.0.0.1:18445`；`nginx-starbridge.conf` 与 `frontend/Caddyfile` 同步补齐 `Permissions-Policy` / `no-cache` / `immutable`；`verify-release.sh` 改为同时核对 health 与静态安全头/缓存策略。
+  - 文档/模板：重写 `docs/BENCHMARK-LOG.md` 与 `docs/BENCHMARK-MATRIX.md`；README、`deploy/production/README.md`、两个隧道 systemd 模板统一为 hk2 `187.53.95.4:22`（含 18445 转发）；hk2 旧配置备份 `starbridge-hk.bak.20261231-021658`。
+- **真实线上复验**：
+  - `verify-release.sh https://starbridge.badhope.top 1.0.0` → `release verified base=https://starbridge.badhope.top status=ok version=1.0.0 commit=173df42 uptime=5s db=0ms static=ok asset=immutable`（已追加北京 `deploy.log`）。
+  - 线上实测：`/` 与 `/index.html` 返回 `cache-control: no-cache, must-revalidate`、`x-frame-options: DENY`、`permissions-policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()` 与单份 CSP；`/assets/index-BJyyhpip.js` 返回 `cache-control: public, max-age=31536000, immutable`；`/api/health` `no-store` 与全部安全头；`/u/badhope` `/s/7` 保留带 nonce 的 CSP；`/oauth/github/login?next=/u/badhope` 真实 302、写入签名 `sb_oauth_state`/`sb_oauth_next` 并指向 GitHub。
+  - Playwright 真实线上状态：桌面 1440 游客与真实 badhope 签名会话、iPhone UA 390/320 游客与 390 登录态全部 0 横向溢出、0 console error、0 pageerror、0 CSP 违规；公告展开 22 条且首条为本次收口；页脚「开源仓库」「下载 App / releases/latest」「社区公约」「更新公告」真实可用；真实会话通知中心 5 条未读正常打开；移动端登录卡片样式与清理前一致。
+  - 部署：北京源站前端/后端 dist 已更新，`APP_COMMIT=173df42`，旧备份只保留 `deploy-20261231-102031`；CI `52885353208` success；三端 main 已同步（tag 随后对齐）。
+- **外部阻塞未变**：Gitee OAuth 生产缺 `GITEE_CLIENT_ID` / `GITEE_CLIENT_SECRET`（503）；Android / Windows 真机 OAuth 回跳待实机验证；北京源站 live Nginx 需 root 权限同步模板；北京 `/tmp` 历史 root 文件不可删、旧 journal 中 OAuth secret 是否轮换待用户决定。
