@@ -79,3 +79,32 @@
   - 390/320 通知聚合卡片项目名被截断：改为可换行完整显示、元信息不拆行，≤350px 操作按钮独立成行、351–640px 保持紧凑单行（`095900d` / `5533fd2` / `ba4e317`）。
 - **发布校验**：`verify-release.sh https://starbridge.badhope.top 1.0.0` 返回 `status=ok version=1.0.0 commit=ba4e317 db=0ms`，并追加到北京 `/home/ubuntu/starbridge-public/deploy.log`；线上部署后旧备份仅保留最近一次，上传暂存与临时脚本、本地临时 Cookie 文件与本轮验收脚本均已清理。
 - **已知测试环境说明**：Playwright 访问生产有效证书时因本机信任链走 `ignoreHTTPSErrors`，Service Worker 注册报一条 SSL 证书错误；该现象在上一轮已记录为测试环境告警，不属于站点代码错误，真实浏览器证书链正常（`curl` 与线上用户均正常）。
+
+## 6. Batch 6 全仓体检、模块化与真实线上复验（2026-12-31，版本 `1.0.0` / commit `7a56652`）
+
+- **代码体检与清理**：严格未使用检查通过；清理前端未引用的 `getFollowState` 封装、`setUserType` / `normalizeDensity` 等内部导出与后端 `AUTH_TYPES`、会话常量/内部客户端导出；站内公告从 38 条精简到最近 20 条（2026.12.29–31），README 删除 629 行历史流水账并重写为当前能力、部署、API 与目录说明。
+- **模块化**：
+  - 后端 `controller/public.ts` → 拆出 `services/project_art.ts`（数据卡 / OG 主题、SVG 换行、趋势折线、PNG 渲染），`controller/card.ts` → 拆出 `services/platform_actions.ts`（GitHub / Gitee Star / Fork 请求与错误摘要），`stores/repository.ts` → 拆出 `stores/schema.ts`（增量结构检查）；`parseCardId` / `parseRepoParam` / `ownerOf` 合并到 `utils/public.ts` 复用。
+  - 前端 `api/api.js` 由 600 余行拆为 `http / cards / notifications / admin / social / auth` 六个领域模块，`api.js` 保留统一出口；桌面 / 移动项目卡片原本完全相同的 200 余行脚本抽为 `mixins/card.js`。
+- **安全响应头与缓存（线上真实响应）**：
+
+| 路径 | 实测结果 |
+| --- | --- |
+| `/api/health` | `Cache-Control: no-store`、`X-Frame-Options: DENY`、`Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()`、`X-Content-Type-Options: nosniff`、HSTS |
+| `/api/card/grouped?type=GitHub&page=1` | `Cache-Control: private, no-store`、`X-Frame-Options: DENY`、`Permissions-Policy` 齐全 |
+| `/api/card/activity/recent?type=GitHub&limit=3` | 保留 `Cache-Control: public, max-age=30, stale-while-revalidate=30`（未被默认 no-store 覆盖） |
+| `/p/badhope/starbridge`、`/u/badhope` | CSP 响应头含一次性 `nonce-…`，页面内联脚本 nonce 与响应头逐一匹配（项目页 1 个、作者页 2 个） |
+
+- **真实线上 Playwright 复验（生产环境，非 mock；Service Worker 在验收上下文屏蔽以避开本机证书测试工件）**：
+
+| 状态 | 视口 | 账号 | axe | 横向溢出 | CSP 违规 / console error / pageerror | 结果 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 首页 + 点击项目卡打开详情 | 1440×1000 | 游客 | 0 | 0px | 0 / 0 / 0 | 通过 |
+| 公告展开 | 1440×1000 | 游客 | — | 0px | 0 | 展开 20 条，无 12.24–26 旧公告 |
+| 首页 | 390×844 / 320×700 | 游客（移动 UA） | 390 为 0 | 0px | 0 / 0 / 0 | 通过 |
+| 首页 | 1440×1000 | 生产签名会话（badhope） | 0 | 0px | 0 / 0 / 0 | 通过 |
+| 通知中心「按项目」 | 1440×1000 | 生产签名会话 | — | 0px | 0 | 真实 3 组（starbridge 3 条未读 2 位伙伴 / harbor 1 / augur 1）正常展示 |
+
+- **截图自检**：`/tmp/sb-b6-home-desktop.png`、`/tmp/sb-b6-home-m390.png`、`/tmp/sb-b6-home-m320.png`、`/tmp/sb-b6-home-logged-desktop.png`、`/tmp/sb-b6-home-desktop-detail.png`、`/tmp/sb-b6-notices-expanded.png`、`/tmp/sb-b6-notify-grouped-desktop.png`；视觉与布局正常，无截断/溢出。
+- **发布校验**：CI `52875968984` success；线上 `/api/health` 为 `status=ok version=1.0.0 commit=7a56652 database.ok=true`，`verify-release.sh` 已追加到北京 `/home/ubuntu/starbridge-public/deploy.log`；北京旧部署备份清理到仅保留本次一份。
+- **未变的外部阻塞**：Gitee OAuth 生产仍缺 `GITEE_CLIENT_ID` / `GITEE_CLIENT_SECRET`（`/oauth/gitee/login` 503），需账号持有人创建应用后填入生产 env；Android / Windows 真机 OAuth 回跳仍未实机验证。
