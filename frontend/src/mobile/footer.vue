@@ -51,34 +51,14 @@
 import BrandMark from '@/components/BrandMark.vue'
 import ShareButton from '@/components/ShareButton.vue'
 import bus from '@/lib/bus.js'
-import { siteConfig } from '@/config.js'
-import { pwaInstallState, promptPwaInstall } from '@/lib/pwa.js'
+import footerMixin from '@/mixins/footer.js'
 
 export default {
   components: { BrandMark, ShareButton },
-  data() {
-    return {
-      repoUrl: siteConfig.repoUrl,
-      releaseUrl: siteConfig.repoUrl
-        ? `${siteConfig.repoUrl.replace(/\/$/, '')}/releases/latest`
-        : '',
-      version: siteConfig.version,
-    }
-  },
-  computed: {
-    canInstallPwa() {
-      return pwaInstallState.canInstall
-    },
-  },
+  mixins: [footerMixin],
   methods: {
-    handleInstallPwa() {
-      promptPwaInstall()
-    },
     openNotices() {
       bus.emit('openNotice')
-    },
-    openPolicy() {
-      bus.emit('openPolicy')
     },
   },
 }

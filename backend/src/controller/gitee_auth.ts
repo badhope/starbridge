@@ -1,9 +1,9 @@
 import axios from 'axios'
 import type { Context } from 'koa'
 import {
-  clearSession,
   consumeOAuthNext,
   generateState,
+  getQueryString,
   setOAuthNext,
   setOAuthState,
   setSession,
@@ -14,16 +14,7 @@ import { AppError } from '../errors'
 import { safeErrorSummary } from '../services/platform_http'
 import { repository } from '../stores'
 
-function getQueryString(value: unknown): string | undefined {
-  return typeof value === 'string' && value.length > 0 ? value : undefined
-}
-
 export class GiteeAuthController {
-  async userLogout(ctx: Context) {
-    clearSession(ctx)
-    ctx.body = { ok: true }
-  }
-
   async redirectGiteeAuth(ctx: Context) {
     const auth = serviceConfig.auth
     if (!auth.giteeClientId || !auth.giteeClientSecret) {

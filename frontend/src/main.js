@@ -25,10 +25,11 @@ import 'element-plus/es/components/message-box/style/css'
 import '@/assets/styles/app.scss'
 
 import AppIcon from '@/components/AppIcon.vue'
-import { initPwaInstall } from '@/lib/pwa.js'
+import { cleanupLegacyCaches, initPwaInstall } from '@/lib/pwa.js'
 import { applyStoredDensity } from '@/lib/prefs.js'
 
 initPwaInstall()
+cleanupLegacyCaches()
 applyStoredDensity()
 
 const app = createApp(App)
@@ -40,17 +41,3 @@ app.use(router)
   },
 )
 app.mount('#app')
-
-// Service Worker 由 vite-plugin-pwa（Workbox）自动生成并注册；这里只清理旧版手写缓存。
-if (import.meta.env.PROD && 'caches' in window) {
-  caches
-    .keys()
-    .then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) => key.startsWith('starbridge-shell-'))
-          .map((key) => caches.delete(key)),
-      ),
-    )
-    .catch(() => {})
-}

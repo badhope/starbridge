@@ -80,21 +80,14 @@ export default {
   margin-bottom: 14px;
   padding: 20px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 16px;
-  background: radial-gradient(
-      230px 170px at 92% 0%,
-      rgba(73, 104, 143, 0.24),
-      transparent 72%
-    ),
-    radial-gradient(
-      220px 160px at 0% 100%,
-      rgba(201, 155, 78, 0.13),
-      transparent 70%
-    ),
-    linear-gradient(155deg, #1b2c48 0%, #101b31 58%, #0d1729 100%);
-  box-shadow: 0 20px 38px -20px rgba(16, 27, 49, 0.55),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(243, 181, 74, 0.32);
+  border-radius: 20px;
+  background:
+    radial-gradient(260px 180px at 94% -4%, rgba(95, 214, 197, 0.24), transparent 70%),
+    radial-gradient(240px 180px at -2% 106%, rgba(243, 181, 74, 0.28), transparent 68%),
+    linear-gradient(150deg, #153a5d 0%, #0a2037 52%, #071528 100%);
+  box-shadow: 0 28px 54px -24px rgba(0, 0, 0, 0.82),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 .login-card::before {
@@ -148,10 +141,10 @@ export default {
 .login-badge {
   flex-shrink: 0;
   padding: 5px 9px;
-  border: 1px solid rgba(201, 155, 78, 0.3);
+  border: 1px solid rgba(243, 181, 74, 0.36);
   border-radius: 999px;
-  background: rgba(201, 155, 78, 0.1);
-  color: var(--sb-gold-soft);
+  background: rgba(243, 181, 74, 0.12);
+  color: #ffe3a6;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -160,9 +153,9 @@ export default {
 
 .login-card h2 {
   margin: 0;
-  color: #fbf7ee;
+  color: #fff6e4;
   font-family: var(--sb-font-serif-cn);
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 600;
   letter-spacing: 0.015em;
   line-height: 1.4;
@@ -170,7 +163,7 @@ export default {
 
 .login-card p {
   margin: 9px 0 17px;
-  color: rgba(243, 236, 221, 0.78);
+  color: rgba(225, 235, 246, 0.8);
   font-size: 13.5px;
   line-height: 1.72;
 }
@@ -181,18 +174,18 @@ export default {
   gap: 8px;
 }
 
-.login-policy-note {
-  margin: 10px 0 0 !important;
-  color: rgba(243, 236, 221, 0.56) !important;
-  font-size: 11.5px !important;
-  line-height: 1.6 !important;
+.login-card .login-policy-note {
+  margin: 10px 0 0;
+  color: rgba(243, 236, 221, 0.56);
+  font-size: 11.5px;
+  line-height: 1.6;
 }
 
 .login-policy-link {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--sb-gold-soft);
+  color: #ffe1a1;
   font-size: inherit;
   font-weight: 600;
   text-decoration: underline;
@@ -201,66 +194,9 @@ export default {
 }
 
 .login-btn {
-  height: 44px;
-  border-radius: 12px;
-  font-size: 14px;
-}
-
-.login-btn-star {
-  color: #1a1d26;
-  background: linear-gradient(180deg, #e3bd7c 0%, #c99b4e 100%);
-  box-shadow: 0 1px 2px rgba(16, 27, 49, 0.25),
-    0 10px 22px -10px rgba(201, 155, 78, 0.65),
-    inset 0 1px 0 rgba(255, 255, 255, 0.4);
-}
-
-.login-btn-star:hover:not(:disabled) {
-  background: linear-gradient(180deg, #e8c893 0%, #d3a85d 100%);
-}
-
-.login-btn-glass {
-  border-color: rgba(255, 255, 255, 0.18);
-  background: rgba(255, 255, 255, 0.06);
-  color: #f7efe2;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
-}
-
-.login-btn-glass:hover:not(:disabled) {
-  border-color: rgba(255, 255, 255, 0.28);
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.login-btn img {
-  width: 20px;
-  height: 20px;
-  object-fit: contain;
-  border-radius: 50%;
-}
-
-/* ===== 子夜星图主题：星夜登录卡 ===== */
-.login-card {
-  border: 1px solid rgba(243, 181, 74, 0.32);
-  border-radius: 20px;
-  background:
-    radial-gradient(260px 180px at 94% -4%, rgba(95, 214, 197, 0.24), transparent 70%),
-    radial-gradient(240px 180px at -2% 106%, rgba(243, 181, 74, 0.28), transparent 68%),
-    linear-gradient(150deg, #153a5d 0%, #0a2037 52%, #071528 100%);
-  box-shadow: 0 28px 54px -24px rgba(0, 0, 0, 0.82),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12);
-}
-
-.login-card h2 {
-  color: #fff6e4;
-  font-size: 24px;
-}
-
-.login-card p {
-  color: rgba(225, 235, 246, 0.8);
-}
-
-.login-btn {
   height: 46px;
   border-radius: 14px;
+  font-size: 14px;
   font-weight: 700;
 }
 
@@ -279,6 +215,7 @@ export default {
   border-color: rgba(255, 255, 255, 0.2);
   background: rgba(255, 255, 255, 0.07);
   color: var(--sb-sky-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .login-btn-glass:hover:not(:disabled) {
@@ -286,13 +223,10 @@ export default {
   background: rgba(255, 255, 255, 0.12);
 }
 
-.login-badge {
-  border-color: rgba(243, 181, 74, 0.36);
-  background: rgba(243, 181, 74, 0.12);
-  color: #ffe3a6;
-}
-
-.login-policy-link {
-  color: #ffe1a1;
+.login-btn img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  border-radius: 50%;
 }
 </style>

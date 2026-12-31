@@ -1,8 +1,8 @@
 import type { Context } from 'koa'
 import {
-  clearSession,
   consumeOAuthNext,
   generateState,
+  getQueryString,
   setOAuthNext,
   setOAuthState,
   setSession,
@@ -16,16 +16,7 @@ import {
 } from '../services/platform_http'
 import { repository } from '../stores'
 
-function getQueryString(value: unknown): string | undefined {
-  return typeof value === 'string' && value.length > 0 ? value : undefined
-}
-
 export class GitHubAuthController {
-  async userLogout(ctx: Context) {
-    clearSession(ctx)
-    ctx.body = { ok: true }
-  }
-
   async redirectGithubAuth(ctx: Context) {
     const auth = serviceConfig.auth
     if (!auth.githubClientId || !auth.githubClientSecret) {

@@ -42,7 +42,7 @@ StarBridge（星桥）是面向开源开发者的互相点亮社区：把自己�
 - **收藏与回 Star**：项目可加入「稍后再看」，回赞提醒按次数与对方可回仓库精确匹配；广场展示最近真实互助动态。
 - **可发现、可分享**：项目公开页 `/p/:owner/:repo`、分享落地页 `/s/:id`、动态 SVG 徽章、README 数据卡、1200×630 动态 OG 图与 sitemap。
 - **多端与 PWA**：桌面端 / 移动端响应式网页、可安装 PWA、Android WebView 与 Windows Electron 外壳，统一「子夜星图」品牌视觉。
-- **内容安全与无障碍**：全站 CSP（公开页一次性 nonce）、安全响应头、接口默认 `no-store`、Token 不入数据库、关键页面按 WCAG 2 A/AA 自动复核。
+- **内容安全与无障碍**：全站 CSP（公开页一次性 nonce）、入口与接口安全响应头（含 `X-Frame-Options`、`Permissions-Policy`）、首页不缓存 / 带哈希资源一年不可变缓存、接口默认 `no-store`、Token 不入数据库、关键页面按 WCAG 2 A/AA 自动复核。
 
 项目的完整待办、已完成基线与执行记录见 [`docs/BACKLOG.zh-CN.md`](docs/BACKLOG.zh-CN.md)；线上部署与运维见 [`deploy/production/README.md`](deploy/production/README.md)。
 
@@ -51,6 +51,7 @@ StarBridge（星桥）是面向开源开发者的互相点亮社区：把自己�
 - **Batch 5（2026-12-31）**：通知按项目聚合、全站 CSP、分组计数聚合查询与索引、真实线上 9 状态验收（桌面 1440 / 移动 390 / 320，axe 0 违规、无横向溢出）。
 - **Batch 6（2026-12-31）**：全仓体检与模块化——后端拆出项目 SVG/OG 渲染、平台 Star/Fork 动作与数据库增量结构模块，前端 API 按领域拆分、桌面 / 移动项目卡片脚本抽为共用 mixin；清理未被引用的旧导出与 18 条过期公告，README 移除早期版本排障流水账，补充默认接口 `Cache-Control: private, no-store`、`X-Frame-Options: DENY`、`Permissions-Policy` 与冒烟断言。
 - **Batch 7（2026-12-31）**：修复从公开作者页/项目页登录后被丢回首页的回跳问题；补齐 Fork 每日/每分钟/最小间隔风控护栏（默认 10 / 5 / 3 秒，可配）；非法 JSON 与超大请求体分别返回 `BAD_REQUEST` / `PAYLOAD_TOO_LARGE`；修复分页切换同步与发布弹窗草稿残留；清理 API 模块拆分后的重复注释；Docker Compose 透传健康与版本环境变量。
+- **Batch 8（2026-12-31）**：清理移动端登录卡片被覆盖的旧主题样式、抽出桌面 / 移动页脚共用逻辑并把旧版 PWA 缓存清理收进 `lib/pwa.js`；后端合并账号类型校验与 OAuth 退出/参数工具；香港入口补齐 `X-Frame-Options`、`Permissions-Policy`、首页不缓存与 `/assets/` 一年 `immutable`，并让 `/api`、`/oauth` 直连后端减少一跳；发布校验脚本新增静态安全头与缓存策略核对；清理对标日志/矩阵里的过期“本轮新增”与旧入口 IP。
 
 > 项目以 [FTLIKON/EachStar](https://github.com/FTLIKON/EachStar) 为蓝本重构并更名，遵循 **GPL-3.0** 许可证，与原站点 `each-star.com` 无隶属关系。
 
@@ -142,10 +143,10 @@ docker compose logs -f web # 看 Caddy 是否成功签发证书
 当前线上采用 **香港 443 入口 → SSH 反向隧道 → 北京源站（Nginx 标准 HTTPS + 用户态 Node 后端 + PostgreSQL）**，不依赖 Docker，国内可直接用标准 443 访问：
 
 - 线上地址：**https://starbridge.badhope.top**
-- 域名：A 记录指向香港入口 `83.229.127.54`，避开未备案域名直连大陆 443 的 SNI 拦截；业务与数据仍只在北京源站 `152.136.227.85`
-- 香港入口：Nginx 监听 `80` / `443`，HTTP 跳转 HTTPS、HTTP-01 自动续期证书；`443` 普通请求反代到 SSH 反向隧道的 `127.0.0.1:18444`，`/s/` 分享预览及 `/p/`、`/badge/`、`/robots.txt`、`/sitemap.xml` 经 `127.0.0.1:18445` 直连北京后端，`/index.html` 在入口设置 `Cache-Control: no-cache, must-revalidate`
+- 域名：A 记录指向香港入口 `187.53.95.4`（hk2 轻量机），避开未备案域名直连大陆 443 的 SNI 拦截；业务与数据仍只在北京源站 `152.136.227.85`
+- 香港入口：Nginx 监听 `80` / `443`，HTTP 跳转 HTTPS、HTTP-01 自动续期证书；`443` 静态页面走 SSH 反向隧道 `127.0.0.1:18444` 到北京源站 Nginx，`/api`、`/oauth`、`/s/`、`/p/`、`/u/`、`/feed.xml`、`/badge/`、`/card/`、`/robots.txt`、`/sitemap.xml` 走 `127.0.0.1:18445` 直连北京后端；入口给 `/` 与 `/index.html` 设置 `Cache-Control: no-cache, must-revalidate`、`X-Frame-Options: DENY`、`Permissions-Policy` 与 SPA 基线 CSP，给 `/assets/` 设置一年 `public, max-age=31536000, immutable`
 - 反向隧道：北京 `starbridge-hk-tunnel.service`（ubuntu `systemd --user`）断线自动重连，把香港回环 `18444` 转发到北京源站 Nginx `443`、`18445` 转发到北京后端 `3051`
-- 北京源站：Nginx 提供静态前端 + `/api`、`/oauth`、`/s/`、`/p/`、`/badge/`、`/robots.txt`、`/sitemap.xml` 反代到 `127.0.0.1:3051`，并为 `index.html` 设置 `Cache-Control: no-cache, must-revalidate`（作为直连后备）；后端 `starbridge-public-backend.service`（ubuntu `systemd --user`），前端在 `/home/ubuntu/starbridge-public/frontend`
+- 北京源站：后端 `starbridge-public-backend.service`（ubuntu `systemd --user`）监听 `3051`，前端在 `/home/ubuntu/starbridge-public/frontend`；仓库内 `deploy/production/nginx-starbridge.conf` 是源站配置模板（含公开页反代、安全响应头、`immutable` 缓存与 `/` 不缓存），线上源站 `/etc/nginx/sites-available/starbridge.badhope.top` 为 root 所有、ubuntu 仅有重载权限，当前仍是早期精简版，需 root 同步模板；公共入口由香港 hk2 处理响应头、缓存与直连后端
 - 证书：香港入口 Let's Encrypt HTTP-01（`certbot.timer` 自动续期）；北京源站 Let's Encrypt DNS-01（`starbridge-cert-renew.timer` 自动续期并重载 Nginx）
 
 完整架构、配置文件和运维命令见 [`deploy/production/README.md`](deploy/production/README.md)。
@@ -279,7 +280,7 @@ npm run preview        # 本地预览构建产物（带 /api 代理）
 │   │   ├── components/      品牌矢量标 BrandMark、品牌组合 BrandLogo、线性图标 AppIcon
 │   │   ├── api/             接口按领域拆分（http / cards / notifications / admin / social / auth，api.js 为统一出口）
 │   │   ├── lib/             工具（bus、消息提示、分享与剪贴板、头像代理、设备判断）
-│   │   ├── mixins/          桌面 / 移动共用的广场、项目卡片与回赞逻辑
+│   │   ├── mixins/          桌面 / 移动共用的广场、项目卡片、回赞与页脚逻辑
 │   │   ├── assets/          设计 token / 全局样式（styles/app.scss）、图片与基础文案
 │   │   ├── config.js        运行时配置（VITE_*）
 │   │   └── main.js

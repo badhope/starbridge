@@ -84,6 +84,16 @@ export function setSession(
   })
 }
 
+export function getQueryString(value: unknown): string | undefined {
+  return typeof value === 'string' && value.length > 0 ? value : undefined
+}
+
+/** 退出登录：清空签名会话与前端展示 Cookie，两个 OAuth 平台共用。 */
+export function logoutSession(ctx: Context): void {
+  clearSession(ctx)
+  ctx.body = { ok: true }
+}
+
 export function clearSession(ctx: Context): void {
   const expired = { expires: new Date(0), sameSite: 'lax' as const }
   ctx.cookies.set(SESSION_COOKIE, '', { ...expired, httpOnly: true, signed: true })

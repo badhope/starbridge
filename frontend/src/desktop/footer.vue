@@ -55,34 +55,11 @@
 
 <script>
 import BrandMark from '@/components/BrandMark.vue'
-import bus from '@/lib/bus.js'
-import { siteConfig } from '@/config.js'
-import { pwaInstallState, promptPwaInstall } from '@/lib/pwa.js'
+import footerMixin from '@/mixins/footer.js'
 
 export default {
   components: { BrandMark },
-  data() {
-    return {
-      repoUrl: siteConfig.repoUrl,
-      releaseUrl: siteConfig.repoUrl
-        ? `${siteConfig.repoUrl.replace(/\/$/, '')}/releases/latest`
-        : '',
-      version: siteConfig.version,
-    }
-  },
-  computed: {
-    canInstallPwa() {
-      return pwaInstallState.canInstall
-    },
-  },
-  methods: {
-    openPolicy() {
-      bus.emit('openPolicy')
-    },
-    handleInstallPwa() {
-      promptPwaInstall()
-    },
-  },
+  mixins: [footerMixin],
 }
 </script>
 

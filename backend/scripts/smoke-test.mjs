@@ -291,6 +291,14 @@ async function main() {
   assert.equal(Array.isArray(res.json.data), true)
   ok('Gitee 账号会话正常')
 
+  for (const [platform, cookie] of [['github', alice], ['gitee', dave]]) {
+    res = await api('POST', `/oauth/${platform}/logout`, { cookie })
+    assert.equal(res.status, 200)
+    assert.equal(res.json.ok, true)
+    assert.match(res.headers.get('set-cookie') || '', /sb_session=;/)
+  }
+  ok('GitHub / Gitee 退出登录共用处理器并清空签名会话')
+
   // ---------- 免费发布卡片 ----------
   res = await api('POST', '/api/card', {
     cookie: alice,

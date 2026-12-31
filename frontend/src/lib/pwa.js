@@ -64,3 +64,21 @@ export function syncAppBadge(count) {
     // 不支持 Badging API 的环境直接忽略
   }
 }
+
+/**
+ * 一次性清理旧版手写 Service Worker 留下的 starbridge-shell-* 缓存。
+ * 新版本由 Workbox 管理离线缓存，不再读写这些旧缓存；留给老客户端升级时兜底。
+ */
+export function cleanupLegacyCaches() {
+  if (!import.meta.env.PROD || typeof window === 'undefined' || !('caches' in window)) return
+  caches
+    .keys()
+    .then((keys) =>
+      Promise.all(
+        keys
+          .filter((key) => key.startsWith('starbridge-shell-'))
+          .map((key) => caches.delete(key)),
+      ),
+    )
+    .catch(() => {})
+}

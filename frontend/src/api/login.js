@@ -1,71 +1,60 @@
-import api_server, { siteConfig } from "@/config";
-import Cookies from "js-cookie";
+import api_server, { siteConfig } from '@/config'
+import Cookies from 'js-cookie'
 
 function setCookie(name, value) {
   Cookies.set(name, value, {
-    path: "/",
-    sameSite: "Lax",
-    secure: typeof location !== "undefined" && location.protocol === "https:",
-  });
+    path: '/',
+    sameSite: 'Lax',
+    secure: typeof location !== 'undefined' && location.protocol === 'https:',
+  })
 }
 
 function getCookie(name) {
-  return Cookies.get(name) || "";
+  return Cookies.get(name) || ''
 }
 
+function setUserType(type) {
+  setCookie('usingType', type)
+}
 
-/**
- * 初始化&类型
- */
-
-// 登陆页：先记住所选平台，OAuth 回跳后仍停留在对应频道与当前分享页
+// 登录页先记住所选平台，OAuth 回跳后仍停留在对应频道与当前分享页
 export function goLogin(type, next) {
   setUserType(type)
-  let target = next;
-  if (!target && typeof window !== "undefined") {
+  let target = next
+  if (!target && typeof window !== 'undefined') {
     target =
       window.location.pathname +
       window.location.search +
-      window.location.hash;
+      window.location.hash
   }
-  let url = api_server + "/oauth/" + type.toLowerCase() + "/login";
-  if (target && target !== "/") {
-    url += "?next=" + encodeURIComponent(target);
+  let url = `${api_server}/oauth/${type.toLowerCase()}/login`
+  if (target && target !== '/') {
+    url += `?next=${encodeURIComponent(target)}`
   }
-  window.location.href = url;
+  window.location.href = url
 }
 
-// 记载使用类型
-function setUserType(type) {
-  setCookie("usingType", type);
-}
-
-// 获取使用类型
+// 获取当前选择的登录平台；未设置或已关闭的平台回退到 GitHub
 export function getUserType() {
-  let type = getCookie("usingType");
-  if (type != "GitHub" && !(siteConfig.giteeEnabled && type === "Gitee")) {
-    setCookie("usingType", "GitHub"); // default
-    return "GitHub";
+  const type = getCookie('usingType')
+  if (type !== 'GitHub' && !(siteConfig.giteeEnabled && type === 'Gitee')) {
+    setCookie('usingType', 'GitHub')
+    return 'GitHub'
   }
-  return type;
+  return type
 }
 
-/**
- * 用户信息相关
- */
-
-// 登陆态
+// 是否已具备前端可见的登录态（最终鉴权仍以服务端签名 Cookie 为准）
 export function isLogin(ctype = getUserType()) {
-  let type = ctype.toLowerCase();
-  return getCookie(type + "Id") != "";
+  const type = ctype.toLowerCase()
+  return getCookie(`${type}Id`) !== ''
 }
 
-// 获取用户信息
+// 读取公开展示用的昵称与头像，不用于鉴权
 export function getUser(ctype = getUserType()) {
-  let type = ctype.toLowerCase();
-  let user = {
-    name: getCookie(type + "Name"),
-    avatar: getCookie(type + "Avatar"),
-  };
-  return user;
+  const type = ctype.toLowerCase()
+  return {
+    name: getCookie(`${type}Name`),
+    avatar: getCookie(`${type}Avatar`),
+  }
 }

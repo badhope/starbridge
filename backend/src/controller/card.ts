@@ -49,6 +49,30 @@ function parseAuthType(value: unknown): AuthType {
   return value
 }
 
+function assertQueryType(ctx: Context, auth: { type: AuthType }): void {
+  if (ctx.query.type !== undefined && ctx.query.type !== auth.type) {
+    throw forbidden('TYPE_MISMATCH', '当前登录的账号类型与请求不一致')
+  }
+}
+
+function assertSameType(type: AuthType, auth: { type: AuthType }): void {
+  if (type !== auth.type) {
+    throw forbidden('TYPE_MISMATCH', '当前登录的账号类型与请求不一致')
+  }
+}
+
+function assertBodyType(
+  body: Record<string, unknown>,
+  auth: { type: AuthType },
+  useBadRequest = false,
+): void {
+  if (body.type === undefined || body.type === auth.type) return
+  if (useBadRequest) {
+    throw badRequest('TYPE_MISMATCH', '请求的账号类型与当前登录不一致')
+  }
+  throw forbidden('TYPE_MISMATCH', '请求的账号类型与当前登录不一致')
+}
+
 function parsePositiveBigInt(value: unknown, field: string, max: bigint): bigint {
   const text =
     typeof value === 'string' || typeof value === 'number'
@@ -323,9 +347,7 @@ export class CardController {
 
   async getSelfCards(ctx: Context) {
     const auth = requireAuth(ctx)
-    if (ctx.query.type !== undefined && ctx.query.type !== auth.type) {
-      throw forbidden('TYPE_MISMATCH', '当前登录的账号类型与请求不一致')
-    }
+    assertQueryType(ctx, auth)
     const data = await repository.getCardsByUserId(
       auth.type,
       auth.user.id,
@@ -351,9 +373,7 @@ export class CardController {
   /** 轻量账号信息：仅用于前端判断是否展示治理台入口，不返回任何 id。 */
   async getAccount(ctx: Context) {
     const auth = requireAuth(ctx)
-    if (ctx.query.type !== undefined && ctx.query.type !== auth.type) {
-      throw forbidden('TYPE_MISMATCH', '当前登录的账号类型与请求不一致')
-    }
+    assertQueryType(ctx, auth)
     ctx.body = {
       type: auth.type,
       name: auth.user.name,
@@ -365,9 +385,7 @@ export class CardController {
   async reportCard(ctx: Context) {
     const auth = requireAuth(ctx)
     const body = getBody(ctx)
-    if (body.type !== undefined && body.type !== auth.type) {
-      throw forbidden('TYPE_MISMATCH', '请求的账号类型与当前登录不一致')
-    }
+    assertBodyType(body, auth)
     const cardId = parsePositiveBigInt(body.cardId, 'cardId', 9_007_199_254_740_991n)
     const reasonRaw = typeof body.reason === 'string' ? body.reason.trim() : ''
     if (!(CARD_REPORT_REASONS as readonly string[]).includes(reasonRaw)) {
@@ -407,9 +425,7 @@ export class CardController {
     if (!isAdminUser(auth)) {
       throw forbidden('ADMIN_ONLY', '只有站点管理员可以查看举报')
     }
-    if (ctx.query.type !== undefined && ctx.query.type !== auth.type) {
-      throw forbidden('TYPE_MISMATCH', '当前登录的账号类型与请求不一致')
-    }
+    assertQueryType(ctx, auth)
     const rawStatus = typeof ctx.query.status === 'string' ? ctx.query.status : 'open'
     const status: CardReportStatus | 'all' =
       rawStatus === 'resolved' ||
@@ -428,9 +444,7 @@ export class CardController {
       throw forbidden('ADMIN_ONLY', '只有站点管理员可以处理举报')
     }
     const body = getBody(ctx)
-    if (body.type !== undefined && body.type !== auth.type) {
-      throw forbidden('TYPE_MISMATCH', '请求的账号类型与当前登录不一致')
-    }
+    assertBodyType(body, auth)
     const reportId = parsePositiveBigInt(ctx.params.id, 'reportId', 9_007_199_254_740_991n)
     const actionRaw = typeof body.action === 'string' ? body.action.trim() : ''
     if (actionRaw !== 'dismiss' && actionRaw !== 'remove_card') {
@@ -452,25 +466,19 @@ export class CardController {
 
   async getActivity(ctx: Context) {
     const auth = requireAuth(ctx)
-    if (ctx.query.type !== undefined && ctx.query.type !== auth.type) {
-      throw forbidden('TYPE_MISMATCH', '当前登录的账号类型与请求不一致')
-    }
+    assertQueryType(ctx, auth)
     ctx.body = await repository.getUserActivity(auth.type, auth.user.id)
   }
 
   async getReceivedActivity(ctx: Context) {
     const auth = requireAuth(ctx)
-    if (ctx.query.type !== undefined && ctx.query.type !== auth.type) {
-      throw forbidden('TYPE_MISMATCH', '当前登录的账号类型与请求不一致')
-    }
+    assertQueryType(ctx, auth)
     ctx.body = await repository.getReceivedActivity(auth.type, auth.user.id)
   }
 
   async getNotifications(ctx: Context) {
     const auth = requireAuth(ctx)
-    if (ctx.query.type !== undefined && ctx.query.type !== auth.type) {
-      throw forbidden('TYPE_MISMATCH', '当前登录的账号类型与请求不一致')
-    }
+    assertQueryType(ctx, auth)
     const rawFilter = typeof ctx.query.filter === 'string' ? ctx.query.filter : 'all'
     const filter: NotificationFilter =
       rawFilter === 'star' ||
@@ -491,9 +499,7 @@ export class CardController {
   async markNotificationsRead(ctx: Context) {
     const auth = requireAuth(ctx)
     const body = getBody(ctx)
-    if (body.type !== undefined && body.type !== auth.type) {
-      throw forbidden('TYPE_MISMATCH', '请求的账号类型与当前登录不一致')
-    }
+    assertBodyType(body, auth)
     if (body.all === true || body.all === 'true' || body.all === '1') {
       const readAt = await repository.markAllNotificationsRead(auth.type, auth.user.id)
       ctx.body = { ok: true, all: true, readAt: readAt.toISOString() }
@@ -556,9 +562,7 @@ export class CardController {
   async followAuthor(ctx: Context) {
     const auth = requireAuth(ctx)
     const body = getBody(ctx)
-    if (body.type !== undefined && body.type !== auth.type) {
-      throw forbidden('TYPE_MISMATCH', '请求的账号类型与当前登录不一致')
-    }
+    assertBodyType(body, auth)
     const name = parseAuthorName(body.name)
     const author = await repository.resolvePublicAuthor(auth.type, name)
     if (!author) {
@@ -585,9 +589,7 @@ export class CardController {
   async unfollowAuthor(ctx: Context) {
     const auth = requireAuth(ctx)
     const type = parseAuthType(ctx.query.type)
-    if (type !== auth.type) {
-      throw forbidden('TYPE_MISMATCH', '当前登录的账号类型与请求不一致')
-    }
+    assertSameType(type, auth)
     const name = parseAuthorName(ctx.query.name)
     const author = await repository.resolvePublicAuthor(auth.type, name)
     if (!author) {
@@ -610,9 +612,7 @@ export class CardController {
   /** 我关注的作者列表（仅当前登录账号、只返回仍有公开项目的作者，不泄漏用户 ID）。 */
   async getFollowingAuthors(ctx: Context) {
     const auth = requireAuth(ctx)
-    if (ctx.query.type !== undefined && ctx.query.type !== auth.type) {
-      throw forbidden('TYPE_MISMATCH', '当前登录的账号类型与请求不一致')
-    }
+    assertQueryType(ctx, auth)
     const page = parsePage(ctx.query.page)
     ctx.body = await repository.getFollowingAuthors(
       auth.type,
@@ -636,9 +636,7 @@ export class CardController {
 
   async getBookmarks(ctx: Context) {
     const auth = requireAuth(ctx)
-    if (ctx.query.type !== undefined && ctx.query.type !== auth.type) {
-      throw forbidden('TYPE_MISMATCH', '当前登录的账号类型与请求不一致')
-    }
+    assertQueryType(ctx, auth)
     const page = parsePage(ctx.query.page)
     const data = await repository.getBookmarkedCards(auth.type, auth.user.id, page)
     const viewer = await getViewerState(ctx, auth.type)
@@ -663,9 +661,7 @@ export class CardController {
   async bookmarkCard(ctx: Context) {
     const auth = requireAuth(ctx)
     const body = getBody(ctx)
-    if (body.type !== undefined && body.type !== auth.type) {
-      throw forbidden('TYPE_MISMATCH', '请求的账号类型与当前登录不一致')
-    }
+    assertBodyType(body, auth)
     const cardId = parsePositiveBigInt(body.cardId, 'cardId', 9_007_199_254_740_991n)
     const card = await repository.getCardById(auth.type, cardId)
     if (!card) throw notFound('CARD_NOT_FOUND', '卡片不存在')
@@ -678,9 +674,7 @@ export class CardController {
   async unbookmarkCard(ctx: Context) {
     const auth = requireAuth(ctx)
     const type = parseAuthType(ctx.query.type)
-    if (type !== auth.type) {
-      throw forbidden('TYPE_MISMATCH', '当前登录的账号类型与请求不一致')
-    }
+    assertSameType(type, auth)
     const cardId = parsePositiveBigInt(ctx.query.cardId, 'cardId', 9_007_199_254_740_991n)
     await repository.removeCardBookmark(auth.type, auth.user.id, cardId)
     const count = await repository.getBookmarkCount(auth.type, auth.user.id)
@@ -689,17 +683,13 @@ export class CardController {
 
   async getReturnFavorites(ctx: Context) {
     const auth = requireAuth(ctx)
-    if (ctx.query.type !== undefined && ctx.query.type !== auth.type) {
-      throw forbidden('TYPE_MISMATCH', '当前登录的账号类型与请求不一致')
-    }
+    assertQueryType(ctx, auth)
     ctx.body = await repository.getReturnFavorites(auth.type, auth.user.id)
   }
 
   async markReturnFavoritesSeen(ctx: Context) {
     const auth = requireAuth(ctx)
-    if (ctx.query.type !== undefined && ctx.query.type !== auth.type) {
-      throw forbidden('TYPE_MISMATCH', '当前登录的账号类型与请求不一致')
-    }
+    assertQueryType(ctx, auth)
     const seenAt = await repository.markReturnReminderSeen(auth.type, auth.user.id)
     ctx.body = { ok: true, seenAt: seenAt.toISOString() }
   }
@@ -708,9 +698,7 @@ export class CardController {
     const auth = requireAuth(ctx)
     const body = getBody(ctx)
 
-    if (body.type !== undefined && body.type !== auth.type) {
-      throw badRequest('TYPE_MISMATCH', '请求的账号类型与当前登录不一致')
-    }
+    assertBodyType(body, auth, true)
 
     const type = auth.type
     const repo = parseRepoUrl(type, body.title)
@@ -762,9 +750,7 @@ export class CardController {
   async deleteCard(ctx: Context) {
     const auth = requireAuth(ctx)
     const type = parseAuthType(ctx.query.type)
-    if (type !== auth.type) {
-      throw forbidden('TYPE_MISMATCH', '当前登录的账号类型与请求不一致')
-    }
+    assertSameType(type, auth)
     const cardId = parsePositiveBigInt(ctx.query.cardId, 'cardId', 9_007_199_254_740_991n)
     await repository.deleteCard(type, auth.user.id, cardId)
     ctx.status = 204
@@ -773,9 +759,7 @@ export class CardController {
   async starCard(ctx: Context) {
     const auth = requireAuth(ctx)
     const body = getBody(ctx)
-    if (body.type !== undefined && body.type !== auth.type) {
-      throw forbidden('TYPE_MISMATCH', '请求的账号类型与当前登录不一致')
-    }
+    assertBodyType(body, auth)
     const cardId = parsePositiveBigInt(body.cardId, 'cardId', 9_007_199_254_740_991n)
 
     const card = await repository.getCardById(auth.type, cardId)
@@ -849,9 +833,7 @@ export class CardController {
   async forkCard(ctx: Context) {
     const auth = requireAuth(ctx)
     const body = getBody(ctx)
-    if (body.type !== undefined && body.type !== auth.type) {
-      throw forbidden('TYPE_MISMATCH', '请求的账号类型与当前登录不一致')
-    }
+    assertBodyType(body, auth)
     const cardId = parsePositiveBigInt(body.cardId, 'cardId', 9_007_199_254_740_991n)
 
     const card = await repository.getCardById(auth.type, cardId)

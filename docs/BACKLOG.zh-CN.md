@@ -16,6 +16,7 @@
 | 对标收口 | `benchmarks/notes/INDEX.md`、M0–M6 全勾、不引入边界明确 | `7275104` |
 | 全仓体检与模块化 | 旧导出/过期公告/README 旧流水账清理；后端拆 project_art / platform_actions / schema，前端 API 按领域拆分、卡片脚本抽共用 mixin；默认接口 no-store 与安全响应头加固 | `7a56652` / CI `52875968984` |
 | 真实链路补漏（Batch 7） | OAuth 公开页回跳白名单；Fork 每日/分钟/间隔风控；400/413 客户端错误语义；卡片分页同步与发布草稿清理；API 重复注释清理；Docker Compose 健康/版本环境透传 | `be8812f` / CI `52880507419` |
+| 代码与入口收口（Batch 8） | 移动端登录卡片旧样式清理、页脚 mixin 与 PWA 缓存清理模块化、后端账号类型校验/OAuth 退出共用工具；香港入口补齐安全响应头、首页不缓存、静态资源一年 `immutable`，API/OAuth/公开页直连后端；对标日志/矩阵与部署旧 IP/旧模板清理 | 待填写 |
 
 ## 1. 自主推进规则
 
@@ -49,6 +50,10 @@
 | ST-E3 | P2 | 真实交互审计 | **前端细节补漏与旧注释清理**：卡片分页器在父级重置分页（切换「我的仓库」/刷新/删除）时同步回到第 1 页；发布仓库弹窗无预填打开时清空上次未提交草稿；删除 API 拆分后 `cards/notifications/social/admin` 中 22 段重复/错位 JSDoc 注释 | `frontend/src/mixins/card.js`、`frontend/src/components/RepoPublishDialog.vue`、`frontend/src/api/*.js` | 前端构建通过；真实线上登录会话验证发布弹窗取消重开为空；API 文件每函数仅保留一段准确注释 | [x] |
 | ST-E4 | P2 | 接口健壮性与自托管审计 | **客户端错误语义与 Compose 环境对齐**：koa-body 非法 JSON 返回 400 `BAD_REQUEST`「请求格式不正确」、超过 1mb 请求体返回 413 `PAYLOAD_TOO_LARGE`「请求内容过大」，不再误报 `INTERNAL_ERROR`；Docker Compose 补齐 `HEALTH_DETAILS` / `APP_VERSION` / `APP_COMMIT` 透传，与 `.env.example`、部署文档一致 | `backend/src/app.ts`、`backend/scripts/smoke-test.mjs`、`docker-compose.yml`、`deploy/production/README.md` | 冒烟覆盖真实 HTTP 400/413 响应码、错误码与提示；Compose 配置复查包含健康与版本变量 | [x] |
 | ST-E5 | P1 | 本轮收口 | **测试、部署与真实线上验收**：后端 typecheck/build/严格未使用检查、前端 build、CI 冒烟通过；部署北京源站；线上核验 `/api/health` 版本/提交、OAuth next 合法/非法响应、非法 JSON 400、公告 21 条、游客 1440/移动 390/320、真实 badhope 登录会话通知聚合与发布草稿清理；截图自检并清理临时文件 | `docs/*`、`README.md`、`frontend/src/data/notices.js`、`deploy/production/README.md`、`memory-hub/projects/starbridge.md` | CI success；`verify-release.sh` 写入 deploy.log；真实线上 0 横向溢出/0 控制台错误/0 CSP 违规；截图与报告留档；旧备份仅留一份 | [x] |
+| ST-F1 | P1 | 全仓代码清理与模块化 | **重复代码与旧样式清理**：删除 `mobile/login.vue` 被主题块覆盖的旧登录卡片 CSS 并合并为单份有效样式；桌面/移动页脚共用 `mixins/footer.js`；旧版 PWA 缓存清理从 `main.js` 迁入 `lib/pwa.js`；后端 `card.ts` 合并 21 处账号类型校验为 `assertQueryType` / `assertSameType` / `assertBodyType`；OAuth 退出与 `getQueryString` 收口到 `auth/session.ts`，冒烟补充退出登录断言 | `frontend/src/{mobile/login.vue,desktop/footer.vue,mobile/footer.vue,mixins/footer.js,lib/pwa.js,main.js,api/login.js}`、`backend/src/{controller/card.ts,controller/github_auth.ts,controller/gitee_auth.ts,auth/session.ts,routers/oauth.ts}`、`backend/scripts/smoke-test.mjs` | 后端 typecheck/build/严格未使用检查与前端 build 通过；样式清理前后登录卡片视觉一致；冒烟通过 | [x] |
+| ST-F2 | P1 | 部署与文档旧内容清理 | **过期内容与部署模板修正**：重写 `BENCHMARK-LOG.md` 与 `BENCHMARK-MATRIX.md` 去除过期「本轮新增」/旧计数/旧章节号；部署 README、README、隧道 systemd 模板把旧 HK 入口 `83.229.127.54:53631` 更正为 hk2 `187.53.95.4:22`，记录源站 root 权限现状；`verify-release.sh` 增加首页/HTML/静态资源安全头与缓存策略校验；公告新增当前收口说明（22 条） | `docs/{BENCHMARK-LOG.md,BENCHMARK-MATRIX.md}`、`README.md`、`deploy/production/*`、`frontend/src/data/notices.js` | 仓库内无过期入口 IP/旧章节/「本轮新增」流水账；发布脚本静态校验成功；公告 22 条 | [x] |
+| ST-F3 | P1 | 入口审计 | **HK2 入口安全响应头与缓存修复**：入口 `/` 与 `/index.html` 增加 `X-Frame-Options: DENY`、`Permissions-Policy`、`no-cache, must-revalidate`；`/assets/` 统一一年 `public, max-age=31536000, immutable` 并隐藏上游旧缓存头；`/api`、`/oauth` 与公开只读页一起直连北京后端 `18445` 少一跳 TLS 反代；Caddy 与北京源站模板同步补齐 `Permissions-Policy` / `no-cache` / `immutable` | `deploy/production/nginx-starbridge-hk.conf`、`deploy/production/nginx-starbridge.conf`、`frontend/Caddyfile`、hk2 live Nginx（备份后 reload） | `nginx -t` 通过并 reload；线上 `/`、`/index.html`、`/assets/*`、`/api/health`、`/p/`、`/u/`、`/s/7`、`/oauth/github/login` 响应头/路由实测正确，无重复 CSP；`verify-release.sh` 输出 `static=ok asset=immutable` | [x] |
+| ST-F4 | P1 | 本轮收口 | **测试、部署与真实线上验收**：后端 typecheck/build/严格未使用检查、前端 build、CI 冒烟通过；部署北京源站前端/后端与 hk2 入口；`/api/health` 版本/提交一致并写 deploy.log；线上游客 1440、真实移动 UA 390/320 与真实 badhope 登录会话截图、控制台/CSP/溢出检查；公告 22 条；清理临时文件并更新审计与记忆 | `docs/*`、`README.md`、`frontend/src/data/notices.js`、`memory-hub/projects/starbridge.md` | CI success；部署日志与 `/api/health` 运行提交一致；真实线上截图与接口复验通过；旧备份仅留一份 | [ ] |
 
 ## 3. 执行队列（按批推进）
 
@@ -61,6 +66,7 @@
 | Batch 5（一次性收口） | ST-C1 + ST-C2 + ST-C3 + ST-C4 | 通知按项目聚合、全站 CSP、分组计数查询优化与索引、测试/文档/部署/真实状态验收全部完成 | 已完成（`ba4e317` / CI `52803343781`） |
 | Batch 6（全仓体检与模块化） | ST-D1 + ST-D2 + ST-D3 + ST-D4 | 死代码/旧内容清理、前后端模块化、安全响应头与缓存策略加固、测试/文档/部署/真实状态验收全部完成 | 已完成（`7a56652` / CI `52875968984`） |
 | Batch 7（真实链路补漏） | ST-E1 + ST-E2 + ST-E3 + ST-E4 + ST-E5 | OAuth 公开页回跳、Fork 风控护栏、前端分页/草稿/重复注释、400/413 错误语义、Compose 健康版本透传与真实线上验收全部完成 | 已完成（`be8812f` / CI `52880507419`） |
+| Batch 8（代码与入口收口） | ST-F1 + ST-F2 + ST-F3 + ST-F4 | 旧样式/重复逻辑/过期文档清理、后端校验与 OAuth 工具共用、HK2 入口安全响应头与缓存策略修复、API/OAuth 直连后端、发布脚本静态校验与真实线上验收 | 进行中 |
 
 ## 4. 明确不做的不采纳边界
 
