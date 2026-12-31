@@ -36,7 +36,7 @@ export function goLogin(type, next) {
 }
 
 // 记载使用类型
-export function setUserType(type) {
+function setUserType(type) {
   setCookie("usingType", type);
 }
 

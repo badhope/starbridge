@@ -1,6 +1,6 @@
 import type { Context } from 'koa'
 import serviceConfig from '../config'
-import type { AuthType, Card } from '../types'
+import type { AuthType, Card, CardOwner } from '../types'
 
 export function truncateText(value: unknown, max = 120): string {
   const chars = Array.from(String(value ?? '').replace(/\s+/g, ' ').trim())
@@ -60,4 +60,32 @@ export function projectOgImageUrl(base: string, card: Pick<Card, 'id' | 'type'>)
 export function shareTarget(card: Pick<Card, 'id' | 'type'>): string {
   const typeParam = card.type === 'Gitee' ? '&type=Gitee' : ''
   return `/#/?card=${encodeURIComponent(card.id.toString())}${typeParam}`
+}
+
+/** 解析 1..9_007_199_254_740_991 的卡片 ID；非法返回 null。 */
+export function parseCardId(raw: unknown): bigint | null {
+  const text = typeof raw === 'string' ? raw.trim() : ''
+  if (!/^\d{1,19}$/.test(text)) return null
+  try {
+    const id = BigInt(text)
+    if (id <= 0n || id > 9_007_199_254_740_991n) return null
+    return id
+  } catch {
+    return null
+  }
+}
+
+/** 解析 GitHub / Gitee 用户名或仓库名参数；只允许单段合法字符。 */
+export function parseRepoParam(raw: unknown): string | null {
+  const text = typeof raw === 'string' ? raw.trim() : ''
+  if (!text || text.length > 100 || text === '.' || text === '..') return null
+  return /^[\w.-]+$/.test(text) ? text : null
+}
+
+/** 卡片作者的公开展示信息：缺失时回退到仓库 owner 或匿名作者。 */
+export function ownerOf(card: Card): CardOwner {
+  return {
+    name: (card.owner?.name || '').trim() || repoOwnerName(card.title) || '匿名作者',
+    avatar: (card.owner?.avatar || '').trim(),
+  }
 }

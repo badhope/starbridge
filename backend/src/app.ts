@@ -85,12 +85,28 @@ app.use(
 // 基础安全响应头（各公开页模板另有更细的缓存 / noindex 控制）
 app.use(async (ctx, next) => {
   ctx.set('X-Content-Type-Options', 'nosniff')
+  ctx.set('X-Frame-Options', 'DENY')
   ctx.set('Referrer-Policy', 'strict-origin-when-cross-origin')
+  ctx.set(
+    'Permissions-Policy',
+    'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+  )
   ctx.set('Content-Security-Policy', buildCsp())
-  await next()
-  const nonce =
-    typeof ctx.state.cspNonce === 'string' ? ctx.state.cspNonce : ''
-  if (nonce) ctx.set('Content-Security-Policy', buildCsp(nonce))
+  try {
+    await next()
+  } finally {
+    const nonce =
+      typeof ctx.state.cspNonce === 'string' ? ctx.state.cspNonce : ''
+    if (nonce) ctx.set('Content-Security-Policy', buildCsp(nonce))
+    if (ctx.secure) ctx.set('Strict-Transport-Security', 'max-age=31536000')
+    // 接口与 OAuth 默认禁止共享缓存；显式设置过 Cache-Control 的公开路由保持原值
+    if (
+      !ctx.response.get('Cache-Control') &&
+      (ctx.path.startsWith('/api/') || ctx.path.startsWith('/oauth/'))
+    ) {
+      ctx.set('Cache-Control', 'private, no-store')
+    }
+  }
 })
 
 const processStartedAt = Date.now()

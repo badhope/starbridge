@@ -1,6 +1,6 @@
 const DENSITY_KEY = 'starbridge-density'
 
-export function normalizeDensity(value) {
+function normalizeDensity(value) {
   return value === 'compact' ? 'compact' : 'cozy'
 }
 

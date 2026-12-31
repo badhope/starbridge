@@ -2,6 +2,7 @@ import type { Context } from 'koa'
 import type { Card } from '../types'
 import { repository } from '../stores'
 import {
+  parseCardId,
   parsePublicType,
   projectOgImageUrl,
   repoFullName,
@@ -11,18 +12,6 @@ import {
 } from '../utils/public'
 import { readTemplateStyle, renderTemplate } from '../utils/templates'
 import { createCspNonce } from '../utils/csp'
-
-function parseCardId(raw: unknown): bigint | null {
-  const text = typeof raw === 'string' ? raw.trim() : ''
-  if (!/^\d{1,19}$/.test(text)) return null
-  try {
-    const id = BigInt(text)
-    if (id <= 0n || id > 9_007_199_254_740_991n) return null
-    return id
-  } catch {
-    return null
-  }
-}
 
 function renderSharePage(ctx: Context, card: Card, cspNonce: string): string {
   const base = siteBase(ctx)

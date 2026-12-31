@@ -1,7 +1,5 @@
 export type AuthType = 'GitHub' | 'Gitee'
 
-export const AUTH_TYPES: AuthType[] = ['GitHub', 'Gitee']
-
 export function isAuthType(value: unknown): value is AuthType {
   return value === 'GitHub' || value === 'Gitee'
 }

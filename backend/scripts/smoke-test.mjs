@@ -8,7 +8,7 @@
  *   COOKIE_SECRET=test-secret-for-local-run \
  *   npm run test:smoke
  *
- * 测试覆盖：纯互 Star 语义、Cookie 签名鉴权、越权防护、卡片增删改、帮点人数、重复与并发约束、按作者分组搜索与排序、仓库元数据与 Fork、我的互助总览与记录、回 Star 次数对等、CORS。
+ * 测试覆盖：健康与安全响应头、纯互 Star / Fork、签名会话与越权防护、分组聚合与分页、收藏、通知聚合与已读、关注作者、回 Star 对等、举报治理、公开项目页 / 作者页 / 分享页 CSP nonce、搜索 / 徽章 / 数据卡 / OG 图、CORS 与限流。
  */
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
@@ -181,6 +181,9 @@ async function main() {
   assert.equal(res.json.status, 'ok')
   assert.equal(res.json.service, 'starbridge-backend')
   assert.equal(res.headers.get('x-content-type-options'), 'nosniff')
+  assert.equal(res.headers.get('x-frame-options'), 'DENY')
+  assert.match(res.headers.get('permissions-policy') || '', /camera=\(\)/)
+  assert.equal(res.headers.get('cache-control'), 'no-store')
   if (process.env.HEALTH_DETAILS === '1') {
     assert.equal(res.json.version, process.env.APP_VERSION || '1.0.0')
     if (process.env.APP_COMMIT) assert.equal(res.json.commit, process.env.APP_COMMIT)
@@ -196,6 +199,8 @@ async function main() {
 
   res = await api('GET', '/api/card/grouped?type=GitHub')
   assert.equal(res.status, 200)
+  assert.equal(res.headers.get('cache-control'), 'private, no-store')
+  assert.match(res.headers.get('permissions-policy') || '', /geolocation=\(\)/)
   assert.deepEqual(res.json, {
     count: 0,
     ownerCount: 0,
@@ -204,7 +209,7 @@ async function main() {
     pageCount: 0,
     data: [],
   })
-  ok('按作者分组的空列表')
+  ok('按作者分组的空列表（私有接口默认 no-store 安全响应头）')
 
   res = await api('GET', '/api/card/grouped?type=Invalid')
   assert.equal(res.status, 400)

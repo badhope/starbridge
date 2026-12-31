@@ -1,0 +1,341 @@
+import { http, postForm, apiErrorMessage, apiErrorCode } from './http.js'
+
+/**
+ * 帮对方 Star / 回 Star
+ */
+export async function starCard(type, id) {
+  try {
+    const card = await postForm('/api/card/star', { type, cardId: id })
+    return { ok: true, card }
+  } catch (error) {
+    return {
+      ok: false,
+      code: apiErrorCode(error),
+      message: apiErrorMessage(error, 'Star 失败，请稍后再试。'),
+    }
+  }
+}
+
+/**
+ * 帮对方 Fork 仓库
+ */
+
+/**
+ * 帮对方 Fork 仓库
+ */
+export async function forkCard(type, id) {
+  try {
+    const card = await postForm('/api/card/fork', { type, cardId: id })
+    return { ok: true, card }
+  } catch (error) {
+    return {
+      ok: false,
+      code: apiErrorCode(error),
+      message: apiErrorMessage(error, 'Fork 失败，请稍后再试。'),
+    }
+  }
+}
+
+/**
+ * 回赞提醒：谁帮过我、我还可以回谁
+ */
+
+/**
+ * 回赞提醒：谁帮过我、我还可以回谁
+ */
+export async function getReturnFavorites(type) {
+  const empty = {
+    count: 0,
+    pending: 0,
+    unseen: 0,
+    unseenData: [],
+    quota: { limit: 15, used: 0, remaining: 15, resetAt: '' },
+    data: [],
+    error: '',
+  }
+  try {
+    const res = await http('/api/card/return-favorites', { query: { type } })
+    return { ...res, error: '' }
+  } catch (error) {
+    return {
+      ...empty,
+      error: apiErrorMessage(error, '回赞提醒加载失败，请稍后重试。'),
+    }
+  }
+}
+
+/**
+ * 标记回赞提醒已看到；之后有人新帮点，再触发提醒
+ */
+
+/**
+ * 标记回赞提醒已看到；之后有人新帮点，再触发提醒
+ */
+export async function markReturnFavoritesSeen(type) {
+  try {
+    const res = await http('/api/card/return-favorites/seen', {
+      method: 'POST',
+      query: { type },
+    })
+    return { ok: true, seenAt: res?.seenAt || '' }
+  } catch (error) {
+    return { ok: false }
+  }
+}
+
+/**
+ * 删除自己发布的卡片
+ */
+
+/**
+ * 删除自己发布的卡片
+ */
+export async function deleteCard(type, id) {
+  try {
+    await http('/api/card', {
+      method: 'DELETE',
+      query: { type, cardId: id },
+    })
+    return { ok: true }
+  } catch (error) {
+    return {
+      ok: false,
+      message: apiErrorMessage(error, '删除失败，请稍后再试。'),
+    }
+  }
+}
+
+/**
+ * 发布仓库：完全免费，只需要仓库地址与简介
+ */
+
+/**
+ * 发布仓库：完全免费，只需要仓库地址与简介
+ */
+export async function publicCard(type, title, context) {
+  try {
+    await postForm('/api/card', { type, title, context })
+    return { ok: true }
+  } catch (error) {
+    return {
+      ok: false,
+      message: apiErrorMessage(error, '发布失败，请稍后再试。'),
+    }
+  }
+}
+
+/**
+ * 修改仓库简介
+ */
+
+/**
+ * 修改仓库简介
+ */
+export async function editCard(type, cardId, title, context) {
+  try {
+    await postForm('/api/card', { type, cardId, title, context })
+    return { ok: true }
+  } catch (error) {
+    return {
+      ok: false,
+      message: apiErrorMessage(error, '保存失败，请稍后再试。'),
+    }
+  }
+}
+
+/**
+ * 发现页按作者分组的卡片列表（同一作者的仓库始终在同一组）
+ */
+
+/**
+ * 发现页按作者分组的卡片列表（同一作者的仓库始终在同一组）
+ */
+export async function getGroupedCard(type, page = 1, filters = {}) {
+  const empty = {
+    count: 0,
+    ownerCount: 0,
+    page: 1,
+    pageSize: 4,
+    pageCount: 0,
+    data: [],
+    error: '',
+  }
+  try {
+    const query = { type, page }
+    const q = String(filters.q || '').trim()
+    const sort = filters.sort || 'active'
+    if (q) query.q = q
+    if (sort && sort !== 'active') query.sort = sort
+    const res = await http('/api/card/grouped', { query })
+    return { ...res, error: '' }
+  } catch (error) {
+    return {
+      ...empty,
+      error: apiErrorMessage(error, '仓库列表加载失败，请稍后重试。'),
+    }
+  }
+}
+
+/**
+ * 我的仓库：平铺列表 + 互助总览
+ */
+
+/**
+ * 我的仓库：平铺列表 + 互助总览
+ */
+export async function getMyCards(type, start = 0) {
+  try {
+    const res = await http('/api/card/@me', { query: { type, start } })
+    return { ...res, error: '' }
+  } catch (error) {
+    return {
+      count: 0,
+      data: [],
+      summary: null,
+      bookmarkCount: 0,
+      followingCount: 0,
+      followerCount: 0,
+      error: apiErrorMessage(error, '仓库列表加载失败，请稍后重试。'),
+    }
+  }
+}
+
+/**
+ * 我的互助记录：我帮点过的 Star 与我 Fork 过的仓库
+ */
+
+/**
+ * 我的互助记录：我帮点过的 Star 与我 Fork 过的仓库
+ */
+export async function getMyActivity(type) {
+  try {
+    const res = await http('/api/card/activity', { query: { type } })
+    return {
+      stars: Array.isArray(res?.stars) ? res.stars : [],
+      forks: Array.isArray(res?.forks) ? res.forks : [],
+      error: '',
+    }
+  } catch (error) {
+    return {
+      stars: [],
+      forks: [],
+      error: apiErrorMessage(error, '互助记录加载失败，请稍后重试。'),
+    }
+  }
+}
+
+/**
+ * 我收到的帮助：谁帮点 / Fork 了我的哪些仓库
+ */
+
+/**
+ * 我收到的帮助：谁帮点 / Fork 了我的哪些仓库
+ */
+export async function getMyReceived(type) {
+  try {
+    const res = await http('/api/card/received', { query: { type } })
+    return {
+      stars: Array.isArray(res?.stars) ? res.stars : [],
+      forks: Array.isArray(res?.forks) ? res.forks : [],
+      error: '',
+    }
+  } catch (error) {
+    return {
+      stars: [],
+      forks: [],
+      error: apiErrorMessage(error, '收到的帮助加载失败，请稍后重试。'),
+    }
+  }
+}
+
+/**
+ * 我的收藏（稍后再看）：按收藏时间倒序分页
+ */
+
+/**
+ * 我的收藏（稍后再看）：按收藏时间倒序分页
+ */
+export async function getBookmarks(type, page = 1) {
+  try {
+    const res = await http('/api/card/bookmarks', { query: { type, page } })
+    return {
+      count: 0,
+      page: 1,
+      pageSize: 10,
+      pageCount: 0,
+      data: [],
+      ...res,
+      error: '',
+    }
+  } catch (error) {
+    return {
+      count: 0,
+      page: 1,
+      pageSize: 10,
+      pageCount: 0,
+      data: [],
+      error: apiErrorMessage(error, '收藏列表加载失败，请稍后重试。'),
+    }
+  }
+}
+
+/**
+ * 收藏 / 取消收藏项目（幂等）
+ */
+
+/**
+ * 收藏 / 取消收藏项目（幂等）
+ */
+export async function bookmarkCard(type, cardId) {
+  try {
+    const res = await postForm('/api/card/bookmark', { type, cardId })
+    return { ok: true, bookmarked: true, count: Number(res?.count) || 0 }
+  } catch (error) {
+    return {
+      ok: false,
+      bookmarked: false,
+      count: 0,
+      message: apiErrorMessage(error, '收藏失败，请稍后再试。'),
+    }
+  }
+}
+
+export async function unbookmarkCard(type, cardId) {
+  try {
+    const res = await http('/api/card/bookmark', {
+      method: 'DELETE',
+      query: { type, cardId },
+    })
+    return { ok: true, bookmarked: false, count: Number(res?.count) || 0 }
+  } catch (error) {
+    return {
+      ok: false,
+      bookmarked: true,
+      count: 0,
+      message: apiErrorMessage(error, '取消收藏失败，请稍后再试。'),
+    }
+  }
+}
+
+/**
+ * 通知中心：收到的 Star / Fork 事件，支持类型筛选与分页
+ */
+
+/**
+ * 分享链接落地：读取单个仓库与当前用户的帮点状态
+ */
+export async function getSharedCard(type, cardId) {
+  try {
+    const card = await http('/api/card/detail', { query: { type, cardId } })
+    return { card, error: '' }
+  } catch (error) {
+    return {
+      card: null,
+      error: apiErrorMessage(error, '这个分享链接暂时打不开，请稍后再试。'),
+    }
+  }
+}
+
+/**
+ * 退出登录
+ */

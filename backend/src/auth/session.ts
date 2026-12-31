@@ -4,10 +4,10 @@ import serviceConfig from '../config'
 import { unauthorized } from '../errors'
 import type { AuthType, User } from '../types'
 
-export const SESSION_COOKIE = 'sb_session'
-export const TOKEN_COOKIE = 'sb_token'
-export const OAUTH_STATE_COOKIE = 'sb_oauth_state'
-export const OAUTH_NEXT_COOKIE = 'sb_oauth_next'
+const SESSION_COOKIE = 'sb_session'
+const TOKEN_COOKIE = 'sb_token'
+const OAUTH_STATE_COOKIE = 'sb_oauth_state'
+const OAUTH_NEXT_COOKIE = 'sb_oauth_next'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const SESSION_MAX_AGE = DAY_MS
@@ -152,7 +152,7 @@ export function verifyOAuthState(ctx: Context, state: string): boolean {
 /**
  * 登录后只允许回到站内哈希路由，避免开放重定向。
  */
-export function normalizeOAuthNext(raw: unknown): string | undefined {
+function normalizeOAuthNext(raw: unknown): string | undefined {
   if (typeof raw !== 'string') return undefined
   const value = raw.trim()
   if (value.length === 0 || value.length > 300) return undefined

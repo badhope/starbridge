@@ -16,11 +16,11 @@ function createGithubClient(
 }
 
 // 北京源站直连 GitHub 偶发超时；GITHUB_PROXY_URL 指向本机端口转发到香港中转，直连留作兜底。
-export const githubHttp = createGithubClient(
+const githubHttp = createGithubClient(
   serviceConfig.githubProxy,
   serviceConfig.githubHttpTimeoutMs,
 )
-export const githubDirectHttp = createGithubClient(
+const githubDirectHttp = createGithubClient(
   undefined,
   Math.min(serviceConfig.githubHttpTimeoutMs, 12_000),
 )

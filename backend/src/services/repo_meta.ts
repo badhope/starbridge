@@ -88,7 +88,7 @@ async function requestGitee(fullName: string, token?: string): Promise<unknown> 
  * 从 GitHub / Gitee 公开接口获取仓库简介与统计数据。
  * 只读取公开信息，失败时返回 null，交给调用方保留旧快照或稍后重试。
  */
-export async function fetchRepoMeta(
+async function fetchRepoMeta(
   type: AuthType,
   title: string,
   token?: string,
