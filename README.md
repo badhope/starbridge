@@ -52,6 +52,7 @@ StarBridge（星桥）是面向开源开发者的互相点亮社区：把自己�
 - **Batch 6（2026-12-31）**：全仓体检与模块化——后端拆出项目 SVG/OG 渲染、平台 Star/Fork 动作与数据库增量结构模块，前端 API 按领域拆分、桌面 / 移动项目卡片脚本抽为共用 mixin；清理未被引用的旧导出与 18 条过期公告，README 移除早期版本排障流水账，补充默认接口 `Cache-Control: private, no-store`、`X-Frame-Options: DENY`、`Permissions-Policy` 与冒烟断言。
 - **Batch 7（2026-12-31）**：修复从公开作者页/项目页登录后被丢回首页的回跳问题；补齐 Fork 每日/每分钟/最小间隔风控护栏（默认 10 / 5 / 3 秒，可配）；非法 JSON 与超大请求体分别返回 `BAD_REQUEST` / `PAYLOAD_TOO_LARGE`；修复分页切换同步与发布弹窗草稿残留；清理 API 模块拆分后的重复注释；Docker Compose 透传健康与版本环境变量。
 - **Batch 8（2026-12-31）**：清理移动端登录卡片被覆盖的旧主题样式、抽出桌面 / 移动页脚共用逻辑并把旧版 PWA 缓存清理收进 `lib/pwa.js`；后端合并账号类型校验与 OAuth 退出/参数工具；香港入口补齐 `X-Frame-Options`、`Permissions-Policy`、首页不缓存与 `/assets/` 一年 `immutable`，并让 `/api`、`/oauth` 直连后端减少一跳；发布校验脚本新增静态安全头与缓存策略核对；清理对标日志/矩阵里的过期“本轮新增”与旧入口 IP。
+- **Batch 9（2026-12-31）**：全仓 bug 扫描与修复——分享页内联脚本复用 `serialize-javascript` 转义并保留 CSP nonce；错误响应覆盖 400/401/403/404/405/413/415/429/502/503 且 400/413 也带安全响应头；头像代理流式限长 1MB 并增加 5 分钟失败负缓存；仓库元数据过滤 `private` 仓库、过期 token 401 自动匿名重试；GitHub 发布校验仓库公开状态（`REPO_NOT_PUBLIC`）；前端 URL 校验改用原生 `URL` 对齐后端，修复收藏末条删除状态广播、详情/广场冷却定时器泄漏、分享落地 ID 校验，简介长度上限对齐 500 字。
 
 > 项目以 [FTLIKON/EachStar](https://github.com/FTLIKON/EachStar) 为蓝本重构并更名，遵循 **GPL-3.0** 许可证，与原站点 `each-star.com` 无隶属关系。
 

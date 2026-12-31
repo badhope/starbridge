@@ -146,3 +146,17 @@
   - Playwright 真实线上状态：桌面 1440 游客与真实 badhope 签名会话、iPhone UA 390/320 游客与 390 登录态全部 0 横向溢出、0 console error、0 pageerror、0 CSP 违规；公告展开 22 条且首条为本次收口；页脚「开源仓库」「下载 App / releases/latest」「社区公约」「更新公告」真实可用；真实会话通知中心 5 条未读正常打开；移动端登录卡片样式与清理前一致。
   - 部署：北京源站前端/后端 dist 已更新，`APP_COMMIT=173df42`，旧备份只保留 `deploy-20261231-102031`；CI `52885353208` success；三端 main 已同步（tag 随后对齐）。
 - **外部阻塞未变**：Gitee OAuth 生产缺 `GITEE_CLIENT_ID` / `GITEE_CLIENT_SECRET`（503）；Android / Windows 真机 OAuth 回跳待实机验证；北京源站 live Nginx 需 root 权限同步模板；北京 `/tmp` 历史 root 文件不可删、旧 journal 中 OAuth secret 是否轮换待用户决定。
+
+## 9. Batch 9 全仓缺陷扫描、依赖替换与线上复验（2026-12-31，版本 `1.0.0` / 代码提交 `a14121b`）
+
+- **本轮扫描范围与方法**：逐文件复核 `backend/src/**`（controller / service / repository / router / middleware / schema / utils）、`frontend/src/**`（api / mixins / components / views / lib / utils / router）、`desktop/main.cjs`、`android/.../MainActivity.java` 与部署脚本；用 Node 小脚本验证仓库 URL 规则、`serialize-javascript` 输出与分享页跳转解码；以真实 CI（PostgreSQL 16 + 全量冒烟）验证后端修复。
+- **发现并修复的真实缺陷**：
+  1. **分享页手写转义**：`controller/share.ts` 仍用 `JSON.stringify(target).replace(/</g, '\u003c')`，漏转义 `/`、U+2028/U+2029；改为复用现有依赖 `serialize-javascript`（`isJSON: true`），模板仍使用 nonce CSP；冒烟改为提取脚本字符串并用 `JSON.parse` 解码断言 `/#/?card=2`。
+  2. **框架错误语义与安全头**：`app.ts` 只映射 400/404/413，其余 HTTP 错误落为 `INTERNAL_ERROR`；`koaBody` 位于安全响应头之前，非法 JSON/超大 body 的 400/413 响应缺少安全头与 `no-store`。现在补齐 401/403/405/415/429/502/503 映射、仅 5xx 打错误日志，并将 `koaBody` 放到安全头中间件之后；CI 冒烟新增 400/413 响应的 `X-Content-Type-Options: nosniff` 与 `Cache-Control: private, no-store` 断言。
+  3. **头像代理内存与回源放大**：原先 `arrayBuffer()` 全量读取后才校验 1MB，且 404/超时/坏图没有负缓存，坏头像每次渲染都重复回源。改为检查 `Content-Length` + `ReadableStream` 流式累计到 1MB 即 `cancel()`；用现有 `lru-cache` 增加 5 分钟失败负缓存（上限 600，成功时清除）；前端 `avatarUrl` 同步拒绝带凭据或非 443 端口的 URL。
+  4. **仓库元数据隐私与过期 token**：`services/repo_meta.ts` 带用户 token 抓取时若返回 `private: true` / `visibility: 'private'` 仍写入公开卡片；token 过期（401）时公开仓库元数据刷新也失败。现在私有仓库返回 `null` 且由 `saveRepoMeta` 清空，401 自动匿名重试一次（仍保留 token 缓解匿名限流）。
+  5. **GitHub 私有仓库可发布**：`verifyRepoOwnership` 同名分支不校验仓库公开性，组织分支只看 `permissions` 不看 `private`。新增 `checkGithubRepo` 统一读取 `private` / `visibility` / `permissions`：同名带 token 校验，显式私有或带 token 仍 404 返回 403 `REPO_NOT_PUBLIC`；组织仓库必须可推送且公开；校验接口网络错误/假 token 401 保持原放行策略以避免上游抖动误伤发布并兼容 CI 假 token 用例；Gitee 暂无可靠公开性接口，由元数据 private 过滤兜底。
+  6. **前端校验与状态同步**：`utils/validate.js` 手写正则限制 owner ≤39 字符且不允许点号，与后端 `[\w.-]{1,100}` 不一致，改为浏览器原生 `URL` 解析 + 与后端相同的路径段规则（拒绝凭据、显式端口、查询串、锚点、`.`/`..`、多段路径；允许 `.git` 后缀；14 组用例通过）；删除 `api/http.js` 未使用导入；`BookmarksDialog.vue` 删除第 2 页末条后直接重载导致未广播 `cardBookmarkChanged`，改为先广播计数与收藏态再回退第 1 页；`ProjectDetailDialog.vue` 与 `mixins/plaza.js` 的 Star/Fork 2 秒冷却定时器在关闭/卸载/重新触发时清理，避免旧定时器清掉新状态；`shared_landing.js` 改为校验 `^[1-9]\d{0,15}$` 且 `Number.isSafeInteger`，并监听 `type` 变化；发布/编辑弹窗简介 `maxlength` 由 150 对齐后端 500。
+- **依赖替换结论**：本轮无需新引入大型依赖；分享页转义替换为现有 `serialize-javascript`，头像缓存/负缓存复用现有 `lru-cache`，URL 校验改用浏览器原生 `URL`；全仓扫描未发现其他值得替换的手写转义/表格/解析轮子（历史批次已替换 `lucide-vue-next`、`rate-limiter-flexible`、`eta`、`ofetch`、`@resvg/resvg-js` 等）。
+- **门禁结果**：后端 `npm run typecheck`、`npx tsc --noEmit --noUnusedLocals --noUnusedParameters`、`npm run build`、`node --check scripts/smoke-test.mjs` 全部通过；前端 `npm run build` 通过；GitHub Actions CI `52918026449`（PostgreSQL 16 全量冒烟 + 前端构建）success。
+- **线上真实复验**：待部署后补充（`verify-release.sh`、`/api/health`、分享页跳转、400/413 安全头、头像代理、公告 23 条、桌面 1440 / 移动 390/320 真实截图与 console/CSP 检查）。
