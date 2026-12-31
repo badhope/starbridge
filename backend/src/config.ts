@@ -100,6 +100,10 @@ const serviceConfig = {
   starDailyLimit: parseBoundedInt(process.env.STAR_DAILY_LIMIT, 15, 1, 50),
   starMinIntervalMs: parseBoundedInt(process.env.STAR_MIN_INTERVAL_MS, 3000, 0, 60_000),
   starRatePerMinute: parseBoundedInt(process.env.STAR_PER_MINUTE_LIMIT, 5, 1, 30),
+  // Fork 风控护栏：每人每个自然日最多 10 个，每分钟最多 5 次，两次之间至少隔 3 秒
+  forkDailyLimit: parseBoundedInt(process.env.FORK_DAILY_LIMIT, 10, 1, 50),
+  forkMinIntervalMs: parseBoundedInt(process.env.FORK_MIN_INTERVAL_MS, 3000, 0, 60_000),
+  forkRatePerMinute: parseBoundedInt(process.env.FORK_PER_MINUTE_LIMIT, 5, 1, 30),
   auth: {
     githubClientId: process.env.GITHUB_CLIENT_ID || '',
     githubClientSecret: process.env.GITHUB_CLIENT_SECRET || '',

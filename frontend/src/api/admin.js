@@ -15,10 +15,6 @@ export async function getAccountRole(type) {
 /**
  * 举报项目：只提交给管理员核实，不自动下架任何项目
  */
-
-/**
- * 举报项目：只提交给管理员核实，不自动下架任何项目
- */
 export async function reportCard(type, cardId, reason, details = '') {
   try {
     const res = await postForm('/api/card/report', { type, cardId, reason, details })
@@ -35,10 +31,6 @@ export async function reportCard(type, cardId, reason, details = '') {
     }
   }
 }
-
-/**
- * 管理员：举报队列
- */
 
 /**
  * 管理员：举报队列
@@ -75,10 +67,6 @@ export async function getAdminReports(type, { status = 'open', page = 1 } = {}) 
 /**
  * 管理员：驳回举报（dismiss）或下架项目（remove_card）
  */
-
-/**
- * 管理员：驳回举报（dismiss）或下架项目（remove_card）
- */
 export async function resolveAdminReport(type, reportId, action, note = '') {
   try {
     const res = await postForm(`/api/card/admin/reports/${reportId}/resolve`, {
@@ -99,7 +87,3 @@ export async function resolveAdminReport(type, reportId, action, note = '') {
     }
   }
 }
-
-/**
- * 关注作者状态与公开关注数（未登录时 following=false）
- */

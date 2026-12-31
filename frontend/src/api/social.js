@@ -27,10 +27,6 @@ export async function followAuthor(type, name) {
 /**
  * 取消关注作者（幂等）
  */
-
-/**
- * 取消关注作者（幂等）
- */
 export async function unfollowAuthor(type, name) {
   try {
     const res = await http('/api/card/follow', {
@@ -54,10 +50,6 @@ export async function unfollowAuthor(type, name) {
     }
   }
 }
-
-/**
- * 我关注的作者（分页，只包含仍有公开项目的作者）
- */
 
 /**
  * 我关注的作者（分页，只包含仍有公开项目的作者）
@@ -90,10 +82,6 @@ export async function getFollowingAuthors(type, page = 1) {
 /**
  * 广场最近互助动态（公开真实 Star / Fork 事件，不要求登录）
  */
-
-/**
- * 广场最近互助动态（公开真实 Star / Fork 事件，不要求登录）
- */
 export async function getRecentActivity(type, limit = 12) {
   try {
     const res = await http('/api/card/activity/recent', {
@@ -113,6 +101,4 @@ export async function getRecentActivity(type, limit = 12) {
   }
 }
 
-/**
- * 分享链接落地：读取单个仓库与当前用户的帮点状态
- */
+

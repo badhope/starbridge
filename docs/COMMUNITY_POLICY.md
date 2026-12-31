@@ -27,7 +27,7 @@
 | 每分钟最多帮点 | 5 次 |
 | 两次帮点之间的最短间隔 | 3 秒 |
 
-相关环境变量：`STAR_DAILY_LIMIT`、`STAR_PER_MINUTE_LIMIT`、`STAR_MIN_INTERVAL_MS`。
+相关环境变量：`STAR_DAILY_LIMIT`、`STAR_PER_MINUTE_LIMIT`、`STAR_MIN_INTERVAL_MS`、`FORK_DAILY_LIMIT`、`FORK_PER_MINUTE_LIMIT`、`FORK_MIN_INTERVAL_MS`。
 
 以上护栏只是保守的站内限制，不能替代 GitHub / Gitee 自身的风控规则，也不保证账号一定不会被限制。请不要在站外或手动连续快速地点 Star。
 

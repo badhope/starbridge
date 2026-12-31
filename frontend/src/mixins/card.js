@@ -101,10 +101,12 @@ export default {
       }
       return getPastTimeString(item.updatedAt)
     },
-    updatePage(info) {
-      if (info.page) {
-        this.page = info.page
-      }
+    updatePage(info = {}) {
+      // 与 plaza.updateCard 分页规则保持一致：未显式传 page 时父级会回到第 1 页
+      this.page =
+        info.page != undefined && info.page != null && info.page != 0
+          ? info.page
+          : 1
     },
     parseTitle(str) {
       return String(str || '')

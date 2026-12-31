@@ -2039,6 +2039,43 @@ export class RepositoryPostgres {
     }
   }
 
+  /** 每日动作配额（按北京时间自然日）与最近一次动作时间；table 仅允许内部白名单表名。 */
+  private async getDailyActionQuota(
+    table: 'user_star' | 'user_fork',
+    type: AuthType,
+    userId: bigint,
+    limit: number,
+  ): Promise<{ quota: StarQuota; lastAt: Date | null }> {
+    const result = await this.pool.query(
+      `WITH bounds AS (
+         SELECT date_trunc('day', NOW() AT TIME ZONE 'Asia/Shanghai') AT TIME ZONE 'Asia/Shanghai' AS day_start,
+                (date_trunc('day', NOW() AT TIME ZONE 'Asia/Shanghai') + interval '1 day') AT TIME ZONE 'Asia/Shanghai' AS reset_at
+       )
+       SELECT
+         COUNT(*) FILTER (WHERE ev.created_at >= bounds.day_start)::int AS used,
+         MAX(ev.created_at) AS last_at,
+         MAX(bounds.reset_at) AS reset_at
+       FROM bounds
+       LEFT JOIN ${table} ev ON ev.type = $1 AND ev.user_id = $2`,
+      [type, userId.toString()],
+    )
+    const row = result.rows[0] as {
+      used: number | string
+      last_at: Date | string | null
+      reset_at: Date | string
+    }
+    const used = Number(row?.used) || 0
+    return {
+      quota: {
+        limit,
+        used,
+        remaining: Math.max(0, limit - used),
+        resetAt: new Date(row?.reset_at ?? Date.now()),
+      },
+      lastAt: row?.last_at ? new Date(row.last_at) : null,
+    }
+  }
+
   /**
    * 每日 Star 配额（按北京时间自然日）与最近一次帮点时间；
    * 只统计通过星桥完成的 Star，用于站内风控护栏，不代表 GitHub / Gitee 的全局限额。
@@ -2047,35 +2084,27 @@ export class RepositoryPostgres {
     type: AuthType,
     userId: bigint,
   ): Promise<{ quota: StarQuota; lastStarAt: Date | null }> {
-    const result = await this.pool.query(
-      `WITH bounds AS (
-         SELECT date_trunc('day', NOW() AT TIME ZONE 'Asia/Shanghai') AT TIME ZONE 'Asia/Shanghai' AS day_start,
-                (date_trunc('day', NOW() AT TIME ZONE 'Asia/Shanghai') + interval '1 day') AT TIME ZONE 'Asia/Shanghai' AS reset_at
-       )
-       SELECT
-         COUNT(*) FILTER (WHERE us.created_at >= bounds.day_start)::int AS used,
-         MAX(us.created_at) AS last_star_at,
-         MAX(bounds.reset_at) AS reset_at
-       FROM bounds
-       LEFT JOIN user_star us ON us.type = $1 AND us.user_id = $2`,
-      [type, userId.toString()],
+    const state = await this.getDailyActionQuota(
+      'user_star',
+      type,
+      userId,
+      serviceConfig.starDailyLimit,
     )
-    const row = result.rows[0] as {
-      used: number | string
-      last_star_at: Date | string | null
-      reset_at: Date | string
-    }
-    const used = Number(row?.used) || 0
-    const limit = serviceConfig.starDailyLimit
-    return {
-      quota: {
-        limit,
-        used,
-        remaining: Math.max(0, limit - used),
-        resetAt: new Date(row?.reset_at ?? Date.now()),
-      },
-      lastStarAt: row?.last_star_at ? new Date(row.last_star_at) : null,
-    }
+    return { quota: state.quota, lastStarAt: state.lastAt }
+  }
+
+  /** 每日 Fork 配额与最近一次 Fork 时间；只统计通过星桥完成的 Fork。 */
+  async getForkQuota(
+    type: AuthType,
+    userId: bigint,
+  ): Promise<{ quota: StarQuota; lastForkAt: Date | null }> {
+    const state = await this.getDailyActionQuota(
+      'user_fork',
+      type,
+      userId,
+      serviceConfig.forkDailyLimit,
+    )
+    return { quota: state.quota, lastForkAt: state.lastAt }
   }
 
   /** 记下回赞提醒已看到的时间；之后新收到的 Star 才会再次弹提醒。 */

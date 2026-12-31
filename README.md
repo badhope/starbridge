@@ -128,6 +128,7 @@ docker compose logs -f web # 看 Caddy 是否成功签发证书
 | `GITHUB_PROXY_URL` | 可选，GitHub 访问不稳定时经本机 HTTP CONNECT 代理访问 `github.com` / `api.github.com` |
 | `GITHUB_HTTP_TIMEOUT_MS` | 单次 GitHub 请求超时（毫秒），默认 `15000` |
 | `STAR_DAILY_LIMIT` / `STAR_PER_MINUTE_LIMIT` / `STAR_MIN_INTERVAL_MS` | Star 风控护栏：每日上限 / 每分钟频率 / 最小间隔，默认 `15` / `5` / `3000` |
+| `FORK_DAILY_LIMIT` / `FORK_PER_MINUTE_LIMIT` / `FORK_MIN_INTERVAL_MS` | Fork 风控护栏：每日上限 / 每分钟频率 / 最小间隔，默认 `10` / `5` / `3000` |
 | `ADMIN_ACCOUNTS` | 站点治理管理员账号，格式 `Type:username`，逗号分隔；默认 `GitHub:badhope`，仅这些账号能看到举报治理台 |
 | `HEALTH_DETAILS` | 设为 `1` 时 `/api/health` 追加只读聚合信息（`version`、`commit`、`startedAt`、`uptimeSeconds`、`database.ok/latencyMs`），默认关闭；失败时仍只返回 `degraded`，不泄漏内部错误 |
 | `APP_VERSION` / `APP_COMMIT` | 构建版本与提交，写入健康检查供 `deploy/production/verify-release.sh` 核对并记录部署日志；版本默认 `1.0.0` |
@@ -242,7 +243,7 @@ npm run preview        # 本地预览构建产物（带 /api 代理）
 | POST | `/api/card/star` | 用当前用户 OAuth 授权帮对方 Star，并记录一次互助 |
 | GET | `/api/health` | 健康检查（含数据库探测） |
 
-写接口（发布/编辑、删除、帮点 Star、Fork）带进程内限流，超限返回 HTTP 429 `{ "code": "RATE_LIMITED" }` 与 `Retry-After`；Star 还有服务端风控护栏：每日 15 次、每分钟 5 次、两次间隔至少 3 秒，超限分别返回 `STAR_DAILY_LIMIT` / `STAR_TOO_FAST` / `RATE_LIMITED` 与 `Retry-After`。公开页与徽章为 600 次/分钟，`/s/:id` 为 180 次/分钟。
+写接口（发布/编辑、删除、帮点 Star、Fork）带进程内限流，超限返回 HTTP 429 `{ "code": "RATE_LIMITED" }` 与 `Retry-After`；Star 与 Fork 还有服务端风控护栏：Star 每日 15 次、每分钟 5 次、两次间隔至少 3 秒（默认），Fork 每日 10 次、每分钟 5 次、两次间隔至少 3 秒（默认），超限分别返回 `STAR_DAILY_LIMIT` / `STAR_TOO_FAST` / `FORK_DAILY_LIMIT` / `FORK_TOO_FAST` / `RATE_LIMITED` 与 `Retry-After`。公开页与徽章为 600 次/分钟，`/s/:id` 为 180 次/分钟。
 
 纯互 Star 规则：发布仓库免费；每个用户对同一卡片只能帮点一次，但同一卡片可以被任意多人帮点；卡片上的 `starCount` 是帮点人数；回 Star 提醒按 1:1 对等计数，对方帮过我 N 次，我帮回去 N 次才标记为已回。
 

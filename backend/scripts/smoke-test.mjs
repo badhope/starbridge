@@ -221,6 +221,28 @@ async function main() {
   assert.equal(res.json.code, 'NOT_FOUND')
   ok('统一 JSON 404')
 
+  {
+    const badJson = await fetch(`${BASE_URL}/api/card/bookmark`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{bad json',
+    })
+    assert.equal(badJson.status, 400)
+    const badJsonBody = await badJson.json()
+    assert.equal(badJsonBody.code, 'BAD_REQUEST')
+    assert.equal(badJsonBody.message, '请求格式不正确')
+    const tooLarge = await fetch(`${BASE_URL}/api/card`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ context: 'x'.repeat(1_100_000) }),
+    })
+    assert.equal(tooLarge.status, 413)
+    const tooLargeBody = await tooLarge.json()
+    assert.equal(tooLargeBody.code, 'PAYLOAD_TOO_LARGE')
+    assert.equal(tooLargeBody.message, '请求内容过大')
+  }
+  ok('非法 JSON 返回 400 BAD_REQUEST，超过 1mb 请求体返回 413 PAYLOAD_TOO_LARGE')
+
   // ---------- 鉴权与防伪造 ----------
   res = await api('GET', '/api/card/return-favorites')
   assert.equal(res.status, 401)
@@ -589,6 +611,70 @@ async function main() {
   assert.equal(res.status, 409)
   assert.equal(res.json.code, 'ALREADY_FORKED')
   ok('已经 Fork 过的仓库不能重复记录')
+
+  // ---------- Fork 每日 / 间隔风控护栏 ----------
+  {
+    const recentFork = await repository.getForkQuota('GitHub', 1002n)
+    assert.equal(recentFork.quota.limit, 10)
+    assert.equal(recentFork.quota.used, 1)
+    assert.equal(recentFork.quota.remaining, 9)
+    assert.ok(recentFork.lastForkAt instanceof Date)
+
+    const extra = await pool.query(
+      `INSERT INTO cards (type, user_id, title, context, created_at, updated_at)
+       VALUES
+         ('GitHub', 1001, 'https://github.com/alice/Fork-Guard-Recent', '', NOW(), NOW()),
+         ('GitHub', 1001, 'https://github.com/alice/Fork-Guard-Target', '', NOW(), NOW())
+       RETURNING id`,
+    )
+    const recentCardId = extra.rows[0].id
+    const targetCardId = extra.rows[1].id
+    await pool.query(
+      `INSERT INTO user_fork (type, user_id, card_id, card_title, author_id, created_at)
+       VALUES ('GitHub', 1003, $1, 'alice/Fork-Guard-Recent', 1001, NOW())`,
+      [String(recentCardId)],
+    )
+    res = await api('POST', '/api/card/fork', {
+      cookie: carol,
+      body: { type: 'GitHub', cardId: targetCardId },
+    })
+    assert.equal(res.status, 429)
+    assert.equal(res.json.code, 'FORK_TOO_FAST')
+    assert.ok(Number(res.headers.get('retry-after')) >= 1)
+
+    await pool.query(
+      `UPDATE user_fork SET created_at = NOW() - interval '1 hour'
+       WHERE type = 'GitHub' AND user_id = 1003 AND card_id = $1`,
+      [String(recentCardId)],
+    )
+    for (let i = 0; i < 9; i += 1) {
+      await pool.query(
+        `INSERT INTO user_fork (type, user_id, card_id, card_title, author_id, created_at)
+         VALUES ('GitHub', 1003, $1, 'alice/fake-fork', 1001, NOW() - interval '2 hours')`,
+        [String(9100 + i)],
+      )
+    }
+    const quotaFull = await repository.getForkQuota('GitHub', 1003n)
+    assert.equal(quotaFull.quota.used, 10)
+    assert.equal(quotaFull.quota.remaining, 0)
+    res = await api('POST', '/api/card/fork', {
+      cookie: carol,
+      body: { type: 'GitHub', cardId: targetCardId },
+    })
+    assert.equal(res.status, 429)
+    assert.equal(res.json.code, 'FORK_DAILY_LIMIT')
+    assert.ok(Number(res.headers.get('retry-after')) >= 1)
+
+    await pool.query(
+      `DELETE FROM user_fork WHERE type = 'GitHub' AND user_id = 1003 AND (card_id = $1 OR card_id >= 9100 AND card_id < 9110)`,
+      [String(recentCardId)],
+    )
+    await pool.query(
+      `DELETE FROM cards WHERE type = 'GitHub' AND id = ANY($1::bigint[])`,
+      [[String(recentCardId), String(targetCardId)]],
+    )
+  }
+  ok('Fork 具备每日 10 次与 3 秒间隔护栏，超限返回 FORK_DAILY_LIMIT / FORK_TOO_FAST 与 Retry-After')
 
   // ---------- 我的互助总览与记录 ----------
   res = await api('GET', '/api/card/@me?type=GitHub&start=0', { cookie: alice })
@@ -1866,6 +1952,44 @@ async function main() {
   res = await api('GET', `/card/${moderationCardId}.svg`)
   assert.equal(res.status, 404)
   ok('管理员下架项目后卡片详情与数据卡下线，举报快照与计数保留')
+
+  // ---------- OAuth 回跳白名单（公开作者页/项目页/分享页 + SPA 哈希路由，拒绝站外） ----------
+  const { normalizeOAuthNext } = require('../dist/auth/session.js')
+  assert.equal(normalizeOAuthNext('/'), '/')
+  assert.equal(normalizeOAuthNext('/#/'), '/#/')
+  assert.equal(normalizeOAuthNext('/#/mobile?card=8'), '/#/mobile?card=8')
+  assert.equal(normalizeOAuthNext('/u/bob?type=GitHub'), '/u/bob?type=GitHub')
+  assert.equal(normalizeOAuthNext('/p/octocat/bob-demo'), '/p/octocat/bob-demo')
+  assert.equal(normalizeOAuthNext('/s/8?type=Gitee'), '/s/8?type=Gitee')
+  for (const bad of [
+    '//evil.example',
+    '/\\evil.example',
+    'https://evil.example/u/bob',
+    '/u/bob#x',
+    '/u/../admin',
+    '/admin',
+    '/u/bob?next=https://evil.example',
+    '',
+  ]) {
+    assert.equal(normalizeOAuthNext(bad), undefined, `next 应被拒绝: ${bad}`)
+  }
+  ok('OAuth 回跳白名单允许公开作者/项目/分享页与站内哈希路由，拒绝站外与非法路径')
+
+  res = await api('GET', '/oauth/github/login?next=%2Fu%2Fbob%3Ftype%3DGitHub')
+  assert.equal(res.status, 302)
+  assert.match(res.headers.get('location') || '', /^https:\/\/github\.com\/login\/oauth\/authorize\?/)
+  const loginCookies = res.headers.getSetCookie
+    ? res.headers.getSetCookie().join('\n')
+    : String(res.headers.get('set-cookie') || '')
+  assert.match(loginCookies, /sb_oauth_next=[^;\s]+/)
+  assert.equal(/sb_oauth_next=;/.test(loginCookies), false)
+  res = await api('GET', '/oauth/github/login?next=%2F%2Fevil.example')
+  assert.equal(res.status, 302)
+  const badNextCookies = res.headers.getSetCookie
+    ? res.headers.getSetCookie().join('\n')
+    : String(res.headers.get('set-cookie') || '')
+  assert.match(badNextCookies, /sb_oauth_next=;/)
+  ok('OAuth 发起接口为合法公开页回跳写入 next Cookie，对站外 next 清空 Cookie')
 
   res = await api('POST', '/oauth/github/logout', { cookie: alice })
   assert.equal(res.status, 200)

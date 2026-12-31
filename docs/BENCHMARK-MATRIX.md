@@ -7,7 +7,7 @@
 | 登录/会话 | EachStar | GitHub/Gitee OAuth，明文 Cookie | 签名 HttpOnly Cookie + state + POST logout | 已超出；不学明文 Cookie |
 | 发布/编辑/删除 | EachStar | 发布、修改描述、删除 | 免费发布 + 归属校验 + 编辑/删除确认 | 已超出；不引入星币/悬赏 |
 | 广场列表 | EachStar / daily.dev（待） | 时间分页 / 信息流 | 按作者分组、折叠、搜索、语言/主题筛选、4 种排序 | 已超出 |
-| 一键 Star / Fork | EachStar | 一键 Star，前端冷却 | Star + Fork，服务端每日/分钟/间隔限额 + 1:1 回赞提醒 | 已超出 |
+| 一键 Star / Fork | EachStar | 一键 Star，前端冷却 | Star + Fork 均为真实接口 + 服务端每日/分钟/间隔限额 + 1:1 回赞提醒 | 已超出 |
 | 项目详情 | EachStar | 无 | 站内详情弹窗 + 公开页 `/p/` + SEO/JSON-LD | 已超出 |
 | 分享 | EachStar | 无 | `/s/:id` 预览、二维码、PWA Share Target | 已超出 |
 | 收藏 / 稍后再看 | daily.dev / Forem | bookmarks / reading list，独立于点赞，分页、归档移除 | **本轮新增** `user_bookmark` + `/api/card/bookmark(s)` + 详情收藏按钮 + 我的收藏列表 | 本轮补齐 |

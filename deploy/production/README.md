@@ -39,7 +39,7 @@
 
 ## 健康信息与发布校验
 
-生产 `.env.production` 可配置 `HEALTH_DETAILS=1`、`APP_VERSION=1.0.0`、`APP_COMMIT=<提交>`，`/api/health` 会返回只读聚合信息（版本、提交、运行时长、数据库探活耗时），不输出内部错误。发布后用仓库脚本核对版本并记录到部署日志：
+生产 `.env.production` 可配置 `HEALTH_DETAILS=1`、`APP_VERSION=1.0.0`、`APP_COMMIT=<提交>`（Docker Compose 自托管也已透传这三项），`/api/health` 会返回只读聚合信息（版本、提交、运行时长、数据库探活耗时），不输出内部错误。发布后用仓库脚本核对版本并记录到部署日志：
 
 后端统一输出 `X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy`、`Permissions-Policy` 与 `Content-Security-Policy`；未显式设置缓存头的 `/api/`、`/oauth/` 响应默认 `Cache-Control: private, no-store`，公开缓存路由（如最近互助 30 秒、公开页 300 秒）保持各自策略。
 

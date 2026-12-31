@@ -45,14 +45,21 @@ app.use(async (ctx, next) => {
             ? (err as { status: number }).status
             : 500)
         : 500
+    const clientError =
+      status === 400
+        ? { code: 'BAD_REQUEST', message: '请求格式不正确' }
+        : status === 404
+          ? { code: 'NOT_FOUND', message: '接口不存在' }
+          : status === 413
+            ? { code: 'PAYLOAD_TOO_LARGE', message: '请求内容过大' }
+            : { code: 'INTERNAL_ERROR', message: '服务器内部错误' }
     ctx.status = status
     ctx.body = {
-      code: status === 404 ? 'NOT_FOUND' : 'INTERNAL_ERROR',
-      message: serviceConfig.isProduction
-        ? status === 404
-          ? '接口不存在'
-          : '服务器内部错误'
-        : String((err as Error)?.message ?? err),
+      code: clientError.code,
+      message:
+        status === 400 || status === 404 || status === 413 || serviceConfig.isProduction
+          ? clientError.message
+          : String((err as Error)?.message ?? err),
     }
   }
 })

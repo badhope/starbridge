@@ -863,6 +863,39 @@ export class CardController {
       throw conflict('ALREADY_FORKED', '你已经 Fork 过这个仓库了')
     }
 
+    // Fork 风控护栏：与 Star 对称，避免连续快速 Fork 触发平台风控
+    const { quota, lastForkAt } = await repository.getForkQuota(
+      auth.type,
+      auth.user.id,
+    )
+    if (quota.remaining <= 0) {
+      const retryAfter = Math.max(
+        1,
+        Math.ceil((quota.resetAt.getTime() - Date.now()) / 1000),
+      )
+      ctx.set('Retry-After', String(retryAfter))
+      throw new AppError(
+        429,
+        'FORK_DAILY_LIMIT',
+        `今天已经 Fork 了 ${quota.limit} 个仓库。慢一点，账号更安全，明天再来。`,
+      )
+    }
+    if (lastForkAt && serviceConfig.forkMinIntervalMs > 0) {
+      const elapsed = Date.now() - lastForkAt.getTime()
+      if (elapsed < serviceConfig.forkMinIntervalMs) {
+        const waitSec = Math.max(
+          1,
+          Math.ceil((serviceConfig.forkMinIntervalMs - elapsed) / 1000),
+        )
+        ctx.set('Retry-After', String(waitSec))
+        throw new AppError(
+          429,
+          'FORK_TOO_FAST',
+          `Fork 得太快了，先歇 ${waitSec} 秒再试下一个。`,
+        )
+      }
+    }
+
     const token = getAccessToken(ctx)
     if (!token) {
       throw unauthorized('TOKEN_MISSING', '登录凭证已失效，请重新登录')

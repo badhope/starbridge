@@ -133,6 +133,10 @@ export default {
       if (prefill && typeof prefill.title === 'string') {
         this.title = prefill.title
         this.context = ''
+      } else {
+        // 取消/关闭后再次打开不沿用上一次未提交的草稿
+        this.title = ''
+        this.context = ''
       }
       this.submitError = ''
       this.dialogVisible = true

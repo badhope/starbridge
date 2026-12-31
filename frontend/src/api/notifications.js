@@ -43,10 +43,6 @@ export async function getNotifications(
 /**
  * 单条通知标为已读
  */
-
-/**
- * 单条通知标为已读
- */
 export async function markNotificationRead(type, eventKey) {
   try {
     await postForm('/api/card/notifications/read', { type, eventKey })
@@ -55,10 +51,6 @@ export async function markNotificationRead(type, eventKey) {
     return { ok: false, message: apiErrorMessage(error, '标记已读失败，请稍后再试。') }
   }
 }
-
-/**
- * 按项目把该项目的全部通知标为已读
- */
 
 /**
  * 按项目把该项目的全部通知标为已读
@@ -75,10 +67,6 @@ export async function markNotificationCardRead(type, cardId) {
 /**
  * 全部通知标为已读
  */
-
-/**
- * 全部通知标为已读
- */
 export async function markAllNotificationsRead(type) {
   try {
     await postForm('/api/card/notifications/read', { type, all: '1' })
@@ -88,6 +76,3 @@ export async function markAllNotificationsRead(type) {
   }
 }
 
-/**
- * 轻量账号角色：用于决定是否展示治理台入口
- */

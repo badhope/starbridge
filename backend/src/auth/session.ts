@@ -150,15 +150,26 @@ export function verifyOAuthState(ctx: Context, state: string): boolean {
 }
 
 /**
- * 登录后只允许回到站内哈希路由，避免开放重定向。
+ * 登录后只允许回到站内路由，避免开放重定向：
+ * - 根路径 `/` 与 SPA 哈希路由 `/#/...`（广场、分享落地等）
+ * - 服务端直出的公开页 `/u/:name`、`/p/:owner/:repo`、`/s/:id`（公开作者页/项目页/分享页登录后原页返回）
  */
-function normalizeOAuthNext(raw: unknown): string | undefined {
+const PUBLIC_PAGE_NEXT_PATTERN =
+  /^\/(?:u|p|s)\/[A-Za-z0-9%._~-]+(?:\/[A-Za-z0-9%._~-]+)?(?:\?[A-Za-z0-9%._~=&-]*)?$/
+
+export function normalizeOAuthNext(raw: unknown): string | undefined {
   if (typeof raw !== 'string') return undefined
   const value = raw.trim()
   if (value.length === 0 || value.length > 300) return undefined
   if (/[\r\n\t\\]/.test(value)) return undefined
   if (value === '/') return value
-  return value.startsWith('/#/') ? value : undefined
+  if (value.startsWith('/#/')) return value
+  if (!PUBLIC_PAGE_NEXT_PATTERN.test(value)) return undefined
+  const pathOnly = value.split('?')[0]
+  if (pathOnly.split('/').some((segment) => segment === '.' || segment === '..')) {
+    return undefined
+  }
+  return value
 }
 
 export function setOAuthNext(ctx: Context, raw: unknown): void {

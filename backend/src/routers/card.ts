@@ -74,7 +74,7 @@ export const getCardMiddleware = () => {
   const forkLimit = rateLimit({
     name: 'card-fork',
     windowMs: 60_000,
-    max: 20,
+    max: serviceConfig.forkRatePerMinute,
   })
   router.post('/', publishLimit, controller.createOrUpdateCard)
   router.delete('/', deleteLimit, controller.deleteCard)

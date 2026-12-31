@@ -19,10 +19,6 @@ export async function starCard(type, id) {
 /**
  * 帮对方 Fork 仓库
  */
-
-/**
- * 帮对方 Fork 仓库
- */
 export async function forkCard(type, id) {
   try {
     const card = await postForm('/api/card/fork', { type, cardId: id })
@@ -35,10 +31,6 @@ export async function forkCard(type, id) {
     }
   }
 }
-
-/**
- * 回赞提醒：谁帮过我、我还可以回谁
- */
 
 /**
  * 回赞提醒：谁帮过我、我还可以回谁
@@ -67,10 +59,6 @@ export async function getReturnFavorites(type) {
 /**
  * 标记回赞提醒已看到；之后有人新帮点，再触发提醒
  */
-
-/**
- * 标记回赞提醒已看到；之后有人新帮点，再触发提醒
- */
 export async function markReturnFavoritesSeen(type) {
   try {
     const res = await http('/api/card/return-favorites/seen', {
@@ -82,10 +70,6 @@ export async function markReturnFavoritesSeen(type) {
     return { ok: false }
   }
 }
-
-/**
- * 删除自己发布的卡片
- */
 
 /**
  * 删除自己发布的卡片
@@ -108,10 +92,6 @@ export async function deleteCard(type, id) {
 /**
  * 发布仓库：完全免费，只需要仓库地址与简介
  */
-
-/**
- * 发布仓库：完全免费，只需要仓库地址与简介
- */
 export async function publicCard(type, title, context) {
   try {
     await postForm('/api/card', { type, title, context })
@@ -127,10 +107,6 @@ export async function publicCard(type, title, context) {
 /**
  * 修改仓库简介
  */
-
-/**
- * 修改仓库简介
- */
 export async function editCard(type, cardId, title, context) {
   try {
     await postForm('/api/card', { type, cardId, title, context })
@@ -142,10 +118,6 @@ export async function editCard(type, cardId, title, context) {
     }
   }
 }
-
-/**
- * 发现页按作者分组的卡片列表（同一作者的仓库始终在同一组）
- */
 
 /**
  * 发现页按作者分组的卡片列表（同一作者的仓库始终在同一组）
@@ -179,10 +151,6 @@ export async function getGroupedCard(type, page = 1, filters = {}) {
 /**
  * 我的仓库：平铺列表 + 互助总览
  */
-
-/**
- * 我的仓库：平铺列表 + 互助总览
- */
 export async function getMyCards(type, start = 0) {
   try {
     const res = await http('/api/card/@me', { query: { type, start } })
@@ -199,10 +167,6 @@ export async function getMyCards(type, start = 0) {
     }
   }
 }
-
-/**
- * 我的互助记录：我帮点过的 Star 与我 Fork 过的仓库
- */
 
 /**
  * 我的互助记录：我帮点过的 Star 与我 Fork 过的仓库
@@ -227,10 +191,6 @@ export async function getMyActivity(type) {
 /**
  * 我收到的帮助：谁帮点 / Fork 了我的哪些仓库
  */
-
-/**
- * 我收到的帮助：谁帮点 / Fork 了我的哪些仓库
- */
 export async function getMyReceived(type) {
   try {
     const res = await http('/api/card/received', { query: { type } })
@@ -247,10 +207,6 @@ export async function getMyReceived(type) {
     }
   }
 }
-
-/**
- * 我的收藏（稍后再看）：按收藏时间倒序分页
- */
 
 /**
  * 我的收藏（稍后再看）：按收藏时间倒序分页
@@ -278,10 +234,6 @@ export async function getBookmarks(type, page = 1) {
     }
   }
 }
-
-/**
- * 收藏 / 取消收藏项目（幂等）
- */
 
 /**
  * 收藏 / 取消收藏项目（幂等）
@@ -318,10 +270,6 @@ export async function unbookmarkCard(type, cardId) {
 }
 
 /**
- * 通知中心：收到的 Star / Fork 事件，支持类型筛选与分页
- */
-
-/**
  * 分享链接落地：读取单个仓库与当前用户的帮点状态
  */
 export async function getSharedCard(type, cardId) {
@@ -335,7 +283,3 @@ export async function getSharedCard(type, cardId) {
     }
   }
 }
-
-/**
- * 退出登录
- */
