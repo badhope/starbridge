@@ -1975,19 +1975,28 @@ async function main() {
   }
   ok('OAuth 回跳白名单允许公开作者/项目/分享页与站内哈希路由，拒绝站外与非法路径')
 
-  res = await api('GET', '/oauth/github/login?next=%2Fu%2Fbob%3Ftype%3DGitHub')
-  assert.equal(res.status, 302)
-  assert.match(res.headers.get('location') || '', /^https:\/\/github\.com\/login\/oauth\/authorize\?/)
-  const loginCookies = res.headers.getSetCookie
-    ? res.headers.getSetCookie().join('\n')
-    : String(res.headers.get('set-cookie') || '')
+  const oauthRes = await fetch(
+    `${BASE_URL}/oauth/github/login?next=%2Fu%2Fbob%3Ftype%3DGitHub`,
+    { redirect: 'manual' },
+  )
+  assert.equal(oauthRes.status, 302)
+  assert.match(
+    oauthRes.headers.get('location') || '',
+    /^https:\/\/github\.com\/login\/oauth\/authorize\?/,
+  )
+  const loginCookies = oauthRes.headers.getSetCookie
+    ? oauthRes.headers.getSetCookie().join('\n')
+    : String(oauthRes.headers.get('set-cookie') || '')
   assert.match(loginCookies, /sb_oauth_next=[^;\s]+/)
   assert.equal(/sb_oauth_next=;/.test(loginCookies), false)
-  res = await api('GET', '/oauth/github/login?next=%2F%2Fevil.example')
-  assert.equal(res.status, 302)
-  const badNextCookies = res.headers.getSetCookie
-    ? res.headers.getSetCookie().join('\n')
-    : String(res.headers.get('set-cookie') || '')
+  const badOauthRes = await fetch(
+    `${BASE_URL}/oauth/github/login?next=%2F%2Fevil.example`,
+    { redirect: 'manual' },
+  )
+  assert.equal(badOauthRes.status, 302)
+  const badNextCookies = badOauthRes.headers.getSetCookie
+    ? badOauthRes.headers.getSetCookie().join('\n')
+    : String(badOauthRes.headers.get('set-cookie') || '')
   assert.match(badNextCookies, /sb_oauth_next=;/)
   ok('OAuth 发起接口为合法公开页回跳写入 next Cookie，对站外 next 清空 Cookie')
 
