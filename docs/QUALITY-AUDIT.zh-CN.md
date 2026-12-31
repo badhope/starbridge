@@ -108,3 +108,21 @@
 - **截图自检**：`/tmp/sb-b6-home-desktop.png`、`/tmp/sb-b6-home-m390.png`、`/tmp/sb-b6-home-m320.png`、`/tmp/sb-b6-home-logged-desktop.png`、`/tmp/sb-b6-home-desktop-detail.png`、`/tmp/sb-b6-notices-expanded.png`、`/tmp/sb-b6-notify-grouped-desktop.png`；视觉与布局正常，无截断/溢出。
 - **发布校验**：CI `52875968984` success；线上 `/api/health` 为 `status=ok version=1.0.0 commit=7a56652 database.ok=true`，`verify-release.sh` 已追加到北京 `/home/ubuntu/starbridge-public/deploy.log`；北京旧部署备份清理到仅保留本次一份。
 - **未变的外部阻塞**：Gitee OAuth 生产仍缺 `GITEE_CLIENT_ID` / `GITEE_CLIENT_SECRET`（`/oauth/gitee/login` 503），需账号持有人创建应用后填入生产 env；Android / Windows 真机 OAuth 回跳仍未实机验证。
+
+
+## 7. Batch 7 真实链路补漏与线上复验（2026-12-31，版本 `1.0.0` / 运行提交 `be8812f`）
+
+- **公开作者页登录回跳缺陷**：公开作者页的登录链接带 `next=/u/:name?type=...`，但 OAuth 白名单只接受 `/` 与 `/#/...`，导致登录完成后回跳被丢弃回到首页。修复为同时允许 `/u/:name`、`/p/:owner/:repo`、`/s/:id`（仍拒绝站外、协议相对、反斜杠、fragment 与 `.`/`..` 路径段），并用函数断言 + `/oauth/github/login` 真实响应头验证：合法 next 写入签名 Cookie，`next=//evil.example` 清空 Cookie。
+- **文档承诺与代码不一致**：对标矩阵写「Star + Fork 服务端每日/分钟/间隔限额」，但 Fork 原先只有 20 次/分钟进程内限流。补齐 Fork 每日 10 次、每分钟 5 次、最小间隔 3 秒护栏（`FORK_DAILY_LIMIT` / `FORK_PER_MINUTE_LIMIT` / `FORK_MIN_INTERVAL_MS`），与 Star 共用每日动作配额 SQL，超限返回 `FORK_DAILY_LIMIT` / `FORK_TOO_FAST` + `Retry-After`，同步 env、Docker Compose、README、公约、帮助 FAQ 与矩阵。
+- **错误语义**：非法 JSON 请求体原先在开发/测试环境返回 `INTERNAL_ERROR`；现在 400 / 404 / 413 固定返回 `BAD_REQUEST` / `NOT_FOUND` / `PAYLOAD_TOO_LARGE` 与稳定中文提示。CI 冒烟真实发送非法 JSON 与 1.1MB 请求体验证 400/413。
+- **前端细节**：
+  - `mixins/card.js` 的 `updatePage` 在父级未传 `page` 时同步回到第 1 页，与 `plaza.updateCard` 重置规则一致（修复切换「我的仓库」后分页器高亮页码与数据不一致的边界）。生产当前仅 8 个 GitHub 仓库、单页无第 2 页入口，本项以代码路径核对与构建验证为主。
+  - `RepoPublishDialog.openPage()` 无预填时清空 `title/context`，真实线上登录会话输入后取消再重开两字段均为空。
+  - 清理 API 拆分后 `cards/notifications/social/admin` 中 22 段重复/错位 JSDoc 注释。
+- **自托管 Compose**：`docker-compose.yml` 的 backend 环境补齐 `HEALTH_DETAILS`、`APP_VERSION`、`APP_COMMIT` 透传，与 `.env.example` / 部署文档一致。
+- **线上真实状态复验**：
+  - `/api/health`：`status=ok version=1.0.0 commit=be8812f database.ok=true`；`verify-release.sh` 输出已追加北京 `deploy.log`。
+  - `POST /api/card/bookmark` 非法 JSON 返回 HTTP 400 `{"code":"BAD_REQUEST","message":"请求格式不正确"}`。
+  - `GET /oauth/github/login?next=/u/badhope?type=GitHub` → 302 且写 `sb_oauth_next` 签名 Cookie；`next=//evil.example` → 302 且 `sb_oauth_next=;` 清空。
+  - 公告展开 21 条，首条为本次修复说明；游客 1440、真实移动 UA 390/320 均 0 横向溢出、0 console error、0 CSP 违规；真实 badhope 签名会话首页与通知中心「按项目」3 组正常；发布弹窗草稿清理验证通过；我的仓库↔项目广场往返正常。
+- **外部阻塞未变**：Gitee OAuth 生产缺 `GITEE_CLIENT_ID` / `GITEE_CLIENT_SECRET`；Android / Windows 真机 OAuth 回跳仍待实机验证。
