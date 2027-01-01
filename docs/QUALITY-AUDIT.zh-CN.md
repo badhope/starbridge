@@ -77,7 +77,7 @@
 - **本轮发现并修复的无障碍/移动端问题**：
   - 已登录头部 `notice-trigger`、`user-trigger` 与 `share-trigger` 可访问名称未包含可见文字，触发 `label-content-name-mismatch`；分别改为包含徽标数的通知标签、含用户名的账户菜单标签，分享按钮改为可见文字 + 视觉隐藏补充文本，修复后桌面 logged-in 通知中心 axe 0 违规（`61758e7`）。
   - 390/320 通知聚合卡片项目名被截断：改为可换行完整显示、元信息不拆行，≤350px 操作按钮独立成行、351–640px 保持紧凑单行（`095900d` / `5533fd2` / `ba4e317`）。
-- **发布校验**：`verify-release.sh https://starbridge.badhope.top 1.0.0` 返回 `status=ok version=1.0.0 commit=ba4e317 db=0ms`，并追加到北京 `/home/ubuntu/starbridge-public/deploy.log`；线上部署后旧备份仅保留最近一次，上传暂存与临时脚本、本地临时 Cookie 文件与本轮验收脚本均已清理。
+- **发布校验**：`verify-release.sh https://starbridge.badhope.top 1.0.0` 返回 `status=ok version=1.0.0 commit=ba4e317 db=0ms`，并追加到北京 `<APP_DIR>/deploy.log`；线上部署后旧备份仅保留最近一次，上传暂存与临时脚本、本地临时 Cookie 文件与本轮验收脚本均已清理。
 - **已知测试环境说明**：Playwright 访问生产有效证书时因本机信任链走 `ignoreHTTPSErrors`，Service Worker 注册报一条 SSL 证书错误；该现象在上一轮已记录为测试环境告警，不属于站点代码错误，真实浏览器证书链正常（`curl` 与线上用户均正常）。
 
 ## 6. Batch 6 全仓体检、模块化与真实线上复验（2026-12-31，版本 `1.0.0` / commit `7a56652`）
@@ -106,7 +106,7 @@
 | 通知中心「按项目」 | 1440×1000 | 生产签名会话 | — | 0px | 0 | 真实 3 组（starbridge 3 条未读 2 位伙伴 / harbor 1 / augur 1）正常展示 |
 
 - **截图自检**：`/tmp/sb-b6-home-desktop.png`、`/tmp/sb-b6-home-m390.png`、`/tmp/sb-b6-home-m320.png`、`/tmp/sb-b6-home-logged-desktop.png`、`/tmp/sb-b6-home-desktop-detail.png`、`/tmp/sb-b6-notices-expanded.png`、`/tmp/sb-b6-notify-grouped-desktop.png`；视觉与布局正常，无截断/溢出。
-- **发布校验**：CI `52875968984` success；线上 `/api/health` 为 `status=ok version=1.0.0 commit=7a56652 database.ok=true`，`verify-release.sh` 已追加到北京 `/home/ubuntu/starbridge-public/deploy.log`；北京旧部署备份清理到仅保留本次一份。
+- **发布校验**：CI `52875968984` success；线上 `/api/health` 为 `status=ok version=1.0.0 commit=7a56652 database.ok=true`，`verify-release.sh` 已追加到北京 `<APP_DIR>/deploy.log`；北京旧部署备份清理到仅保留本次一份。
 - **未变的外部阻塞**：Gitee OAuth 生产仍缺 `GITEE_CLIENT_ID` / `GITEE_CLIENT_SECRET`（`/oauth/gitee/login` 503），需账号持有人创建应用后填入生产 env；Android / Windows 真机 OAuth 回跳仍未实机验证。
 
 
@@ -131,15 +131,15 @@
 ## 8. Batch 8 代码清理、入口缓存与线上复验（2026-12-31，版本 `1.0.0` / 提交 `173df42`）
 
 - **审计发现的真实问题与清理项**：
-  - 线上公共入口 `/` 响应没有 `Cache-Control`（只有 `/index.html` 有），且静态页面缺少 `X-Frame-Options` 与 `Permissions-Policy`；`/assets/` 只有 `expires 1y`，没有显式 `immutable`；`/api`、`/oauth` 经 hk2 → 北京 Nginx → 后端两跳 TLS。
-  - 仓库部署模板仍写旧香港 `83.229.127.54:53631`（实际线上 hk2 为 `187.53.95.4:22`），`starbridge-hk-tunnel.service` 模板缺 `18445` 后端转发；`BENCHMARK-LOG.md` / `BENCHMARK-MATRIX.md` 残留过期计数、「本轮新增」与已不存在的章节号。
+  - 线上公共入口 `/` 响应没有 `Cache-Control`（只有 `/index.html` 有），且静态页面缺少 `X-Frame-Options` 与 `Permissions-Policy`；`/assets/` 只有 `expires 1y`，没有显式 `immutable`；`/api`、`/oauth` 经 香港入口 → 北京 Nginx → 后端两跳 TLS。
+  - 仓库部署模板仍写旧香港 `<OLD_HK_IP>:53631`（实际线上 香港入口 为 `<HK_EDGE_IP>:22`），`starbridge-hk-tunnel.service` 模板缺 `18445` 后端转发；`BENCHMARK-LOG.md` / `BENCHMARK-MATRIX.md` 残留过期计数、「本轮新增」与已不存在的章节号。
   - `mobile/login.vue` 保留被主题块覆盖的旧登录卡片 CSS；桌面/移动页脚重复版本、仓库链接、PWA 安装与公约入口逻辑；`main.js` 末尾保留旧 PWA 缓存清理代码块；后端 `card.ts` 有 21 处重复账号类型判断；OAuth 两个平台的 `getQueryString` 与退出登录逻辑重复；`api/login.js` 引号/注释风格不统一。
-  - 北京源站线上 Nginx (`/etc/nginx/sites-available/starbridge.badhope.top`) 为 `root:root`，ubuntu 只有免密 reload 权限，当前 live 源站仍是早期精简版（仅静态文件 + `/api|oauth` 反代）；本轮不改 root-only 文件，已在部署文档如实标注并同步仓内模板，公网路径由 hk2 入口完成缓存/安全头/直连后端修复。
+  - 北京源站线上 Nginx (`/etc/nginx/sites-available/starbridge.badhope.top`) 为 `root:root`，<DEPLOY_USER> 仅可免密 reload 权限，当前 live 源站仍是早期精简版（仅静态文件 + `/api|oauth` 反代）；本轮不改 root-only 文件，已在部署文档如实标注并同步仓内模板，公网路径由 香港入口完成缓存/安全头/直连后端修复。
 - **已修复/清理**：
   - 前端：`mobile/login.vue` 合并旧样式（-80 行，构建截图对比与清理前视觉一致）；新增 `mixins/footer.js` 供桌面/移动页脚共用；`cleanupLegacyCaches()` 迁入 `lib/pwa.js`；`api/login.js` 统一单引号、注释与函数顺序；公告增至 22 条。
   - 后端：`controller/card.ts` 抽出 `assertQueryType` / `assertSameType` / `assertBodyType` 替代 21 处重复校验；`auth/session.ts` 新增 `getQueryString` 与 `logoutSession`，GitHub/Gitee 路由共用退出处理器；冒烟新增两平台退出登录清 Cookie 断言。
-  - 入口与模板：hk2 `nginx-starbridge-hk.conf` 备份后应用并 `nginx -t && systemctl reload nginx`：`/` 与 `/index.html` 统一 `no-cache, must-revalidate` + `X-Frame-Options: DENY` + `Permissions-Policy` + 基线 CSP，`/assets/` 统一 `public, max-age=31536000, immutable` 并隐藏上游旧缓存头，`/api`、`/oauth` 与公开只读页一起直连 `127.0.0.1:18445`；`nginx-starbridge.conf` 与 `frontend/Caddyfile` 同步补齐 `Permissions-Policy` / `no-cache` / `immutable`；`verify-release.sh` 改为同时核对 health 与静态安全头/缓存策略。
-  - 文档/模板：重写 `docs/BENCHMARK-LOG.md` 与 `docs/BENCHMARK-MATRIX.md`；README、`deploy/production/README.md`、两个隧道 systemd 模板统一为 hk2 `187.53.95.4:22`（含 18445 转发）；hk2 旧配置备份 `starbridge-hk.bak.20261231-021658`。
+  - 入口与模板：香港入口 `nginx-starbridge-hk.conf` 备份后应用并 `nginx -t && systemctl reload nginx`：`/` 与 `/index.html` 统一 `no-cache, must-revalidate` + `X-Frame-Options: DENY` + `Permissions-Policy` + 基线 CSP，`/assets/` 统一 `public, max-age=31536000, immutable` 并隐藏上游旧缓存头，`/api`、`/oauth` 与公开只读页一起直连 `127.0.0.1:18445`；`nginx-starbridge.conf` 与 `frontend/Caddyfile` 同步补齐 `Permissions-Policy` / `no-cache` / `immutable`；`verify-release.sh` 改为同时核对 health 与静态安全头/缓存策略。
+  - 文档/模板：重写 `docs/BENCHMARK-LOG.md` 与 `docs/BENCHMARK-MATRIX.md`；README、`deploy/production/README.md`、两个隧道 systemd 模板统一为 香港入口 `<HK_EDGE_IP>:22`（含 18445 转发）；香港入口 旧配置备份 `starbridge-hk.bak.20261231-021658`。
 - **真实线上复验**：
   - `verify-release.sh https://starbridge.badhope.top 1.0.0` → `release verified base=https://starbridge.badhope.top status=ok version=1.0.0 commit=173df42 uptime=5s db=0ms static=ok asset=immutable`（已追加北京 `deploy.log`）。
   - 线上实测：`/` 与 `/index.html` 返回 `cache-control: no-cache, must-revalidate`、`x-frame-options: DENY`、`permissions-policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()` 与单份 CSP；`/assets/index-BJyyhpip.js` 返回 `cache-control: public, max-age=31536000, immutable`；`/api/health` `no-store` 与全部安全头；`/u/badhope` `/s/7` 保留带 nonce 的 CSP；`/oauth/github/login?next=/u/badhope` 真实 302、写入签名 `sb_oauth_state`/`sb_oauth_next` 并指向 GitHub。
@@ -153,14 +153,14 @@
 - **发现并修复的真实缺陷**：
   1. **分享页手写转义**：`controller/share.ts` 仍用 `JSON.stringify(target).replace(/</g, '\u003c')`，漏转义 `/`、U+2028/U+2029；改为复用现有依赖 `serialize-javascript`（`isJSON: true`），模板仍使用 nonce CSP；冒烟改为提取脚本字符串并用 `JSON.parse` 解码断言 `/#/?card=2`。
   2. **框架错误语义与安全头**：`app.ts` 只映射 400/404/413，其余 HTTP 错误落为 `INTERNAL_ERROR`；`koaBody` 位于安全响应头之前，非法 JSON/超大 body 的 400/413 响应缺少安全头与 `no-store`。现在补齐 401/403/405/415/429/502/503 映射、仅 5xx 打错误日志，并将 `koaBody` 放到安全头中间件之后；CI 冒烟新增 400/413 响应的 `X-Content-Type-Options: nosniff` 与 `Cache-Control: private, no-store` 断言。
-  3. **头像代理内存、回源放大与直连超时**：原先 `arrayBuffer()` 全量读取后才校验 1MB，且 404/超时/坏图没有负缓存，坏头像每次渲染都重复回源；上线后冷缓存实测还发现北京直连 `avatars.githubusercontent.com` 偶发 6 秒超时，首页 `<img>` 因此出现 404 控制台错误。现在改为复用现有 `axios` 客户端：GitHub 头像经 `requestGithub` 优先走既有香港 CONNECT 中转（`github-connect-proxy.py` 白名单补 `avatars.githubusercontent.com` 并已更新 hk2 服务、403 拒绝其他域名），Gitee 头像直连；响应不跟随重定向，`maxContentLength`/`maxBodyLength` 限制 1MB；用现有 `lru-cache` 增加 5 分钟失败负缓存（上限 600，成功时清除）；前端 `avatarUrl` 同步拒绝带凭据或非 443 端口的 URL。
+  3. **头像代理内存、回源放大与直连超时**：原先 `arrayBuffer()` 全量读取后才校验 1MB，且 404/超时/坏图没有负缓存，坏头像每次渲染都重复回源；上线后冷缓存实测还发现北京直连 `avatars.githubusercontent.com` 偶发 6 秒超时，首页 `<img>` 因此出现 404 控制台错误。现在改为复用现有 `axios` 客户端：GitHub 头像经 `requestGithub` 优先走既有香港 CONNECT 中转（`github-connect-proxy.py` 白名单补 `avatars.githubusercontent.com` 并已更新 香港入口 服务、403 拒绝其他域名），Gitee 头像直连；响应不跟随重定向，`maxContentLength`/`maxBodyLength` 限制 1MB；用现有 `lru-cache` 增加 5 分钟失败负缓存（上限 600，成功时清除）；前端 `avatarUrl` 同步拒绝带凭据或非 443 端口的 URL。
   4. **仓库元数据隐私与过期 token**：`services/repo_meta.ts` 带用户 token 抓取时若返回 `private: true` / `visibility: 'private'` 仍写入公开卡片；token 过期（401）时公开仓库元数据刷新也失败。现在私有仓库返回 `null` 且由 `saveRepoMeta` 清空，401 自动匿名重试一次（仍保留 token 缓解匿名限流）。
   5. **GitHub 私有仓库可发布**：`verifyRepoOwnership` 同名分支不校验仓库公开性，组织分支只看 `permissions` 不看 `private`。新增 `checkGithubRepo` 统一读取 `private` / `visibility` / `permissions`：同名带 token 校验，显式私有或带 token 仍 404 返回 403 `REPO_NOT_PUBLIC`；组织仓库必须可推送且公开；校验接口网络错误/假 token 401 保持原放行策略以避免上游抖动误伤发布并兼容 CI 假 token 用例；Gitee 暂无可靠公开性接口，由元数据 private 过滤兜底。
   6. **前端校验与状态同步**：`utils/validate.js` 手写正则限制 owner ≤39 字符且不允许点号，与后端 `[\w.-]{1,100}` 不一致，改为浏览器原生 `URL` 解析 + 与后端相同的路径段规则（拒绝凭据、显式端口、查询串、锚点、`.`/`..`、多段路径；允许 `.git` 后缀；14 组用例通过）；删除 `api/http.js` 未使用导入；`BookmarksDialog.vue` 删除第 2 页末条后直接重载导致未广播 `cardBookmarkChanged`，改为先广播计数与收藏态再回退第 1 页；`ProjectDetailDialog.vue` 与 `mixins/plaza.js` 的 Star/Fork 2 秒冷却定时器在关闭/卸载/重新触发时清理，避免旧定时器清掉新状态；`shared_landing.js` 改为校验 `^[1-9]\d{0,15}$` 且 `Number.isSafeInteger`，并监听 `type` 变化；发布/编辑弹窗简介 `maxlength` 由 150 对齐后端 500。
 - **依赖替换结论**：本轮无需新引入大型依赖；分享页转义替换为现有 `serialize-javascript`，头像缓存/负缓存复用现有 `lru-cache`，URL 校验改用浏览器原生 `URL`；全仓扫描未发现其他值得替换的手写转义/表格/解析轮子（历史批次已替换 `lucide-vue-next`、`rate-limiter-flexible`、`eta`、`ofetch`、`@resvg/resvg-js` 等）。
 - **门禁结果**：后端 `npm run typecheck`、`npx tsc --noEmit --noUnusedLocals --noUnusedParameters`、`npm run build`、`node --check scripts/smoke-test.mjs` 全部通过；前端 `npm run build` 通过；GitHub Actions CI `52918026449`（主修复 `a14121b`）与 `52919272637`（头像中转补充修复 `984d110`）均 success。
 - **线上真实复验（运行提交 `984d110`）**：
-  - `verify-release.sh https://starbridge.badhope.top 1.0.0` 输出 `status=ok version=1.0.0 commit=984d110 static=ok asset=immutable` 并写入北京 `/home/ubuntu/starbridge-public/deploy.log`；`/api/health` 为 `status=ok version=1.0.0 commit=984d110 database.ok=true`。
+  - `verify-release.sh https://starbridge.badhope.top 1.0.0` 输出 `status=ok version=1.0.0 commit=984d110 static=ok asset=immutable` 并写入北京 `<APP_DIR>/deploy.log`；`/api/health` 为 `status=ok version=1.0.0 commit=984d110 database.ok=true`。
   - 分享页 `/s/7`：200，脚本为 `window.location.replace("\u002F#\u002F?card=7")`，提取后 `JSON.parse` 得到 `/#/?card=7`，脚本 nonce 与响应 CSP `nonce-...` 一致。
   - 非法 JSON `POST /api/card/bookmark`：400 `{"code":"BAD_REQUEST","message":"请求格式不正确"}`，带 `X-Content-Type-Options: nosniff`、`Cache-Control: private, no-store` 与 CSP；1.1MB 请求体 `POST /api/card`：413 `PAYLOAD_TOO_LARGE` 同样带安全头与 `no-store`。
   - 头像代理：冷缓存请求真实 GitHub 头像 `https://avatars.githubusercontent.com/u/66722059?v=4` 经中转 2.37s 返回 200 `image/png` 186,913B，二次请求 1.20s；响应带 `nosniff`、`Cache-Control: public, max-age=86400, immutable` 与 `Cross-Origin-Resource-Policy: same-origin`；非法域名返回 400 `INVALID_AVATAR_URL`；Gitee 不存在头像返回 404 `AVATAR_UNAVAILABLE` 且 `no-store`。

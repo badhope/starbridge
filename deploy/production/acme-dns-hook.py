@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 import json, os, sys, time, urllib.request, urllib.error
 mode = sys.argv[1] if len(sys.argv) > 1 else 'add'
-acct = json.load(open('/home/ubuntu/starbridge-public/acme-dns/account.json'))
+# 在服务器的私有配置里设置 ACME_DNS_ACCOUNT 指向 acme-dns 的 account.json，不要把凭据提交到仓库。
+account_path = os.environ.get('ACME_DNS_ACCOUNT', '/etc/starbridge/acme-dns/account.json')
+acct = json.load(open(account_path))
 txt = os.environ.get('CERTBOT_VALIDATION', '') if mode == 'add' else ''
 body = json.dumps({'subdomain': acct['subdomain'], 'txt': txt}).encode()
 req = urllib.request.Request(

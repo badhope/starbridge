@@ -22,7 +22,7 @@
 | 贡献历史趋势 | star-history | 星标历史曲线、按日聚合、0 值补点、空数据占位 | 数据卡 420×236 与详情 `trend`：近 14 天真实帮点/Fork 折线（北京时间自然日、无事件补 0、不伪造历史） | 已补齐；不做多仓对比/排名 |
 | 社区治理/审核 | Discourse / Forem | 信任等级、举报模型、审核处理 | `card_report` 举报 + 管理员队列 + 驳回/下架（联动结案、留痕、不泄漏 ID）；信任等级不做 | 举报治理已补齐；信任等级不引入 |
 | 无障碍/性能/运维 | 内部质量审计 / Astra 运维 | axe、320px、懒加载、索引、健康探针 | axe-core 0 违规、320/390/1440 检查、头像懒加载、焦点环、分组计数聚合 JOIN 与索引、`/api/health` 只读聚合、`verify-release.sh` 版本+静态头校验 | 已补齐 |
-| 安全响应头与缓存 | 行业基线 / 内部审计 | CSP nonce、严格响应头、静态资源不可变缓存、入口 HTML 不缓存 | 后端基础 CSP + 公开页 nonce；默认接口 `private, no-store`；hk2 入口补齐 `X-Frame-Options`/`Permissions-Policy`、`/` 与 `/index.html` 不缓存、`/assets/` 一年 `immutable`；API/OAuth/公开页直连后端；Caddy/源站模板同步 | 已补齐；源站 live Nginx 待 root 同步模板 |
+| 安全响应头与缓存 | 行业基线 / 内部审计 | CSP nonce、严格响应头、静态资源不可变缓存、入口 HTML 不缓存 | 后端基础 CSP + 公开页 nonce；默认接口 `private, no-store`；香港入口补齐 `X-Frame-Options`/`Permissions-Policy`、`/` 与 `/index.html` 不缓存、`/assets/` 一年 `immutable`；API/OAuth/公开页直连后端；Caddy/源站模板同步 | 已补齐；源站 live Nginx 待 root 同步模板 |
 | 客户端 | EachStar | 仅 Web | PWA + Android + Windows 客户端 | 已超出 |
 
 ## 拒收项

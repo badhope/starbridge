@@ -30,7 +30,7 @@
 - **收藏、密度与关注**：项目收藏（`user_bookmark`）、广场舒适/紧凑显示密度（localStorage 持久化）、关注作者（`user_follow`）与作者主页/详情关注按钮；全部只 join 现存公开内容，不返回用户 ID。
 - **通知与动态**：通知中心支持类型/未读筛选、单条/整组/全部已读、按项目聚合视图；关注作者新项目进入「关注动态」；回赞提醒保留 1:1 精确匹配与 PWA 角标；广场有公开「最近互助」真实事件流。
 - **治理**：`card_report` 举报、管理员队列、驳回/下架联动结案与留痕；只走人工管理员处理，不公开举报人。
-- **安全、性能与运维**：签名 HttpOnly 会话、OAuth state 与站内回跳白名单；全站 CSP（公开页每次渲染 nonce）；API 默认 `private, no-store` 与安全响应头；分组计数改聚合 JOIN + 覆盖索引；`/api/health` 只读聚合信息与发布校验脚本；hk2 入口补齐 `X-Frame-Options`/`Permissions-Policy`、首页不缓存、`/assets/` 一年 `immutable`，`/api`、`/oauth` 与公开只读页直连后端；带哈希资源长期缓存，首页/入口 HTML 每次校验。
+- **安全、性能与运维**：签名 HttpOnly 会话、OAuth state 与站内回跳白名单；全站 CSP（公开页每次渲染 nonce）；API 默认 `private, no-store` 与安全响应头；分组计数改聚合 JOIN + 覆盖索引；`/api/health` 只读聚合信息与发布校验脚本；香港入口补齐 `X-Frame-Options`/`Permissions-Policy`、首页不缓存、`/assets/` 一年 `immutable`，`/api`、`/oauth` 与公开只读页直连后端；带哈希资源长期缓存，首页/入口 HTML 每次校验。
 - **工程收口**：前后端模块化（API 按领域拆分、桌面/移动共用广场/卡片/回赞/页脚 mixin、后端拆 project_art / platform_actions / schema / 参数与校验工具），清理旧公告、旧主题重复样式、重复注释与过期文档表述。
 
 ## 明确不引入
