@@ -2,7 +2,7 @@
 
 **线上地址：<https://starbridge.badhope.top>**
 
-> 本文是公开部署模板，不包含真实生产 IP、SSH 用户名、私钥路径与服务器目录；真实连接信息与私有运维手册保存在私有 `infra-ops` 仓库（仓库地址不公开）。命令中的 `<HK_EDGE_IP>`、`<ORIGIN_IP>`、`<DEPLOY_USER>`、`<APP_DIR>`、`<HK_SSH_ALIAS>`、`<ORIGIN_SSH_ALIAS>` 请替换成自己的值。
+> 本文是公开部署模板，不包含真实生产 IP、SSH 用户名、私钥路径与服务器目录；真实连接信息与私有运维手册单独保存在不公开的运维手册中。命令中的 `<HK_EDGE_IP>`、`<ORIGIN_IP>`、`<DEPLOY_USER>`、`<APP_DIR>`、`<HK_SSH_ALIAS>`、`<ORIGIN_SSH_ALIAS>` 请替换成自己的值。
 
 ## 架构
 
