@@ -1,6 +1,6 @@
 # StarBridge 持续迭代总计划与自主执行队列
 
-> 唯一真源：后续新增/补齐能力按本文件队列推进，每完成一批就更新勾选、提交、三端同步、CI、部署验收与进度日志，不再等用户逐轮说「继续」。更新时间：2026-12-31。
+> 唯一真源：后续新增/补齐能力按本文件队列推进，每完成一批就更新勾选、提交、三端同步、CI、部署验收与进度日志，不再等用户逐轮说「继续」。更新时间：2027-01-01。
 
 ## 0. 当前基线（已完成，不再重复造）
 
@@ -18,6 +18,7 @@
 | 真实链路补漏（Batch 7） | OAuth 公开页回跳白名单；Fork 每日/分钟/间隔风控；400/413 客户端错误语义；卡片分页同步与发布草稿清理；API 重复注释清理；Docker Compose 健康/版本环境透传 | `be8812f` / CI `52880507419` |
 | 代码与入口收口（Batch 8） | 移动端登录卡片旧样式清理、页脚 mixin 与 PWA 缓存清理模块化、后端账号类型校验/OAuth 退出共用工具；香港入口补齐安全响应头、首页不缓存、静态资源一年 `immutable`，API/OAuth/公开页直连后端；对标日志/矩阵与部署旧 IP/旧模板清理 | `173df42` / CI `52885353208` |
 | Gitee OAuth 登录解除（Batch 10） | 创建并配置生产 Gitee OAuth App、写入后端 env 并重启、前端 `VITE_GITEE_ENABLED=true` 重建部署、新手引导登录文案兼容双平台；真实 Gitee 账号完成线上授权回跳与 `/api/card/@me?type=Gitee` 验收 | `497bc9c` / 真实线上登录 |
+| 1.1.0 完结发布（Batch 11） | 版本号升级 1.1.0（后端/前端/桌面/Android），重写中英日韩 README 与品牌主页，新增真实线上演示 GIF、桌面/移动/双平台登录/详情截图；重打并校验 Android APK 与 Windows 三件套，发布 GitHub Release v1.1.0 并删除 v1.0.0 旧发布与旧 tag | `97fa5c6` / CI `53062327168` / Release v1.1.0 |
 
 ## 1. 自主推进规则
 
@@ -87,7 +88,7 @@
 2. 后端 `npm run typecheck`、`npm run build`、`npx tsc --noEmit --noUnusedLocals --noUnusedParameters`、`node --check scripts/smoke-test.mjs`；前端 `npm run build`；CI 冒烟通过。
 3. Playwright 覆盖桌面 1440 与移动 390/320，无横向溢出、无 pageerror；自己截图检查并记录问题修复。
 4. README / 帮助 FAQ / 公告 / `docs/BENCHMARK-LOG.md` / `docs/BENCHMARK-MATRIX.md` / 本文件进度日志同步。
-5. 三端 main 与 `v1.0.0` tag 对齐；涉及线上时部署北京源站、复验线上接口与页面、清理旧备份。
+5. 三端 main 与最新版本 tag（当前 `v1.1.0`）对齐；涉及线上时部署北京源站、复验线上接口与页面、清理旧备份。
 
 ## 6. 执行日志
 
@@ -105,3 +106,4 @@
 | 2026-12-31 | Batch 9 | `a14121b` | `52918026449` success | ST-G1 后端修复：分享页跳转脚本改走 `serialize-javascript`（CSP nonce 保留，冒烟改为 JSON 解码校验）；错误中间件补齐 401/403/405/415/429/502/503 映射并把 `koaBody` 移到安全头之后（400/413 带 `nosniff` 与 `private, no-store`，冒烟新增断言）；头像代理复用 axios 限制 1MB 并加 5 分钟失败负缓存，GitHub 头像改走既有香港 CONNECT 中转（`github-connect-proxy.py` 白名单补 `avatars.githubusercontent.com` 并已更新 hk2、拒绝其他域名 403）；仓库元数据拒绝 private 仓库、过期 token 401 匿名重试；GitHub 发布对同名仓库校验公开状态、组织仓库叠加公开性检查，新增 `REPO_NOT_PUBLIC`，假 token/网络未知保持原放行策略。ST-G2 前端修复：`validateUrl` 改原生 `URL` 与后端规则统一（14 组用例通过）；删除 `http.js` 未用导入；收藏弹窗末条删除先广播状态再重载；详情/广场冷却定时器关闭与卸载清理；分享落地校验安全整数并监听 type；简介上限 150→500；头像 URL 拒绝凭据/非 443 端口。ST-G3 依赖替换：复用 `serialize-javascript`、`lru-cache` 与原生 `URL`，无新增依赖。ST-G4：后端 typecheck/build/严格未使用检查、前端 build 通过，CI `52918026449`（主修复）与 `52919272637`（头像中转补充修复 `984d110`）success；公告 23 条、README 与质量审计补 Batch 9。 |
 | 2026-12-31 | Batch 9 线上收口 | `984d110` | `52919272637` success | 北京源站部署运行提交 `984d110`（`/api/health` commit=984d110 database.ok=true，公告/前端为最终版含中转说明），`verify-release.sh` 输出 status=ok version=1.0.0 commit=984d110 static=ok asset=immutable 并写入 deploy.log，旧备份仅留 `deploy-20261231-150023`；hk2 代理白名单已含 avatars 并重启服务（其他域名 CONNECT 403）。线上真实复验：`/s/7` 跳转脚本解码为 `/#/?card=7` 且 nonce 匹配；非法 JSON 400 与 1.1MB 413 带 nosniff/no-store；冷缓存头像经中转 2.37s 返回 200 image/png 186,913B，Gitee 不存在头像 404 `AVATAR_UNAVAILABLE`；Playwright 游客 1440/390/320 公告 23 条首条为本次修复、0 横向溢出/0 console error/0 pageerror，真实 badhope 签名会话通知中心 5 条（Star 4 / Fork 1）、发布弹窗 `maxlength=500`、0 CSP 违规，截图 `/tmp/sb-b9-*.png` 逐张目检正常。外部阻塞未变：生产缺 Gitee OAuth Client ID/Secret、北京 live Nginx 为 root-only 精简配置、Android/Windows 真机 OAuth 未验 |
 | 2026-12-31 | Batch 10 | `497bc9c` | `52978262660` success | 解除 Gitee OAuth 生产阻塞：在 https://gitee.com/oauth/applications 创建「星桥 StarBridge」应用（回调 `https://starbridge.badhope.top/oauth/gitee/callback`，权限 `user_info projects`），北京源站 `.env.production` 写入 `GITEE_CLIENT_ID/SECRET`（先备份，权限 600）并重启 `starbridge-public-backend`；前端带 `VITE_GITEE_ENABLED=true` 重新构建部署，修复 `GuideBanner.vue` 新手引导仍写死「GitHub 一键登录」为双平台动态文案；公网 `/oauth/gitee/login` 302 到 Gitee 授权页，真实账号 `badhope` 通过生产 UI「登录 / 注册 → Gitee → 使用 Gitee 登录」完成回调并显示 `badhope`/Gitee 频道，`/api/card/@me?type=Gitee&start=1` 返回 200，1280 线上截图无横向溢出、无布局错位；旧部署备份仅留最新一次，敏感临时文件与 Gitee/Outlook 登录凭据已登记 memory-hub 个人账号后清理。
+| 2027-01-01 | Batch 11 完结发布 | `97fa5c6` | `53062327168` success | 发布 StarBridge **1.1.0**：版本号同步后端 `1.1.0`、前端 `1.1.0`、桌面 `1.1.0`、Android `versionName=1.1.0 / versionCode=110`、Docker/环境示例默认值；新增 1.1.0 站内公告。品牌主页 README 重写为可快速浏览的落地页（卖点、真实截图、30 秒上手、下载、多语言介绍、自托管），并新增 `README.en.md` / `README.ja.md` / `README.ko.md`；用真实线上 1.1.0 页面重新截取 `imgs/preview*.jpg`、录制 `imgs/demo.gif`（广场→详情→排序，无 mock），删除旧 PNG 预览。客户端全量重打：`StarBridge-1.1.0-android.apk`（101K，签名证书 SHA-256 与 assetlinks 一致）、Windows 安装版 / 单文件便携版 / 免安装 zip（约 117M / 106M / 152M）并生成 `SHA256SUMS.txt`；CI `53062327168` success，三端 push，生产部署前端/后端并设置 `APP_VERSION=1.1.0 APP_COMMIT=97fa5c6`，`verify-release.sh https://starbridge.badhope.top 1.1.0` 返回 `status=ok version=1.1.0 commit=97fa5c6 db=1ms static=ok asset=immutable` 并写入北京 deploy.log；线上真实状态桌面 1440 无横向溢出、0 console/pageerror、公告 24 条、页脚 `v1.1.0`、移动 390 路由 `#/mobile` 无溢出，截图与 GIF 来自生产真实页面。GitHub Release v1.1.0 上传 4 个安装包与 SHA256SUMS，删除旧 v1.0.0 Release 与三端旧 tag，旧构建中间产物只保留最终 3 个桌面产物与最终 APK。 |

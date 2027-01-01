@@ -177,3 +177,17 @@
   - 用真实 Gitee 会话调用 `GET /api/card/@me?type=Gitee&start=1` 返回 200（`cardCount=0`，真实空数据，无 mock）；后端日志无 `[oauth/gitee]` 错误。
   - 1280 桌面截图 `/tmp/sb-gitee-logged.png` 自查无横向溢出、无布局错位；Gitee 登录入口在登录弹窗和顶部频道中均显示。
 - **仍未验证的外部项**：Android / Windows 真机 OAuth 回跳仍待真机；Gitee 频道当前数据库中没有用户发布卡片，Gitee Star/Fork 代操作只验证到 OAuth 授权与 token 获取链路，未对真实 Gitee 仓库执行写入。
+
+
+## 11. StarBridge 1.1.0 完结发布验收（2027-01-01）
+
+- **版本升级**：后端 / 前端 / 桌面为 `1.1.0`；Android `versionName=1.1.0`、`versionCode=110`；Docker Compose、`.env.example`、客户端 README 与 CI 冒烟默认值同步；站内公告新增 1.1.0 发布说明（线上展开共 24 条）。
+- **品牌与文档**：重写根 `README.md` 为品牌主页（重点卖点、真实界面 GIF 与截图、30 秒上手、v1.1.0 下载表、多语言介绍、技术栈、自托管与文档导航），新增 `README.en.md`、`README.ja.md`、`README.ko.md`；删除旧的 `imgs/preview.png` / `imgs/preview-mobile.png`，替换为 1.1.0 线上真实截图 `imgs/preview.jpg`、`imgs/preview-detail.jpg`、`imgs/preview-login.jpg`、`imgs/preview-mobile.jpg` 与动态演示 `imgs/demo.gif`。
+- **真实状态截图 / 动图**：Playwright 匿名访问 `https://starbridge.badhope.top`（1.1.0 已上线）生成，未登录、未注入 mock 数据；覆盖桌面 1440 广场、项目详情弹窗、GitHub / Gitee 双平台登录弹窗、移动 390 广场与「逛广场 → 打开项目详情 → 切换排序」GIF。桌面 `scrollWidth == innerWidth`、移动 `#/mobile` 无溢出、0 console error、0 pageerror；截图已逐张目检。
+- **客户端产物**：
+  - Android：`StarBridge-1.1.0-android.apk`（101K，`aapt2 dump badging` 确认 `versionCode=110 versionName=1.1.0`，apksigner v2/v3 验签通过，签名证书 SHA-256 `DC:72:AD:...:65:FF` 与 `frontend/public/.well-known/assetlinks.json` 一致）。
+  - Windows：`StarBridge-Setup-1.1.0-win-x64.exe`（约 117M）、`StarBridge-1.1.0-win-x64-portable.exe`（约 106M）、`StarBridge-1.1.0-win-x64-portable.zip`（约 152M）；打包无代码签名警告属预期，已在 README 说明。
+  - 生成 `SHA256SUMS.txt` 随 Release 上传，旧 1.0.0 构建产物与中间目录已删除。
+- **线上与代码**：主发布提交 `97fa5c6`；GitHub Actions CI push run `53062327168` success。生产部署后 `/api/health` 返回 `status=ok version=1.1.0 commit=97fa5c6 database.ok=true`；`deploy/production/verify-release.sh https://starbridge.badhope.top 1.1.0` 输出 `release verified ... version=1.1.0 commit=97fa5c6 static=ok asset=immutable` 并追加到北京 `deploy.log`；旧部署备份清理为仅保留最新一份。
+- **发布清理**：GitHub Release `v1.1.0` 上传 4 个安装包 + `SHA256SUMS.txt`；旧 `v1.0.0` Release 与 GitHub/Gitee/GitCode 三端 `v1.0.0` tag 全部删除，当前只保留 `v1.1.0` 作为正式发布版本。
+- **仍属外部事项**：Android / Windows 真机内 OAuth 回跳仍待真机验证；北京 live Nginx 为 root-only 精简配置；Windows 安装包没有商业代码签名。
