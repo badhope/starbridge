@@ -92,7 +92,7 @@ const serviceConfig = {
   healthDetailsEnabled: ['1', 'true', 'yes'].includes(
     (process.env.HEALTH_DETAILS || '').trim().toLowerCase(),
   ),
-  buildVersion: (process.env.APP_VERSION || '').trim() || '1.0.0',
+  buildVersion: (process.env.APP_VERSION || '').trim() || '1.1.0',
   buildCommit: (process.env.APP_COMMIT || process.env.GIT_COMMIT || '').trim().slice(0, 40),
   githubProxy: parseHttpProxy(process.env.GITHUB_PROXY_URL),
   githubHttpTimeoutMs: Math.max(3000, Number(process.env.GITHUB_HTTP_TIMEOUT_MS) || 15_000),

@@ -1,7 +1,7 @@
 {
   "name": "starbridge-desktop",
   "productName": "StarBridge",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "StarBridge 星桥 Windows 桌面客户端",
   "main": "main.cjs",
   "private": true,

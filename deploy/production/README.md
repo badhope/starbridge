@@ -19,7 +19,7 @@
 - **证书**：
   - 香港入口：`/etc/letsencrypt/live/starbridge.badhope.top/`，Let's Encrypt HTTP-01（webroot `/var/www/certbot`），`certbot.timer` 自动续期并重载 Nginx。
   - 北京源站：`/home/ubuntu/starbridge-public/certbot/config/live/starbridge.badhope.top/`，Let's Encrypt DNS-01（acme-dns），`starbridge-cert-renew.timer` 自动续期并执行 `reload-nginx.sh`。
-- **生产 env**：`/home/ubuntu/starbridge-public/backend/.env.production`，所有公开 URL 均为 `https://starbridge.badhope.top`（不带端口）。含 `COOKIE_SECRET`、GitHub/Gitee OAuth、`PUBLIC_SITE_URL`、`GITHUB_PROXY_URL`、`GITHUB_HTTP_TIMEOUT_MS`、`HEALTH_DETAILS=1`、`APP_VERSION=1.0.0`、`APP_COMMIT=<运行提交>`。
+- **生产 env**：`/home/ubuntu/starbridge-public/backend/.env.production`，所有公开 URL 均为 `https://starbridge.badhope.top`（不带端口）。含 `COOKIE_SECRET`、GitHub/Gitee OAuth、`PUBLIC_SITE_URL`、`GITHUB_PROXY_URL`、`GITHUB_HTTP_TIMEOUT_MS`、`HEALTH_DETAILS=1`、`APP_VERSION=1.1.0`、`APP_COMMIT=<运行提交>`。
 - **GitHub OAuth App**：Homepage URL `https://starbridge.badhope.top`；Authorization callback URL `https://starbridge.badhope.top/oauth/github/callback`。
 - **Gitee OAuth App**：应用名称「星桥 StarBridge」，Homepage URL `https://starbridge.badhope.top`，Authorization callback URL `https://starbridge.badhope.top/oauth/gitee/callback`，权限 `user_info` + `projects`；Client ID/Secret 已写入生产 `.env.production` 的 `GITEE_CLIENT_ID` / `GITEE_CLIENT_SECRET`。前端必须带 `VITE_GITEE_ENABLED=true` 构建，线上登录弹窗与顶部频道切换才显示 Gitee 入口。
 - **GitHub 接口中转**：北京源站直连 GitHub 偶发 10 秒级超时。hk2 运行 `starbridge-github-proxy.service`（`/usr/local/lib/starbridge/github-connect-proxy.py`），只监听 `127.0.0.1:18446`，仅允许 CONNECT `github.com:443`、`api.github.com:443`；北京 `starbridge-github-tunnel.service` 通过现有 hk2 SSH 把北京回环 `18446` 转发到 hk2 回环 `18446`。后端 `.env.production` 设 `GITHUB_PROXY_URL=http://127.0.0.1:18446`、`GITHUB_HTTP_TIMEOUT_MS=15000`，OAuth 换票与带用户令牌的接口优先走香港、失败自动切回直连；匿名仓库元数据请求保持直连优先。
@@ -44,7 +44,7 @@
 
 ## 健康信息与发布校验
 
-生产 `.env.production` 可配置 `HEALTH_DETAILS=1`、`APP_VERSION=1.0.0`、`APP_COMMIT=<提交>`（Docker Compose 自托管也已透传这三项），`/api/health` 会返回只读聚合信息（版本、提交、运行时长、数据库探活耗时），不输出内部错误。
+生产 `.env.production` 可配置 `HEALTH_DETAILS=1`、`APP_VERSION=1.1.0`、`APP_COMMIT=<提交>`（Docker Compose 自托管也已透传这三项），`/api/health` 会返回只读聚合信息（版本、提交、运行时长、数据库探活耗时），不输出内部错误。
 
 后端统一输出 `X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy`、`Permissions-Policy` 与 `Content-Security-Policy`；未显式设置缓存头的 `/api/`、`/oauth/` 响应默认 `Cache-Control: private, no-store`，公开缓存路由（如最近互助 30 秒、公开页 300 秒）保持各自策略。入口 `verify-release.sh` 除了核对 `/api/health` 版本，还会实际检查：
 
@@ -54,9 +54,9 @@
 
 ```bash
 RELEASE_LOG=/home/ubuntu/starbridge-public/deploy.log \
-  bash deploy/production/verify-release.sh https://starbridge.badhope.top 1.0.0
+  bash deploy/production/verify-release.sh https://starbridge.badhope.top 1.1.0
 # 或仅校验不落盘
-bash deploy/production/verify-release.sh https://starbridge.badhope.top 1.0.0
+bash deploy/production/verify-release.sh https://starbridge.badhope.top 1.1.0
 ```
 
 ## 检查

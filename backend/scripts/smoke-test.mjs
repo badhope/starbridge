@@ -185,7 +185,7 @@ async function main() {
   assert.match(res.headers.get('permissions-policy') || '', /camera=\(\)/)
   assert.equal(res.headers.get('cache-control'), 'no-store')
   if (process.env.HEALTH_DETAILS === '1') {
-    assert.equal(res.json.version, process.env.APP_VERSION || '1.0.0')
+    assert.equal(res.json.version, process.env.APP_VERSION || '1.1.0')
     if (process.env.APP_COMMIT) assert.equal(res.json.commit, process.env.APP_COMMIT)
     assert.equal(typeof res.json.uptimeSeconds, 'number')
     assert.equal(typeof res.json.startedAt, 'string')

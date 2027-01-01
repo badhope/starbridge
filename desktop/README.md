@@ -23,14 +23,14 @@ npm run dist:win           # 生成 Windows NSIS 安装包 + 便携版 exe
 
 产物位于 `desktop/release/`：
 
-- `StarBridge-Setup-1.0.0-win-x64.exe`（NSIS 安装包）
-- `StarBridge-1.0.0-win-x64-portable.exe`（单文件便携版）
-- `StarBridge-1.0.0-win-x64-portable.zip`（免安装目录版，解压后运行 `StarBridge.exe`）
+- `StarBridge-Setup-1.1.0-win-x64.exe`（NSIS 安装包）
+- `StarBridge-1.1.0-win-x64-portable.exe`（单文件便携版）
+- `StarBridge-1.1.0-win-x64-portable.zip`（免安装目录版，解压后运行 `StarBridge.exe`）
 
 在 Linux 上打包 Windows 安装包需要可用的 Wine：可安装 `wine64`，或把便携 Wine 目录通过 `ELECTRON_BUILDER_WINE_TOOLSET_DIR` 指给 electron-builder（需先在 Wine 前缀补齐 x86 Common Controls v6）；使用 `ELECTRON_MIRROR` / `ELECTRON_BUILDER_BINARIES_MIRROR` 可切换下载镜像。
 
 ## 版本
 
-- 客户端版本：`1.0.0`
+- 客户端版本：`1.1.0`
 - 加载站点：`https://starbridge.badhope.top/`
 - 应用 ID：`top.badhope.starbridge`

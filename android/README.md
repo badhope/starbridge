@@ -16,20 +16,20 @@
 
 ```bash
 export ANDROID_HOME="$HOME/Android/Sdk"
-export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+export JAVA_HOME=/path/to/jdk-17
 export SB_KEYSTORE="$HOME/.starbridge/signing/starbridge-release.jks"
 export SB_KEYSTORE_PASS='...'
 export SB_KEY_PASS='...'
 
 ./android/build.sh
-# 产物：dist/android/StarBridge-1.0.0-android.apk
+# 产物：dist/android/StarBridge-1.1.0-android.apk
 ```
 
-签名 keystore **绝不提交到仓库**；当前发布的 1.0.0 安装包由维护者本地私有 keystore 签名，其证书 SHA-256 指纹记录在 `frontend/public/.well-known/assetlinks.json`，后续升级请继续使用同一 keystore，否则已安装用户无法直接覆盖安装，App Links 也会失效。
+签名 keystore **绝不提交到仓库**；当前发布的 1.1.0 安装包由维护者本地私有 keystore 签名，其证书 SHA-256 指纹记录在 `frontend/public/.well-known/assetlinks.json`，后续升级请继续使用同一 keystore，否则已安装用户无法直接覆盖安装，App Links 也会失效。
 
 ## 版本
 
-- `versionName`：`1.0.0`
-- `versionCode`：`100`
+- `versionName`：`1.1.0`
+- `versionCode`：`110`
 - 包名：`top.badhope.starbridge`
 - minSdk：24（Android 7.0），targetSdk：34

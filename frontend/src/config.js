@@ -10,7 +10,7 @@ export const siteConfig = {
   name: import.meta.env.VITE_SITE_NAME || 'StarBridge',
   repoUrl: repoUrlFromEnv === undefined ? defaultRepoUrl : repoUrlFromEnv,
   giteeEnabled: import.meta.env.VITE_GITEE_ENABLED === 'true',
-  version: '1.0.0',
+  version: '1.1.0',
 }
 
 export function goStarBridge() {
